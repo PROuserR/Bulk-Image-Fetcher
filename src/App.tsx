@@ -122,6 +122,8 @@ export default function App() {
   const [gifSeedImages, setGifSeedImages] = useState<ScrapedImage[]>([]);
   const [classifierSeedImages, setClassifierSeedImages] = useState<ScrapedImage[]>([]);
   const [gemmaSeedImages, setGemmaSeedImages] = useState<ScrapedImage[]>([]);
+  const [imageGenSeedImage, setImageGenSeedImage] = useState<ScrapedImage | null>(null);
+  const handleClearImageGenSeed = useCallback(() => setImageGenSeedImage(null), []);
   const [images, setImages] = useState<ScrapedImage[]>([]);
   const [pageTitle, setPageTitle] = useState<string>('');
   const [sourceUrl, setSourceUrl] = useState<string>('');
@@ -1886,14 +1888,22 @@ export default function App() {
     });
   }, [images, progressiveState]);
 
-  const handleOpenGalleryChecksumVerifier = useCallback((targetImages: ScrapedImage[]) => {
-    setChecksumModalState({
-      isOpen: true,
-      images: targetImages,
-      archiveMeta: null,
-      initialTab: 'manifest',
-    });
-  }, []);
+  const handleOpenGalleryChecksumVerifier = useCallback(
+    (
+      targetImages: ScrapedImage[],
+      initialEntries?: ChecksumEntry[],
+      initialTab: 'manifest' | 'verify' = 'manifest'
+    ) => {
+      setChecksumModalState({
+        isOpen: true,
+        images: targetImages,
+        initialEntries,
+        archiveMeta: null,
+        initialTab,
+      });
+    },
+    []
+  );
 
   const handleExportProjectZip = async () => {
     setIsExportingZip(true);
@@ -1984,6 +1994,12 @@ export default function App() {
               onSendToVision={(items) => {
                 setGemmaSeedImages(items);
                 handleSelectTab('gemma');
+              }}
+              onSendToImageGen={(items) => {
+                if (items[0]) {
+                  setImageGenSeedImage(items[0]);
+                  handleSelectTab('generate');
+                }
               }}
             />
             {successToast && (
@@ -2225,6 +2241,18 @@ export default function App() {
                       setGifSeedImages(targets);
                       handleSelectTab('gif');
                     }}
+                    onSendToHumanClassifier={(targets) => {
+                      setClassifierSeedImages(targets);
+                      handleSelectTab('classifier');
+                    }}
+                    onSendToGemmaCaptioner={(targets) => {
+                      setGemmaSeedImages(targets);
+                      handleSelectTab('gemma');
+                    }}
+                    onSendToImageGen={(target) => {
+                      setImageGenSeedImage(target);
+                      handleSelectTab('generate');
+                    }}
                     onStageInTray={(targets) => {
                       if (!targets.length) return;
                       setTrayImages((prev) => {
@@ -2237,6 +2265,7 @@ export default function App() {
                       });
                       showToast(`Staged ${targets.length} image(s) in Working Tray.`);
                     }}
+                    onOpenChecksumVerifier={handleOpenGalleryChecksumVerifier}
                   />
                 )}
               </div>
@@ -2335,6 +2364,8 @@ export default function App() {
               >
                 {visitedTabs.has('generate') && (
                   <ImageGenStudio
+                    seededInitImage={imageGenSeedImage}
+                    onClearSeededInit={handleClearImageGenSeed}
                     onNotify={showToast}
                     onSendToCropResize={(targets) => {
                       setCropSeedImages(targets);

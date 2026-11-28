@@ -65,9 +65,13 @@ import {
   generateImagesWithLocalBackend,
 } from '../utils/localImageGenClient';
 import { triggerBlobDownload } from '../utils/downloader';
+import { ensureImageDataUrlInBrowser } from '../utils/customLlmClient';
+import { resolveSeededPreviewUrl } from '../utils/folderGalleryLogic';
 import type { ScrapedImage } from '../utils/scraperLogic';
 
 interface ImageGenStudioProps {
+  seededInitImage?: ScrapedImage | null;
+  onClearSeededInit?: () => void;
   onNotify?: (message: string) => void;
   onStageInTray?: (targets: ScrapedImage[]) => void;
   onSendToCropResize?: (targets: ScrapedImage[]) => void;
@@ -123,6 +127,8 @@ const SAMPLE_CUSTOM_COMFY_WORKFLOW = JSON.stringify(
 );
 
 export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
+  seededInitImage = null,
+  onClearSeededInit,
   onNotify,
   onStageInTray,
   onSendToCropResize,
@@ -205,6 +211,46 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       setCompareMode(false);
     }
   }, [activeArtifact?.id, activeArtifact?.sourceInitDataUrl]);
+
+  const onClearSeededInitRef = useRef(onClearSeededInit);
+  useEffect(() => {
+    onClearSeededInitRef.current = onClearSeededInit;
+  }, [onClearSeededInit]);
+
+  useEffect(() => {
+    if (!seededInitImage) return;
+    let cancelled = false;
+    const rawUrl = seededInitImage.fullUrl || seededInitImage.thumbnailUrl || '';
+    const resolvedUrl = resolveSeededPreviewUrl(rawUrl, seededInitImage.galleryUrl);
+    if (!resolvedUrl) {
+      onClearSeededInitRef.current?.();
+      return;
+    }
+
+    setMode('img2img');
+    setGenError(null);
+
+    void (async () => {
+      try {
+        const dataUrl = await ensureImageDataUrlInBrowser(resolvedUrl, 1280);
+        if (cancelled) return;
+        setInitImageDataUrl(dataUrl);
+        onNotify?.(`Loaded "${seededInitImage.filename || 'reference image'}" into Img2Img.`);
+      } catch {
+        if (!cancelled) {
+          setGenError('Could not load selected reference image for Img2Img.');
+        }
+      } finally {
+        if (!cancelled) {
+          onClearSeededInitRef.current?.();
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [seededInitImage, onNotify]);
 
   const updateSettings = useCallback((next: ImageGenEndpointSettings) => {
     const saved = saveImageGenSettings(next);

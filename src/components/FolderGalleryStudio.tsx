@@ -29,6 +29,14 @@ import {
   Maximize,
   Minimize,
   Layers,
+  Users,
+  ScanFace,
+  ShieldCheck,
+  FolderDown,
+  RotateCw,
+  SlidersHorizontal,
+  Loader2,
+  FileArchive,
 } from 'lucide-react';
 import {
   FolderGalleryItem,
@@ -37,8 +45,9 @@ import {
   GallerySortDirection,
   GallerySortField,
   buildFolderFileSignature,
-  buildUniqueFolderArchivePaths,
+  buildPresetAwareFolderArchivePaths,
   computeProgressiveRenderCount,
+  extractAvailableFormats,
   extractImageFormat,
   extractSubfolderPath,
   filterFolderGalleryItems,
@@ -58,10 +67,34 @@ import {
   registerLocalFolderBlob,
   resolveFolderItemBlob,
 } from '../utils/folderThumbnailCache';
+import { setCachedImageBlob } from '../utils/clientImageCache';
 import { computeSha256Hex, formatSha256SumsText, type ChecksumEntry } from '../utils/checksumUtils';
-import { formatBytesCompact } from '../utils/imageTransformLogic';
-import { triggerBlobDownload } from '../utils/downloader';
-import { ScrapedImage, classifyResolution, detectFormat } from '../utils/scraperLogic';
+import { formatBytesCompact, type ResizeConfig } from '../utils/imageTransformLogic';
+import { processImageInBrowser } from '../utils/browserImageProcessor';
+import {
+  type ArchiveFormat,
+  triggerBlobDownload,
+} from '../utils/downloader';
+import {
+  BATCH_EXPORT_PRESETS_EVENT,
+  type BatchExportPreset,
+  type BatchExportPresetsEventDetail,
+  exportPresetToOutputConfig,
+  formatPresetSummary,
+  getActiveExportPreset,
+} from '../utils/batchExportPresets';
+import { loadCustomLlmSettings } from '../utils/customLlmConfig';
+import {
+  ensureImageDataUrlInBrowser,
+  scanHumanFaceWithCustomLlm,
+} from '../utils/customLlmClient';
+import { fetchApiJson } from '../utils/safeFetchJson';
+import {
+  FaceScanResult,
+  ScrapedImage,
+  classifyResolution,
+  detectFormat,
+} from '../utils/scraperLogic';
 import { FolderGalleryCard } from './FolderGalleryCard';
 import { FolderLightboxModal } from './FolderLightboxModal';
 
@@ -70,12 +103,30 @@ import bentoPrismImg from '../assets/images/bento_prism_grading_1795633735516.jp
 import studioDarkroomImg from '../assets/images/studio_hero_darkroom_1795110056551.jpg';
 import studioLensImg from '../assets/images/studio_bento_lens_1795110057979.jpg';
 
+const DEFAULT_ORIGINAL_RESIZE: ResizeConfig = {
+  mode: 'original',
+  width: 1920,
+  height: 1080,
+  maxEdge: 1600,
+  percent: 100,
+  lockAspect: true,
+  fit: 'cover',
+};
+
 interface FolderGalleryStudioProps {
   onNotify?: (msg: string) => void;
   onSendToCropResize?: (images: ScrapedImage[]) => void;
   onSendToFilterStudio?: (images: ScrapedImage[]) => void;
   onSendToGifMaker?: (images: ScrapedImage[]) => void;
+  onSendToHumanClassifier?: (images: ScrapedImage[]) => void;
+  onSendToGemmaCaptioner?: (images: ScrapedImage[]) => void;
+  onSendToImageGen?: (image: ScrapedImage) => void;
   onStageInTray?: (images: ScrapedImage[]) => void;
+  onOpenChecksumVerifier?: (
+    images: ScrapedImage[],
+    initialEntries?: ChecksumEntry[],
+    initialTab?: 'manifest' | 'verify'
+  ) => void;
 }
 
 interface DropFileWithPath {
@@ -261,13 +312,30 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   onSendToCropResize,
   onSendToFilterStudio,
   onSendToGifMaker,
+  onSendToHumanClassifier,
+  onSendToGemmaCaptioner,
+  onSendToImageGen,
   onStageInTray,
+  onOpenChecksumVerifier,
 }) => {
   const [items, setItems] = useState<FolderGalleryItem[]>([]);
   const [folderName, setFolderName] = useState<string>('');
   const [isReadingFolder, setIsReadingFolder] = useState<boolean>(false);
   const [isDragActive, setIsDragActive] = useState<boolean>(false);
   const [isZipping, setIsZipping] = useState<boolean>(false);
+  const [isSavingToFolder, setIsSavingToFolder] = useState<boolean>(false);
+  const [exportProgressText, setExportProgressText] = useState<string | null>(null);
+
+  // Batch Export Presets & Archive Format
+  const [activePreset, setActivePreset] = useState<BatchExportPreset | null>(() =>
+    getActiveExportPreset()
+  );
+  const [applyActivePreset, setApplyActivePreset] = useState<boolean>(() =>
+    Boolean(getActiveExportPreset())
+  );
+  const [archiveFormat, setArchiveFormat] = useState<ArchiveFormat>(
+    () => getActiveExportPreset()?.archiveFormat || '7z'
+  );
 
   // Gallery View, Zoom & Sort State
   const [layoutMode, setLayoutMode] = useState<GalleryLayoutMode>('grid');
@@ -277,9 +345,18 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   const [sortDirection, setSortDirection] = useState<GallerySortDirection>('asc');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [subfolderFilter, setSubfolderFilter] = useState<string>('all');
+  const [formatFilter, setFormatFilter] = useState<string>('all');
   const [orientationFilter, setOrientationFilter] =
     useState<GalleryOrientationFilter>('all');
   const [favoritesOnly, setFavoritesOnly] = useState<boolean>(false);
+  const [onlyHumanFaces, setOnlyHumanFaces] = useState<boolean>(false);
+  const [faceScanMap, setFaceScanMap] = useState<Record<string, FaceScanResult>>({});
+  const [faceScanStatus, setFaceScanStatus] = useState<{
+    isScanning: boolean;
+    scanned: number;
+    total: number;
+    error: string | null;
+  }>({ isScanning: false, scanned: 0, total: 0, error: null });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [lightboxItemId, setLightboxItemId] = useState<string | null>(null);
   const [visibleLimit, setVisibleLimit] = useState<number>(60);
@@ -289,6 +366,25 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
   const ingestGenerationRef = useRef<number>(0);
+  const faceScanAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const onPresetsChanged = (event: Event) => {
+      const detail = (event as CustomEvent<BatchExportPresetsEventDetail>).detail;
+      const nextActive = detail?.activePreset ?? null;
+      setActivePreset(nextActive);
+      if (nextActive) {
+        setApplyActivePreset(true);
+        setArchiveFormat(nextActive.archiveFormat);
+      } else {
+        setApplyActivePreset(false);
+      }
+    };
+    window.addEventListener(BATCH_EXPORT_PRESETS_EVENT, onPresetsChanged);
+    return () => {
+      window.removeEventListener(BATCH_EXPORT_PRESETS_EVENT, onPresetsChanged);
+    };
+  }, []);
 
   const revokeStoredObjectUrls = useCallback(() => {
     for (const url of objectUrlsRef.current) {
@@ -305,6 +401,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   useEffect(() => {
     return () => {
       ingestGenerationRef.current += 1;
+      faceScanAbortRef.current?.abort();
       revokeStoredObjectUrls();
     };
   }, [revokeStoredObjectUrls]);
@@ -366,11 +463,16 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
       }
 
       const genId = ++ingestGenerationRef.current;
+      faceScanAbortRef.current?.abort();
       setIsReadingFolder(true);
       revokeStoredObjectUrls();
       setSelectedIds(new Set());
       setLightboxItemId(null);
       setSubfolderFilter('all');
+      setFormatFilter('all');
+      setOnlyHumanFaces(false);
+      setFaceScanMap({});
+      setFaceScanStatus({ isScanning: false, scanned: 0, total: 0, error: null });
       setVisibleLimit(60);
 
       const firstPath = imageEntries[0].relativePath || '';
@@ -413,6 +515,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
         };
 
         registerLocalFolderBlob(item.id, file);
+        setCachedImageBlob(objUrl, file);
         if (!cachedMeta || cachedMeta.width <= 0 || cachedMeta.height <= 0) {
           pendingDecode.push({ item, file });
         }
@@ -461,13 +564,18 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
 
   const handleLoadSampleFolder = async () => {
     const genId = ++ingestGenerationRef.current;
+    faceScanAbortRef.current?.abort();
     revokeStoredObjectUrls();
     setSelectedIds(new Set());
     setLightboxItemId(null);
     setSubfolderFilter('all');
+    setFormatFilter('all');
     setSearchQuery('');
     setOrientationFilter('all');
     setFavoritesOnly(false);
+    setOnlyHumanFaces(false);
+    setFaceScanMap({});
+    setFaceScanStatus({ isScanning: false, scanned: 0, total: 0, error: null });
     setVisibleLimit(60);
 
     const now = Date.now();
@@ -548,6 +656,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
 
   const handleClearGallery = () => {
     ingestGenerationRef.current += 1;
+    faceScanAbortRef.current?.abort();
     revokeStoredObjectUrls();
     setItems([]);
     setFolderName('');
@@ -555,8 +664,12 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
     setLightboxItemId(null);
     setSearchQuery('');
     setSubfolderFilter('all');
+    setFormatFilter('all');
     setOrientationFilter('all');
     setFavoritesOnly(false);
+    setOnlyHumanFaces(false);
+    setFaceScanMap({});
+    setFaceScanStatus({ isScanning: false, scanned: 0, total: 0, error: null });
     setVisibleLimit(60);
   };
 
@@ -587,6 +700,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   }, []);
 
   const subfolders = useMemo(() => summarizeSubfolders(items), [items]);
+  const availableFormats = useMemo(() => extractAvailableFormats(items), [items]);
   const starredCount = useMemo(() => items.filter((i) => i.starred).length, [items]);
   const cachedThumbsCount = useMemo(
     () => items.filter((i) => Boolean(i.thumbnailUrl)).length,
@@ -596,16 +710,42 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
     () => items.reduce((acc, it) => acc + (it.sizeBytes || 0), 0),
     [items]
   );
+  const humanFaceCount = useMemo(
+    () =>
+      items.filter((it) => {
+        const scan = faceScanMap[it.id];
+        return Boolean(scan && !scan.error && scan.hasHumanFace);
+      }).length,
+    [items, faceScanMap]
+  );
+  const scannedFaceCount = useMemo(
+    () => items.filter((it) => Boolean(faceScanMap[it.id])).length,
+    [items, faceScanMap]
+  );
 
   const visibleItems = useMemo(() => {
     const filtered = filterFolderGalleryItems(items, {
       query: searchQuery,
       subfolder: subfolderFilter,
+      formatFilter,
       orientation: orientationFilter,
       favoritesOnly,
+      onlyHumanFaces,
+      faceScanMap,
     });
     return sortFolderGalleryItems(filtered, sortField, sortDirection);
-  }, [items, searchQuery, subfolderFilter, orientationFilter, favoritesOnly, sortField, sortDirection]);
+  }, [
+    items,
+    searchQuery,
+    subfolderFilter,
+    formatFilter,
+    orientationFilter,
+    favoritesOnly,
+    onlyHumanFaces,
+    faceScanMap,
+    sortField,
+    sortDirection,
+  ]);
 
   const renderedCount = useMemo(
     () => computeProgressiveRenderCount(visibleItems.length, visibleLimit, 60),
@@ -645,75 +785,486 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
     return visibleItems;
   }, [selectedIds, visibleItems]);
 
-  const handleDownloadZip = async () => {
-    if (actionTargets.length === 0 || isZipping) return;
-    setIsZipping(true);
+  const handleBatchRotateSelected = () => {
+    if (actionTargets.length === 0) return;
+    const targetSet = new Set(actionTargets.map((it) => it.id));
+    setItems((prev) =>
+      prev.map((it) =>
+        targetSet.has(it.id) ? { ...it, rotationDeg: (it.rotationDeg + 90) % 360 } : it
+      )
+    );
+    onNotify?.(`Rotated ${actionTargets.length} image(s) by 90°.`);
+  };
+
+  const handleBatchStarSelected = () => {
+    if (actionTargets.length === 0) return;
+    const targetSet = new Set(actionTargets.map((it) => it.id));
+    const allStarred = actionTargets.every((it) => it.starred);
+    setItems((prev) =>
+      prev.map((it) => (targetSet.has(it.id) ? { ...it, starred: !allStarred } : it))
+    );
+    onNotify?.(
+      allStarred
+        ? `Removed star from ${actionTargets.length} image(s).`
+        : `Starred ${actionTargets.length} image(s).`
+    );
+  };
+
+  const handleScanHumanFaces = async () => {
+    if (faceScanStatus.isScanning) {
+      faceScanAbortRef.current?.abort();
+      faceScanAbortRef.current = null;
+      setFaceScanStatus((prev) => ({ ...prev, isScanning: false }));
+      return;
+    }
+
+    const targets = items.filter((it) => !faceScanMap[it.id] || Boolean(faceScanMap[it.id].error));
+    if (targets.length === 0) {
+      setOnlyHumanFaces((prev) => !prev);
+      return;
+    }
+
+    faceScanAbortRef.current?.abort();
+    const controller = new AbortController();
+    faceScanAbortRef.current = controller;
+
+    const customLlm = loadCustomLlmSettings();
+    const accumulated: Record<string, FaceScanResult> = { ...faceScanMap };
+    setFaceScanStatus({ isScanning: true, scanned: 0, total: targets.length, error: null });
+
+    let scannedSoFar = 0;
+    const BATCH_SIZE = 6;
+
     try {
-      const zip = new JSZip();
-      const archivePaths = buildUniqueFolderArchivePaths(actionTargets);
-      const checksumByIndex: Array<ChecksumEntry | null> = new Array(actionTargets.length).fill(null);
+      for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+        if (controller.signal.aborted) break;
+        const chunk = targets.slice(i, i + BATCH_SIZE);
+
+        if (customLlm.provider !== 'builtin') {
+          for (const item of chunk) {
+            if (controller.signal.aborted) break;
+            try {
+              const dataUrl = await ensureImageDataUrlInBrowser(
+                item.thumbnailUrl || item.previewUrl,
+                512
+              );
+              const verdict = await scanHumanFaceWithCustomLlm(customLlm, {
+                id: item.id,
+                imageDataUrl: dataUrl,
+                signal: controller.signal,
+              });
+              accumulated[item.id] = {
+                hasHumanFace: verdict.hasHumanFace,
+                faceCount: verdict.faceCount,
+                confidence: verdict.confidence,
+                subjectSummary: verdict.subjectSummary,
+                error: verdict.error,
+              };
+            } catch (err: any) {
+              accumulated[item.id] = {
+                hasHumanFace: false,
+                faceCount: 0,
+                confidence: 0,
+                subjectSummary: '',
+                error: err?.message || 'LLM face scan failed',
+              };
+            }
+          }
+          setFaceScanMap({ ...accumulated });
+        } else {
+          const payloadImages = await Promise.all(
+            chunk.map(async (item) => {
+              let previewDataUrl: string | undefined;
+              try {
+                previewDataUrl = await ensureImageDataUrlInBrowser(
+                  item.thumbnailUrl || item.previewUrl,
+                  512
+                );
+              } catch {
+                previewDataUrl = undefined;
+              }
+              return {
+                id: item.id,
+                url: item.previewUrl,
+                thumbnailUrl: item.thumbnailUrl,
+                filename: item.filename,
+                previewDataUrl,
+              };
+            })
+          );
+
+          const { ok, data, error } = await fetchApiJson('/api/ai/human-face-filter', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ images: payloadImages }),
+            signal: controller.signal,
+          });
+
+          if (controller.signal.aborted) break;
+          if (!ok || !data || !Array.isArray(data.results)) {
+            throw new Error(data?.error || error || 'AI face detection failed.');
+          }
+          for (const row of data.results as Array<FaceScanResult & { id: string }>) {
+            if (row && typeof row.id === 'string') {
+              accumulated[row.id] = {
+                hasHumanFace: Boolean(row.hasHumanFace),
+                faceCount: Number(row.faceCount || 0),
+                confidence: Number(row.confidence || 0),
+                subjectSummary: String(row.subjectSummary || ''),
+                error: row.error,
+              };
+            }
+          }
+          setFaceScanMap({ ...accumulated });
+        }
+
+        scannedSoFar += chunk.length;
+        setFaceScanStatus({
+          isScanning: true,
+          scanned: Math.min(scannedSoFar, targets.length),
+          total: targets.length,
+          error: null,
+        });
+      }
+
+      if (controller.signal.aborted) return;
+
+      const matched = items.filter((it) => {
+        const scan = accumulated[it.id];
+        return Boolean(scan && !scan.error && scan.hasHumanFace);
+      }).length;
+      setFaceScanStatus({
+        isScanning: false,
+        scanned: targets.length,
+        total: targets.length,
+        error: null,
+      });
+      if (matched > 0) {
+        setOnlyHumanFaces(true);
+      }
+      onNotify?.(`AI person scan complete: ${matched} photo(s) with human faces.`);
+    } catch (err: any) {
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
+      const msg = err?.message || 'AI person scan failed.';
+      setFaceScanStatus({
+        isScanning: false,
+        scanned: scannedSoFar,
+        total: targets.length,
+        error: msg,
+      });
+      onNotify?.(msg);
+    } finally {
+      if (faceScanAbortRef.current === controller) {
+        faceScanAbortRef.current = null;
+      }
+    }
+  };
+
+  const prepareTargetBlobs = useCallback(
+    async (
+      targets: FolderGalleryItem[],
+      onStep?: (done: number, total: number) => void
+    ): Promise<Array<{ item: FolderGalleryItem; targetPath: string; blob: Blob; sha256: string }>> => {
+      const activeToApply = applyActivePreset && activePreset ? activePreset : null;
+      const outputConfig = activeToApply ? exportPresetToOutputConfig(activeToApply) : null;
+      const resizeConfig = activeToApply ? activeToApply.resize : null;
+      const targetPaths = buildPresetAwareFolderArchivePaths(targets, {
+        outputConfig,
+        resize: resizeConfig,
+      });
+
+      const results: Array<{
+        item: FolderGalleryItem;
+        targetPath: string;
+        blob: Blob;
+        sha256: string;
+      } | null> = new Array(targets.length).fill(null);
 
       let cursor = 0;
-      const workerCount = Math.min(6, actionTargets.length);
+      let done = 0;
+      const workerCount = Math.min(4, targets.length);
 
       await Promise.all(
         Array.from({ length: workerCount }, async () => {
           while (true) {
             const idx = cursor++;
-            if (idx >= actionTargets.length) break;
-            const it = actionTargets[idx];
-            const targetPath = archivePaths[idx];
+            if (idx >= targets.length) break;
+            const it = targets[idx];
+            const targetPath = targetPaths[idx];
             try {
-              const blob = await resolveFolderItemBlob(it.id, it.previewUrl);
-              if (!blob || blob.size === 0) continue;
-              const sha256 = await computeSha256Hex(blob).catch(() => '');
-              zip.file(targetPath, blob, {
-                compression: shouldStoreArchiveEntry(targetPath) ? 'STORE' : 'DEFLATE',
-              });
-              if (sha256) {
-                checksumByIndex[idx] = {
-                  id: it.id,
-                  filename: it.filename,
-                  relativePath: targetPath,
-                  sha256,
-                  bytes: blob.size,
-                };
+              const needsTransform =
+                Boolean(
+                  activeToApply &&
+                    (activeToApply.outputFormat !== 'keep' ||
+                      activeToApply.resize.mode !== 'original')
+                ) || it.rotationDeg % 360 !== 0;
+
+              let finalBlob: Blob | null = null;
+              if (needsTransform) {
+                const processed = await processImageInBrowser(it.previewUrl, it.filename, {
+                  cropEnabled: false,
+                  resize: resizeConfig || DEFAULT_ORIGINAL_RESIZE,
+                  output: outputConfig || {
+                    format: 'keep',
+                    quality: 92,
+                    suffix: '',
+                    preserveSubfolders: true,
+                  },
+                  rotationDeg: it.rotationDeg,
+                });
+                finalBlob = processed.blob;
+              } else {
+                finalBlob = await resolveFolderItemBlob(it.id, it.previewUrl);
+                if (finalBlob && finalBlob.size > 0) {
+                  setCachedImageBlob(it.previewUrl, finalBlob);
+                }
+              }
+
+              if (finalBlob && finalBlob.size > 0) {
+                const sha256 = await computeSha256Hex(finalBlob).catch(() => '');
+                results[idx] = { item: it, targetPath, blob: finalBlob, sha256 };
               }
             } catch {
-              // skip unreadable items
+              // skip unreadable item
+            } finally {
+              done++;
+              onStep?.(done, targets.length);
             }
           }
         })
       );
 
-      const checksumEntries = checksumByIndex.filter(
-        (entry): entry is ChecksumEntry => entry !== null
+      return results.filter(
+        (r): r is { item: FolderGalleryItem; targetPath: string; blob: Blob; sha256: string } =>
+          r !== null
       );
-      if (checksumEntries.length === 0) {
+    },
+    [activePreset, applyActivePreset]
+  );
+
+  const handleDownloadArchive = async () => {
+    if (actionTargets.length === 0 || isZipping) return;
+    setIsZipping(true);
+    setExportProgressText(`Preparing 0/${actionTargets.length} images...`);
+
+    try {
+      const prepared = await prepareTargetBlobs(actionTargets, (done, total) => {
+        setExportProgressText(`Preparing ${done}/${total} images...`);
+      });
+
+      if (prepared.length === 0) {
         onNotify?.('No readable images found to package.');
         return;
       }
 
       const safeFolder = (folderName || 'folder_gallery').replace(/[^a-zA-Z0-9_-]+/g, '_');
-      const zipFilename = `${safeFolder}_${checksumEntries.length}img.zip`;
-      const manifestText = formatSha256SumsText(checksumEntries, [
-        `Ultimate Image Processor Folder Gallery Archive (${zipFilename})`,
-        `Images included: ${checksumEntries.length} of ${actionTargets.length}`,
-        `Verify after extraction with: sha256sum -c SHA256SUMS.txt`,
-      ]);
-      zip.file('SHA256SUMS.txt', manifestText, { compression: 'DEFLATE' });
+
+      if (archiveFormat === '7z') {
+        setExportProgressText(`Compressing ${prepared.length} files into .7Z (LZMA2)...`);
+        try {
+          const formData = new FormData();
+          const metadataPayload = {
+            archiveName: `${safeFolder}_${prepared.length}img`,
+            format: '7z',
+            onlyFullRes: false,
+            streamProgress: false,
+            images: prepared.map((entry) => {
+              const slashIdx = entry.targetPath.lastIndexOf('/');
+              const dirPart = slashIdx !== -1 ? entry.targetPath.slice(0, slashIdx) : '';
+              const basePart =
+                slashIdx !== -1 ? entry.targetPath.slice(slashIdx + 1) : entry.targetPath;
+              return {
+                url: entry.item.previewUrl,
+                filename: basePart,
+                galleryTitle: dirPart || undefined,
+              };
+            }),
+          };
+          formData.append('metadata', JSON.stringify(metadataPayload));
+          prepared.forEach((entry, idx) => {
+            const slashIdx = entry.targetPath.lastIndexOf('/');
+            const basePart =
+              slashIdx !== -1 ? entry.targetPath.slice(slashIdx + 1) : entry.targetPath;
+            formData.append(`cached_${idx}`, entry.blob, basePart);
+          });
+
+          const resp = await fetch('/api/download-zip', {
+            method: 'POST',
+            body: formData,
+          });
+          if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status}`);
+          }
+          const archiveBlob = await resp.blob();
+          if (!archiveBlob || archiveBlob.size === 0) {
+            throw new Error('Empty .7Z archive returned');
+          }
+          const archiveFilename = `${safeFolder}_${prepared.length}img.7z`;
+          triggerBlobDownload(archiveBlob, archiveFilename);
+          onNotify?.(
+            `Downloaded ${prepared.length} images + SHA256SUMS.txt as .7Z LZMA2 archive${
+              applyActivePreset && activePreset ? ` (${activePreset.name})` : ''
+            }.`
+          );
+          return;
+        } catch {
+          onNotify?.('Server .7Z packager unavailable; falling back to browser .ZIP archive.');
+        }
+      }
+
+      setExportProgressText(`Packaging ${prepared.length} files into .ZIP...`);
+      const zip = new JSZip();
+      const checksumEntries: ChecksumEntry[] = [];
+      for (const entry of prepared) {
+        zip.file(entry.targetPath, entry.blob, {
+          compression: shouldStoreArchiveEntry(entry.targetPath) ? 'STORE' : 'DEFLATE',
+        });
+        if (entry.sha256) {
+          const baseName = entry.targetPath.includes('/')
+            ? entry.targetPath.slice(entry.targetPath.lastIndexOf('/') + 1)
+            : entry.targetPath;
+          checksumEntries.push({
+            id: entry.item.id,
+            filename: baseName,
+            relativePath: entry.targetPath,
+            sha256: entry.sha256,
+            bytes: entry.blob.size,
+          });
+        }
+      }
+
+      const zipFilename = `${safeFolder}_${prepared.length}img.zip`;
+      if (checksumEntries.length > 0) {
+        const manifestText = formatSha256SumsText(checksumEntries, [
+          `FrameVault Folder Gallery Archive (${zipFilename})`,
+          `Images included: ${checksumEntries.length} of ${actionTargets.length}`,
+          `Verify after extraction with: sha256sum -c SHA256SUMS.txt`,
+        ]);
+        zip.file('SHA256SUMS.txt', manifestText, { compression: 'DEFLATE' });
+      }
 
       const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
       triggerBlobDownload(zipBlob, zipFilename);
       onNotify?.(
-        `Downloaded ${checksumEntries.length} images + SHA256SUMS.txt as .ZIP archive.`
+        `Downloaded ${prepared.length} images + SHA256SUMS.txt as .ZIP archive${
+          applyActivePreset && activePreset ? ` (${activePreset.name})` : ''
+        }.`
       );
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Could not build ZIP archive.';
+      const msg = err instanceof Error ? err.message : 'Could not build archive.';
       onNotify?.(msg);
     } finally {
       setIsZipping(false);
+      setExportProgressText(null);
     }
+  };
+
+  const handleSaveToFolder = async () => {
+    if (actionTargets.length === 0 || isSavingToFolder || isZipping) return;
+
+    let directoryHandle: any = null;
+    if (typeof (window as any).showDirectoryPicker === 'function') {
+      try {
+        directoryHandle = await (window as any).showDirectoryPicker({ mode: 'readwrite' });
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
+    setIsSavingToFolder(true);
+    setExportProgressText(`Exporting 0/${actionTargets.length} images...`);
+
+    try {
+      const prepared = await prepareTargetBlobs(actionTargets, (done, total) => {
+        setExportProgressText(`Processing ${done}/${total} images...`);
+      });
+
+      if (prepared.length === 0) {
+        onNotify?.('No readable images found to export.');
+        return;
+      }
+
+      const checksumEntries: ChecksumEntry[] = [];
+      for (let i = 0; i < prepared.length; i++) {
+        const entry = prepared[i];
+        setExportProgressText(`Writing ${i + 1}/${prepared.length}...`);
+
+        if (directoryHandle) {
+          const segments = entry.targetPath.split('/').filter(Boolean);
+          const fileName = segments.pop() || entry.item.filename;
+          let targetDir = directoryHandle;
+          for (const seg of segments) {
+            targetDir = await targetDir.getDirectoryHandle(seg, { create: true });
+          }
+          const fileHandle = await targetDir.getFileHandle(fileName, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(entry.blob);
+          await writable.close();
+        } else {
+          const baseName = entry.targetPath.includes('/')
+            ? entry.targetPath.slice(entry.targetPath.lastIndexOf('/') + 1)
+            : entry.targetPath;
+          triggerBlobDownload(entry.blob, baseName);
+        }
+
+        if (entry.sha256) {
+          const baseName = entry.targetPath.includes('/')
+            ? entry.targetPath.slice(entry.targetPath.lastIndexOf('/') + 1)
+            : entry.targetPath;
+          checksumEntries.push({
+            id: entry.item.id,
+            filename: baseName,
+            relativePath: entry.targetPath,
+            sha256: entry.sha256,
+            bytes: entry.blob.size,
+          });
+        }
+      }
+
+      if (directoryHandle && checksumEntries.length > 0) {
+        try {
+          const sumsText = formatSha256SumsText(checksumEntries, [
+            `FrameVault Folder Export Checksums (${folderName || 'Folder Gallery'})`,
+            `Exported: ${checksumEntries.length} images`,
+            `Verify locally with: sha256sum -c SHA256SUMS.txt`,
+          ]);
+          const sumsHandle = await directoryHandle.getFileHandle('SHA256SUMS.txt', {
+            create: true,
+          });
+          const writable = await sumsHandle.createWritable();
+          await writable.write(new Blob([sumsText], { type: 'text/plain;charset=utf-8' }));
+          await writable.close();
+        } catch {
+          // ignore if sidecar cannot be written
+        }
+      }
+
+      onNotify?.(
+        directoryHandle
+          ? `Saved ${prepared.length} image(s) + SHA256SUMS.txt directly to folder.`
+          : `Downloaded ${prepared.length} image(s) directly to your device.`
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Folder export failed.';
+      onNotify?.(msg);
+    } finally {
+      setIsSavingToFolder(false);
+      setExportProgressText(null);
+    }
+  };
+
+  const handleOpenChecksums = async () => {
+    if (!onOpenChecksumVerifier || actionTargets.length === 0) return;
+    // Warm local blobs in memory cache so ChecksumVerifierModal resolves blob:/sample URLs at 0ms
+    await Promise.all(
+      actionTargets.slice(0, 60).map(async (it) => {
+        const blob = await resolveFolderItemBlob(it.id, it.previewUrl).catch(() => null);
+        if (blob && blob.size > 0) {
+          setCachedImageBlob(it.previewUrl, blob);
+        }
+      })
+    );
+    onOpenChecksumVerifier(toScrapedImages(actionTargets), undefined, 'manifest');
   };
 
   return (
@@ -760,7 +1311,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
               Folder Gallery
             </h1>
             {items.length > 0 ? (
-              <p className="text-xs sm:text-sm font-mono tabular-nums text-slate-600 dark:text-slate-400">
+              <p className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
                 {folderName} · {visibleItems.length}
                 {visibleItems.length !== items.length ? ` of ${items.length}` : ''} images ·{' '}
                 {subfolders.length} folder{subfolders.length === 1 ? '' : 's'}
@@ -909,6 +1460,22 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                   </select>
                 )}
 
+                {availableFormats.length > 1 && (
+                  <select
+                    aria-label="Filter by image format"
+                    value={formatFilter}
+                    onChange={(e) => setFormatFilter(e.target.value)}
+                    className="h-9 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.1] text-xs text-[#0F141F] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+                  >
+                    <option value="all">All Formats</option>
+                    {availableFormats.map((fmt) => (
+                      <option key={fmt} value={fmt}>
+                        {fmt}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
                 <select
                   aria-label="Filter by orientation"
                   value={orientationFilter}
@@ -936,6 +1503,48 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                 >
                   <Star className={`w-3.5 h-3.5 ${favoritesOnly ? 'fill-amber-400' : ''}`} />
                   <span className="font-mono tabular-nums">{starredCount}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (scannedFaceCount >= items.length && !faceScanStatus.isScanning) {
+                      setOnlyHumanFaces((prev) => !prev);
+                    } else {
+                      void handleScanHumanFaces();
+                    }
+                  }}
+                  aria-pressed={onlyHumanFaces}
+                  title="Scan images with AI to isolate photos with human faces"
+                  className={`h-9 px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    onlyHumanFaces
+                      ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
+                      : faceScanStatus.isScanning
+                        ? 'bg-blue-600/10 border-blue-500/40 text-blue-700 dark:text-blue-300'
+                        : 'bg-[#F4F6F9] dark:bg-[#090C12] border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/20'
+                  }`}
+                >
+                  {faceScanStatus.isScanning ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 dark:text-blue-400" />
+                      <span className="font-mono tabular-nums">
+                        {faceScanStatus.scanned}/{faceScanStatus.total}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <ScanFace
+                        className={`w-3.5 h-3.5 ${
+                          onlyHumanFaces
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-blue-600 dark:text-blue-400'
+                        }`}
+                      />
+                      <span>
+                        {scannedFaceCount > 0 ? `Person (${humanFaceCount})` : 'AI Person'}
+                      </span>
+                    </>
+                  )}
                 </button>
               </div>
 
@@ -1070,9 +1679,9 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
               </div>
             </div>
 
-            {/* Row 2: Batch Selection & Downstream Studio Handoff */}
+            {/* Row 2: Batch Selection, Quick Edits & Export Presets */}
             <div className="pt-2.5 border-t border-[#DCE1EB]/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1097,23 +1706,127 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     · {selectedIds.size} selected
                   </span>
                 )}
+
+                {actionTargets.length > 0 && (
+                  <div className="inline-flex items-center gap-1 pl-1 border-l border-[#DCE1EB] dark:border-white/[0.1]">
+                    <button
+                      type="button"
+                      onClick={handleBatchStarSelected}
+                      title="Toggle star on selected or visible images"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.05] hover:bg-slate-200/70 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-300 font-medium cursor-pointer whitespace-nowrap"
+                    >
+                      <Star className="w-3 h-3 text-amber-500" />
+                      <span className="hidden sm:inline">Star</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBatchRotateSelected}
+                      title="Rotate selected or visible images 90° clockwise"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.05] hover:bg-slate-200/70 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-300 font-medium cursor-pointer whitespace-nowrap"
+                    >
+                      <RotateCw className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                      <span className="hidden sm:inline">Rotate 90°</span>
+                    </button>
+                  </div>
+                )}
+
+                {activePreset && (
+                  <button
+                    type="button"
+                    onClick={() => setApplyActivePreset((v) => !v)}
+                    aria-pressed={applyActivePreset}
+                    title={`Toggle applying active Batch Export Preset (${formatPresetSummary(activePreset)})`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                      applyActivePreset
+                        ? 'bg-blue-600/12 border-blue-600/40 text-blue-700 dark:text-blue-300'
+                        : 'bg-[#F4F6F9] dark:bg-white/[0.04] border-[#DCE1EB] dark:border-white/[0.08] text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3 h-3" />
+                    <span className="truncate max-w-[180px]">
+                      Preset: {activePreset.name}
+                    </span>
+                  </button>
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                {/* Archive format (.7Z / .ZIP) + Export Actions */}
+                <div className="inline-flex items-center rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#090C12] p-0.5">
+                  {(['7z', 'zip'] as const).map((fmt) => {
+                    const active = archiveFormat === fmt;
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => setArchiveFormat(fmt)}
+                        aria-pressed={active}
+                        className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold uppercase transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-white dark:bg-[#182030] text-[#0F141F] dark:text-white shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-slate-200'
+                        }`}
+                      >
+                        .{fmt}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 <button
                   type="button"
-                  onClick={handleDownloadZip}
-                  disabled={actionTargets.length === 0 || isZipping}
+                  onClick={handleDownloadArchive}
+                  disabled={actionTargets.length === 0 || isZipping || isSavingToFolder}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-50 text-white font-semibold transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  {isZipping ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <FileArchive className="w-3.5 h-3.5" />
+                  )}
                   <span>
                     {isZipping
-                      ? 'Zipping...'
-                      : `Download .ZIP (${actionTargets.length})`}
+                      ? exportProgressText || 'Packaging...'
+                      : `Download .${archiveFormat.toUpperCase()} (${actionTargets.length})`}
                   </span>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={handleSaveToFolder}
+                  disabled={actionTargets.length === 0 || isSavingToFolder || isZipping}
+                  title="Save images and SHA256SUMS.txt directly to a chosen output folder"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                >
+                  {isSavingToFolder ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 dark:text-blue-400" />
+                  ) : (
+                    <FolderDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  )}
+                  <span>Save Folder</span>
+                </button>
+
+                {onOpenChecksumVerifier && (
+                  <button
+                    type="button"
+                    onClick={handleOpenChecksums}
+                    disabled={actionTargets.length === 0}
+                    title="Verify file integrity and export SHA256SUMS.txt manifest"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Checksums</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Row 3: Cross-Studio Pipeline Routing */}
+            <div className="pt-2 border-t border-[#DCE1EB]/70 dark:border-white/[0.05] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Send {selectedIds.size > 0 ? `${actionTargets.length} selected` : `all ${actionTargets.length} visible`} to studio:
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
                 {onStageInTray && (
                   <button
                     type="button"
@@ -1132,7 +1845,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     type="button"
                     onClick={() => onSendToCropResize(toScrapedImages(actionTargets))}
                     disabled={actionTargets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <Crop className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>Crop &amp; Resize</span>
@@ -1144,7 +1857,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     type="button"
                     onClick={() => onSendToFilterStudio(toScrapedImages(actionTargets))}
                     disabled={actionTargets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <Wand2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>Filters</span>
@@ -1156,10 +1869,51 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     type="button"
                     onClick={() => onSendToGifMaker(toScrapedImages(actionTargets))}
                     disabled={actionTargets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <Film className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>GIF89a</span>
+                  </button>
+                )}
+
+                {onSendToHumanClassifier && (
+                  <button
+                    type="button"
+                    onClick={() => onSendToHumanClassifier(toScrapedImages(actionTargets))}
+                    disabled={actionTargets.length === 0}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                  >
+                    <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Face Sort</span>
+                  </button>
+                )}
+
+                {onSendToGemmaCaptioner && (
+                  <button
+                    type="button"
+                    onClick={() => onSendToGemmaCaptioner(toScrapedImages(actionTargets))}
+                    disabled={actionTargets.length === 0}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Vision LLM</span>
+                  </button>
+                )}
+
+                {onSendToImageGen && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (actionTargets[0]) {
+                        onSendToImageGen(toScrapedImages([actionTargets[0]])[0]);
+                      }
+                    }}
+                    disabled={actionTargets.length === 0}
+                    title="Send first selected/visible photo as Img2Img reference"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Img2Img</span>
                   </button>
                 )}
               </div>
@@ -1177,8 +1931,10 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                 onClick={() => {
                   setSearchQuery('');
                   setSubfolderFilter('all');
+                  setFormatFilter('all');
                   setOrientationFilter('all');
                   setFavoritesOnly(false);
+                  setOnlyHumanFaces(false);
                 }}
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
               >
@@ -1199,6 +1955,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                   variant="grid"
                   gridFitMode={gridFitMode}
                   isSelected={selectedIds.has(item.id)}
+                  faceScan={faceScanMap[item.id]}
                   onOpenLightbox={setLightboxItemId}
                   onToggleSelect={handleToggleSelect}
                   onToggleStar={handleToggleStar}
@@ -1219,6 +1976,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                   variant="masonry"
                   gridFitMode={gridFitMode}
                   isSelected={selectedIds.has(item.id)}
+                  faceScan={faceScanMap[item.id]}
                   onOpenLightbox={setLightboxItemId}
                   onToggleSelect={handleToggleSelect}
                   onToggleStar={handleToggleStar}
@@ -1358,14 +2116,38 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
         </>
       )}
 
-      {/* Fullscreen Lightbox Modal with Zoom, Pan, Rotate, Slideshow & Inspector */}
+      {/* Fullscreen Lightbox Modal with Zoom, Pan, Rotate, Slideshow & Studio Handoff */}
       <FolderLightboxModal
         item={activeLightboxItem}
         items={visibleItems}
+        faceScan={activeLightboxItem ? faceScanMap[activeLightboxItem.id] : undefined}
         onClose={() => setLightboxItemId(null)}
         onSelectItem={(next) => setLightboxItemId(next.id)}
         onToggleStar={handleToggleStar}
         onRotateItem={handleRotateItem}
+        onSendToCropResize={
+          onSendToCropResize ? (it) => onSendToCropResize(toScrapedImages([it])) : undefined
+        }
+        onSendToFilterStudio={
+          onSendToFilterStudio ? (it) => onSendToFilterStudio(toScrapedImages([it])) : undefined
+        }
+        onSendToGifMaker={
+          onSendToGifMaker ? (it) => onSendToGifMaker(toScrapedImages([it])) : undefined
+        }
+        onSendToHumanClassifier={
+          onSendToHumanClassifier
+            ? (it) => onSendToHumanClassifier(toScrapedImages([it]))
+            : undefined
+        }
+        onSendToGemmaCaptioner={
+          onSendToGemmaCaptioner ? (it) => onSendToGemmaCaptioner(toScrapedImages([it])) : undefined
+        }
+        onSendToImageGen={
+          onSendToImageGen ? (it) => onSendToImageGen(toScrapedImages([it])[0]) : undefined
+        }
+        onStageInTray={
+          onStageInTray ? (it) => onStageInTray(toScrapedImages([it])) : undefined
+        }
       />
     </section>
   );

@@ -15,6 +15,13 @@ import {
   getOrCreateCachedBlobUrl,
   isSameOriginOrLocalImageUrl,
 } from './clientImageCache';
+import type { FaceScanResult } from './scraperLogic';
+import {
+  buildOutputFilename,
+  computeTargetDimensions,
+  type OutputConfig,
+  type ResizeConfig,
+} from './imageTransformLogic';
 
 export type GallerySortField =
   | 'name'
@@ -53,6 +60,9 @@ export interface FolderGalleryFilterOptions {
   subfolder: string; // 'all' or specific subfolder
   orientation: GalleryOrientationFilter;
   favoritesOnly: boolean;
+  formatFilter?: string; // 'all' or uppercase format like 'JPG', 'PNG', 'WEBP'
+  onlyHumanFaces?: boolean;
+  faceScanMap?: Record<string, FaceScanResult>;
 }
 
 export interface SubfolderSummary {
@@ -119,14 +129,33 @@ export function classifyItemOrientation(
   return 'square';
 }
 
+export function extractAvailableFormats(
+  items: Array<Pick<FolderGalleryItem, 'format'>>
+): string[] {
+  const unique = new Set<string>();
+  for (const item of items) {
+    const fmt = (item.format || '').trim().toUpperCase();
+    if (fmt) unique.add(fmt);
+  }
+  return Array.from(unique).sort((a, b) => a.localeCompare(b));
+}
+
 export function filterFolderGalleryItems(
   items: FolderGalleryItem[],
   options: FolderGalleryFilterOptions
 ): FolderGalleryItem[] {
   const q = options.query.trim().toLowerCase();
+  const formatFilter = (options.formatFilter || 'all').trim().toUpperCase();
   return items.filter((item) => {
     if (options.favoritesOnly && !item.starred) return false;
+    if (options.onlyHumanFaces) {
+      const scan = options.faceScanMap?.[item.id];
+      if (!scan || scan.error || !scan.hasHumanFace) return false;
+    }
     if (options.subfolder !== 'all' && item.subfolder !== options.subfolder) return false;
+    if (formatFilter !== 'ALL' && (item.format || '').toUpperCase() !== formatFilter) {
+      return false;
+    }
     if (options.orientation !== 'all') {
       if (classifyItemOrientation(item.width, item.height) !== options.orientation) {
         return false;
@@ -388,3 +417,69 @@ export function buildUniqueFolderArchivePaths(
     return candidate;
   });
 }
+
+/** Computes output dimensions after applying 90°/270° rotation and optional resize config. */
+export function resolveTransformedDimensions(
+  width: number,
+  height: number,
+  rotationDeg = 0,
+  resize?: ResizeConfig
+): { width: number; height: number } {
+  const normalizedRot = ((Math.round(rotationDeg) % 360) + 360) % 360;
+  const rotatedW = normalizedRot === 90 || normalizedRot === 270 ? height : width;
+  const rotatedH = normalizedRot === 90 || normalizedRot === 270 ? width : height;
+  if (rotatedW <= 0 || rotatedH <= 0) {
+    return { width: 0, height: 0 };
+  }
+  if (!resize || resize.mode === 'original') {
+    return { width: rotatedW, height: rotatedH };
+  }
+  const target = computeTargetDimensions(rotatedW, rotatedH, resize);
+  return { width: target.width, height: target.height };
+}
+
+/**
+ * Generates deterministic, collision-free output paths honoring an active Batch Export Preset
+ * (format extension, naming template tokens `{index3}`, `{w}`, `{h}`, `{name}`, `{date}`,
+ * and `preserveSubfolders`) or falls back to original relative paths when no preset is applied.
+ */
+export function buildPresetAwareFolderArchivePaths(
+  items: Array<
+    Pick<FolderGalleryItem, 'filename' | 'relativePath' | 'width' | 'height' | 'rotationDeg'>
+  >,
+  options?: {
+    outputConfig?: OutputConfig | null;
+    resize?: ResizeConfig | null;
+    dateStr?: string;
+  }
+): string[] {
+  const outputConfig = options?.outputConfig;
+  if (!outputConfig) {
+    return buildUniqueFolderArchivePaths(items);
+  }
+
+  const mapped = items.map((item, idx) => {
+    const rawRel = (item.relativePath || item.filename || `image_${idx + 1}.jpg`)
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '');
+    const dims = resolveTransformedDimensions(
+      item.width,
+      item.height,
+      item.rotationDeg || 0,
+      options?.resize || undefined
+    );
+    const outPath = buildOutputFilename(rawRel, outputConfig, {
+      index: idx + 1,
+      width: dims.width || undefined,
+      height: dims.height || undefined,
+      dateStr: options?.dateStr,
+    });
+    return {
+      filename: item.filename,
+      relativePath: outPath,
+    };
+  });
+
+  return buildUniqueFolderArchivePaths(mapped);
+}
+

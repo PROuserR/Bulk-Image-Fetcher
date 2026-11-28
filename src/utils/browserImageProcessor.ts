@@ -32,11 +32,32 @@ export async function processImageInBrowser(
     cropRect?: CropRect;
     resize: ResizeConfig;
     output: OutputConfig;
+    rotationDeg?: number;
   }
 ): Promise<BrowserProcessedResult> {
   const img = await loadHtmlImage(srcUrl);
-  const naturalW = Math.max(1, img.naturalWidth || img.width);
-  const naturalH = Math.max(1, img.naturalHeight || img.height);
+  const rawW = Math.max(1, img.naturalWidth || img.width);
+  const rawH = Math.max(1, img.naturalHeight || img.height);
+
+  const normalizedRot = ((Math.round(options.rotationDeg || 0) % 360) + 360) % 360;
+  let drawSource: CanvasImageSource = img;
+  let naturalW = rawW;
+  let naturalH = rawH;
+
+  if (normalizedRot === 90 || normalizedRot === 180 || normalizedRot === 270) {
+    const rotCanvas = document.createElement('canvas');
+    rotCanvas.width = normalizedRot === 90 || normalizedRot === 270 ? rawH : rawW;
+    rotCanvas.height = normalizedRot === 90 || normalizedRot === 270 ? rawW : rawH;
+    const rotCtx = rotCanvas.getContext('2d');
+    if (rotCtx) {
+      rotCtx.translate(rotCanvas.width / 2, rotCanvas.height / 2);
+      rotCtx.rotate((normalizedRot * Math.PI) / 180);
+      rotCtx.drawImage(img, -rawW / 2, -rawH / 2, rawW, rawH);
+      drawSource = rotCanvas;
+      naturalW = rotCanvas.width;
+      naturalH = rotCanvas.height;
+    }
+  }
 
   const crop =
     options.cropEnabled && options.cropRect
@@ -77,7 +98,7 @@ export async function processImageInBrowser(
       drawSrcH = Math.max(1, Math.round(crop.width / targetAspect));
       drawSrcY = crop.y + Math.round((crop.height - drawSrcH) / 2);
     }
-    ctx.drawImage(img, drawSrcX, drawSrcY, drawSrcW, drawSrcH, 0, 0, target.width, target.height);
+    ctx.drawImage(drawSource, drawSrcX, drawSrcY, drawSrcW, drawSrcH, 0, 0, target.width, target.height);
   } else if (
     options.resize.mode === 'exact' &&
     !options.resize.lockAspect &&
@@ -89,7 +110,7 @@ export async function processImageInBrowser(
     const offsetX = Math.round((target.width - drawW) / 2);
     const offsetY = Math.round((target.height - drawH) / 2);
     ctx.drawImage(
-      img,
+      drawSource,
       crop.x,
       crop.y,
       crop.width,
@@ -101,7 +122,7 @@ export async function processImageInBrowser(
     );
   } else {
     ctx.drawImage(
-      img,
+      drawSource,
       crop.x,
       crop.y,
       crop.width,

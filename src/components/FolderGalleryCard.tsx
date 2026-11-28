@@ -13,6 +13,7 @@ import {
   isSameOriginOrLocalImageUrl,
   warmImageBlobCacheFromLoadedPreview,
 } from '../utils/clientImageCache';
+import type { FaceScanResult } from '../utils/scraperLogic';
 
 interface FolderGalleryCardProps {
   item: FolderGalleryItem;
@@ -20,6 +21,7 @@ interface FolderGalleryCardProps {
   variant: 'grid' | 'masonry';
   gridFitMode: 'cover' | 'contain';
   isSelected: boolean;
+  faceScan?: FaceScanResult;
   onOpenLightbox: (id: string) => void;
   onToggleSelect: (id: string) => void;
   onToggleStar: (id: string) => void;
@@ -32,6 +34,7 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
     variant,
     gridFitMode,
     isSelected,
+    faceScan,
     onOpenLightbox,
     onToggleSelect,
     onToggleStar,
@@ -149,6 +152,11 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
               {item.filename}
             </span>
             <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+              {faceScan && !faceScan.error && faceScan.hasHumanFace ? (
+                <span className="text-emerald-600 dark:text-emerald-400 mr-1.5">
+                  Person{faceScan.faceCount > 1 ? ` (${faceScan.faceCount})` : ''} ·
+                </span>
+              ) : null}
               {item.width > 0 ? `${item.width}×${item.height}` : item.format}
             </span>
           </div>
@@ -160,6 +168,20 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
             <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
               {item.width > 0 ? `${item.width}×${item.height}` : 'Loading'} · {item.format}
               {item.sizeBytes > 0 ? ` · ${formatBytesCompact(item.sizeBytes)}` : ''}
+              {item.rotationDeg ? ` · ${item.rotationDeg}°` : ''}
+              {faceScan && !faceScan.error && (
+                <span
+                  className={
+                    faceScan.hasHumanFace
+                      ? ' text-emerald-600 dark:text-emerald-400 font-semibold'
+                      : ' text-slate-400 dark:text-slate-500'
+                  }
+                >
+                  {faceScan.hasHumanFace
+                    ? ` · Person${faceScan.faceCount > 1 ? ` (${faceScan.faceCount})` : ''}`
+                    : ' · No Face'}
+                </span>
+              )}
             </div>
           </div>
         )}

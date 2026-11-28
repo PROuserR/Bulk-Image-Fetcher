@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Crop,
   Film,
+  ImagePlus,
   Layers,
   Sparkles,
   Trash2,
@@ -29,6 +30,7 @@ interface WorkingTrayBarProps {
   onSendToGif: (items: ScrapedImage[]) => void;
   onSendToClassifier: (items: ScrapedImage[]) => void;
   onSendToVision: (items: ScrapedImage[]) => void;
+  onSendToImageGen?: (items: ScrapedImage[]) => void;
 }
 
 export const WorkingTrayBar: React.FC<WorkingTrayBarProps> = ({
@@ -40,6 +42,7 @@ export const WorkingTrayBar: React.FC<WorkingTrayBarProps> = ({
   onSendToGif,
   onSendToClassifier,
   onSendToVision,
+  onSendToImageGen,
 }) => {
   const [isExpanded, setIsExpanded] = useState(true);
 
@@ -108,6 +111,17 @@ export const WorkingTrayBar: React.FC<WorkingTrayBarProps> = ({
             <Sparkles className="w-3 h-3 text-blue-600 dark:text-blue-400" />
             <span>Vision</span>
           </button>
+          {onSendToImageGen && (
+            <button
+              type="button"
+              onClick={() => onSendToImageGen(items)}
+              title="Use first tray image as Img2Img reference"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <ImagePlus className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+              <span>Img2Img</span>
+            </button>
+          )}
 
           <button
             type="button"

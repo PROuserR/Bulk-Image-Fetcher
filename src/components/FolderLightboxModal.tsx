@@ -20,6 +20,13 @@ import {
   Info,
   Download,
   FolderOpen,
+  Crop,
+  Wand2,
+  Film,
+  Users,
+  Sparkles,
+  ImagePlus,
+  Layers,
 } from 'lucide-react';
 import {
   FolderGalleryItem,
@@ -30,25 +37,43 @@ import {
   formatMegapixels,
 } from '../utils/folderGalleryLogic';
 import { formatBytesCompact } from '../utils/imageTransformLogic';
+import { processImageInBrowser } from '../utils/browserImageProcessor';
 import { triggerBlobDownload } from '../utils/downloader';
 import { resolveFolderItemBlob } from '../utils/folderThumbnailCache';
+import type { FaceScanResult } from '../utils/scraperLogic';
 
 interface FolderLightboxModalProps {
   item: FolderGalleryItem | null;
   items: FolderGalleryItem[];
+  faceScan?: FaceScanResult;
   onClose: () => void;
   onSelectItem: (item: FolderGalleryItem) => void;
   onToggleStar: (id: string) => void;
   onRotateItem: (id: string) => void;
+  onSendToCropResize?: (item: FolderGalleryItem) => void;
+  onSendToFilterStudio?: (item: FolderGalleryItem) => void;
+  onSendToGifMaker?: (item: FolderGalleryItem) => void;
+  onSendToHumanClassifier?: (item: FolderGalleryItem) => void;
+  onSendToGemmaCaptioner?: (item: FolderGalleryItem) => void;
+  onSendToImageGen?: (item: FolderGalleryItem) => void;
+  onStageInTray?: (item: FolderGalleryItem) => void;
 }
 
 export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
   item,
   items,
+  faceScan,
   onClose,
   onSelectItem,
   onToggleStar,
   onRotateItem,
+  onSendToCropResize,
+  onSendToFilterStudio,
+  onSendToGifMaker,
+  onSendToHumanClassifier,
+  onSendToGemmaCaptioner,
+  onSendToImageGen,
+  onStageInTray,
 }) => {
   const [zoom, setZoom] = useState<number>(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -220,6 +245,30 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
 
   const handleDownloadCurrent = async () => {
     try {
+      if (item.rotationDeg % 360 !== 0) {
+        const processed = await processImageInBrowser(item.previewUrl, item.filename, {
+          cropEnabled: false,
+          resize: {
+            mode: 'original',
+            width: item.width || 1920,
+            height: item.height || 1080,
+            maxEdge: 1600,
+            percent: 100,
+            lockAspect: true,
+            fit: 'cover',
+          },
+          output: {
+            format: 'keep',
+            quality: 94,
+            suffix: '',
+            preserveSubfolders: false,
+          },
+          rotationDeg: item.rotationDeg,
+        });
+        triggerBlobDownload(processed.blob, item.filename);
+        return;
+      }
+
       const cachedOrLocalBlob = await resolveFolderItemBlob(item.id, item.previewUrl);
       if (cachedOrLocalBlob) {
         triggerBlobDownload(cachedOrLocalBlob, item.filename);
@@ -255,10 +304,87 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <span className="text-xs font-mono tabular-nums text-slate-400 mr-1">
             {currentIndex + 1} / {items.length}
           </span>
+
+          {onStageInTray && (
+            <button
+              type="button"
+              onClick={() => onStageInTray(item)}
+              aria-label="Stage current image in Working Tray"
+              title="Add to Working Tray"
+              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.12] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5 text-blue-400" />
+              <span>+ Tray</span>
+            </button>
+          )}
+
+          {onSendToCropResize && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onSendToCropResize(item);
+              }}
+              aria-label="Open in Crop & Resize"
+              title="Open in Crop & Resize"
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.12] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Crop className="w-3.5 h-3.5 text-blue-400" />
+              <span>Crop</span>
+            </button>
+          )}
+
+          {onSendToFilterStudio && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onSendToFilterStudio(item);
+              }}
+              aria-label="Open in Filter Studio"
+              title="Open in Filter Studio"
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.12] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Wand2 className="w-3.5 h-3.5 text-blue-400" />
+              <span>Filters</span>
+            </button>
+          )}
+
+          {onSendToGemmaCaptioner && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onSendToGemmaCaptioner(item);
+              }}
+              aria-label="Ask Vision LLM about this image"
+              title="Analyze with Vision LLM"
+              className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.12] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+              <span>Vision</span>
+            </button>
+          )}
+
+          {onSendToImageGen && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onSendToImageGen(item);
+              }}
+              aria-label="Use as Img2Img reference in AI Image Gen"
+              title="Use as Img2Img Reference"
+              className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.12] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <ImagePlus className="w-3.5 h-3.5 text-blue-400" />
+              <span>Img2Img</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -513,6 +639,22 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                     {formatGalleryDate(item.lastModified)}
                   </dd>
                 </div>
+                {faceScan && !faceScan.error && (
+                  <div className="flex justify-between gap-3 py-1.5 border-b border-white/[0.06]">
+                    <dt className="text-slate-400">AI Subject</dt>
+                    <dd
+                      className={`font-semibold text-right ${
+                        faceScan.hasHumanFace ? 'text-emerald-400' : 'text-slate-300'
+                      }`}
+                    >
+                      {faceScan.hasHumanFace
+                        ? `Person (${faceScan.faceCount || 1})${
+                            faceScan.subjectSummary ? ` · ${faceScan.subjectSummary}` : ''
+                          }`
+                        : faceScan.subjectSummary || 'No face detected'}
+                    </dd>
+                  </div>
+                )}
                 <div className="py-1.5">
                   <dt className="text-slate-400 mb-1 flex items-center gap-1.5">
                     <FolderOpen className="w-3.5 h-3.5" />
@@ -524,6 +666,110 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                 </div>
               </dl>
             </div>
+
+            {(onSendToCropResize ||
+              onSendToFilterStudio ||
+              onSendToGifMaker ||
+              onSendToHumanClassifier ||
+              onSendToGemmaCaptioner ||
+              onSendToImageGen ||
+              onStageInTray) && (
+              <div className="pt-2 border-t border-white/[0.08] space-y-2">
+                <div className="text-[11px] font-semibold tracking-wide text-slate-400">
+                  Send Photo to Studio
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {onStageInTray && (
+                    <button
+                      type="button"
+                      onClick={() => onStageInTray(item)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
+                    >
+                      <Layers className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span>+ Tray</span>
+                    </button>
+                  )}
+                  {onSendToCropResize && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onSendToCropResize(item);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
+                    >
+                      <Crop className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span>Crop</span>
+                    </button>
+                  )}
+                  {onSendToFilterStudio && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onSendToFilterStudio(item);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
+                    >
+                      <Wand2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span>Filters</span>
+                    </button>
+                  )}
+                  {onSendToGifMaker && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onSendToGifMaker(item);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
+                    >
+                      <Film className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span>GIF89a</span>
+                    </button>
+                  )}
+                  {onSendToHumanClassifier && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onSendToHumanClassifier(item);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span>Face Sort</span>
+                    </button>
+                  )}
+                  {onSendToGemmaCaptioner && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onSendToGemmaCaptioner(item);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span>Vision LLM</span>
+                    </button>
+                  )}
+                  {onSendToImageGen && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onSendToImageGen(item);
+                      }}
+                      className="col-span-2 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-xs font-semibold text-blue-200 cursor-pointer"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span>Use as Img2Img Reference</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="pt-2 border-t border-white/[0.08] text-[11px] text-slate-400 space-y-1 font-mono">
               <div>Wheel / Pinch · Zoom 25%–600%</div>

@@ -204,9 +204,12 @@ test('resolveSeededPreviewUrl reuses already-loaded blob cache and working proxy
 
 import {
   buildFolderFileSignature,
+  buildPresetAwareFolderArchivePaths,
   buildUniqueFolderArchivePaths,
   computeProgressiveRenderCount,
   computeThumbnailDimensions,
+  extractAvailableFormats,
+  resolveTransformedDimensions,
   shouldStoreArchiveEntry,
 } from './folderGalleryLogic';
 
@@ -245,5 +248,79 @@ test('shouldStoreArchiveEntry and buildUniqueFolderArchivePaths handle compressi
     'Trip/Sub/photo.jpg',
   ]);
 });
+
+test('extractAvailableFormats, formatFilter, and onlyHumanFaces filter Folder Gallery items accurately', () => {
+  assert.deepEqual(extractAvailableFormats(SAMPLE_ITEMS), ['JPG', 'PNG', 'WEBP']);
+
+  const pngOnly = filterFolderGalleryItems(SAMPLE_ITEMS, {
+    query: '',
+    subfolder: 'all',
+    orientation: 'all',
+    favoritesOnly: false,
+    formatFilter: 'PNG',
+  });
+  assert.deepEqual(pngOnly.map((i) => i.id), ['2']);
+
+  const faceMap = {
+    '1': { hasHumanFace: true, faceCount: 1, confidence: 0.96, subjectSummary: 'Portrait' },
+    '2': { hasHumanFace: false, faceCount: 0, confidence: 0.91, subjectSummary: 'Landscape' },
+    '3': { hasHumanFace: true, faceCount: 0, confidence: 0, subjectSummary: '', error: 'Decode failed' },
+  };
+  const personOnly = filterFolderGalleryItems(SAMPLE_ITEMS, {
+    query: '',
+    subfolder: 'all',
+    orientation: 'all',
+    favoritesOnly: false,
+    onlyHumanFaces: true,
+    faceScanMap: faceMap,
+  });
+  assert.deepEqual(personOnly.map((i) => i.id), ['1']);
+});
+
+test('resolveTransformedDimensions and buildPresetAwareFolderArchivePaths apply rotation and naming templates', () => {
+  const rotatedDims = resolveTransformedDimensions(1200, 1800, 90, {
+    mode: 'maxEdge',
+    width: 1600,
+    height: 1600,
+    maxEdge: 900,
+    percent: 100,
+    lockAspect: true,
+    fit: 'contain',
+  });
+  // Rotated 1200x1800 -> 1800x1200, maxEdge 900 -> 900x600
+  assert.deepEqual(rotatedDims, { width: 900, height: 600 });
+
+  const presetPaths = buildPresetAwareFolderArchivePaths(
+    [
+      { ...SAMPLE_ITEMS[0], rotationDeg: 90 },
+      SAMPLE_ITEMS[1],
+    ],
+    {
+      outputConfig: {
+        format: 'webp',
+        quality: 86,
+        suffix: '',
+        namingTemplate: '{index3}_{name}_{w}x{h}',
+        preserveSubfolders: true,
+      },
+      resize: {
+        mode: 'maxEdge',
+        width: 1600,
+        height: 1600,
+        maxEdge: 1600,
+        percent: 100,
+        lockAspect: true,
+        fit: 'contain',
+      },
+      dateStr: '2026-11-28',
+    }
+  );
+
+  assert.deepEqual(presetPaths, [
+    'MyShoot/Portraits/001_img_10_1600x1067.webp',
+    'MyShoot/002_img_2_1600x900.webp',
+  ]);
+});
+
 
 
