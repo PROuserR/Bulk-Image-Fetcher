@@ -54,7 +54,7 @@ test('formatArchiveSidecarSha256Text outputs archive checksum plus commented per
   const archiveHash = await computeSha256Hex('archive-bytes');
   const imgHash = await computeSha256Hex('img-1');
   const sidecar = formatArchiveSidecarSha256Text({
-    archiveFilename: 'Nature.7z',
+    archiveFilename: 'Nature.zip',
     archiveSha256: archiveHash,
     totalBytes: 12345,
     expectedImageCount: 3,
@@ -63,7 +63,7 @@ test('formatArchiveSidecarSha256Text outputs archive checksum plus commented per
 
   const parsedTopLevel = parseSha256SumsText(sidecar);
   assert.equal(parsedTopLevel.length, 1);
-  assert.equal(parsedTopLevel[0].relativePath, 'Nature.7z');
+  assert.equal(parsedTopLevel[0].relativePath, 'Nature.zip');
   assert.equal(parsedTopLevel[0].sha256, archiveHash);
   assert.ok(sidecar.includes(`# ${imgHash}  a.jpg`));
 });

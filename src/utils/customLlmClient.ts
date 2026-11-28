@@ -17,6 +17,7 @@ import {
   CustomLlmSettings,
   DiscoveredLlmModel,
   LlmProviderMode,
+  ONLINE_GEMINI_VISION_MODELS,
   parseOllamaTagsResponse,
   parseOpenAiModelsResponse,
   resolveEffectiveTransport,
@@ -41,7 +42,7 @@ export interface CustomLlmCompletionParams {
 
 function formatDirectBrowserError(
   err: unknown,
-  provider: Exclude<LlmProviderMode, 'builtin'>,
+  provider: Exclude<LlmProviderMode, 'builtin' | 'gemini'>,
   targetUrl: string
 ): string {
   const msg = err instanceof Error ? err.message : String(err || 'Connection failed');
@@ -61,7 +62,7 @@ function formatDirectBrowserError(
 }
 
 async function fetchModelsDirectBrowser(
-  provider: Exclude<LlmProviderMode, 'builtin'>,
+  provider: Exclude<LlmProviderMode, 'builtin' | 'gemini'>,
   baseUrl: string,
   signal?: AbortSignal
 ): Promise<CustomLlmModelDiscoveryResult> {
@@ -105,6 +106,30 @@ async function fetchModelsDirectBrowser(
   }
 }
 
+export async function fetchOnlineGeminiVisionStatus(
+  signal?: AbortSignal
+): Promise<{ configured: boolean; models: DiscoveredLlmModel[] }> {
+  try {
+    const resp = await fetch('/api/ai/gemini/vision', {
+      method: 'GET',
+      cache: 'no-store',
+      signal,
+    });
+    if (!resp.ok) {
+      return { configured: false, models: ONLINE_GEMINI_VISION_MODELS };
+    }
+    const data = await resp.json().catch(() => ({}));
+    return {
+      configured: Boolean(data?.configured),
+      models: Array.isArray(data?.models) && data.models.length > 0
+        ? data.models
+        : ONLINE_GEMINI_VISION_MODELS,
+    };
+  } catch {
+    return { configured: false, models: ONLINE_GEMINI_VISION_MODELS };
+  }
+}
+
 export async function fetchCustomLlmModels(
   settings: CustomLlmSettings,
   signal?: AbortSignal
@@ -114,6 +139,18 @@ export async function fetchCustomLlmModels(
       ok: true,
       models: [],
       resolvedTransport: 'server-proxy',
+    };
+  }
+
+  if (settings.provider === 'gemini') {
+    const status = await fetchOnlineGeminiVisionStatus(signal);
+    return {
+      ok: status.configured,
+      models: status.models,
+      resolvedTransport: 'server-proxy',
+      error: status.configured
+        ? undefined
+        : 'Online AI requires GEMINI_API_KEY in Settings > Secrets.',
     };
   }
 
@@ -200,8 +237,8 @@ export async function runCustomLlmCompletion(
   settings: CustomLlmSettings,
   params: CustomLlmCompletionParams
 ): Promise<string> {
-  if (settings.provider === 'builtin') {
-    throw new Error('Built-in engine does not use custom LLM client.');
+  if (settings.provider === 'builtin' || settings.provider === 'gemini') {
+    throw new Error('Selected provider does not use custom OpenAI/Ollama client.');
   }
 
   const provider = settings.provider;

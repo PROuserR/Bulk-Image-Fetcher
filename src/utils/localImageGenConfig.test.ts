@@ -11,15 +11,20 @@ import {
   extractImagesFromCustomRestResponse,
   extractImagesFromOpenAiResponse,
   generatedArtifactToScrapedImage,
+  IMAGE_GEN_BACKEND_PRESETS,
+  isOnlineImageGenBackend,
   loadImageGenSettings,
   LOCAL_IMAGE_GEN_SETTINGS_EVENT,
+  mapDimensionsToGeminiAspectRatio,
   normalizeImageGenBaseUrl,
+  ONLINE_GEMINI_IMAGE_MODELS,
   parseA1111Models,
   parseA1111Samplers,
   parseComfyModels,
   parseOpenAiImageModels,
   resolveImageGenTransport,
   sanitizeCustomEndpointPath,
+  sanitizeImageGenSettings,
   saveImageGenSettings,
   validateImageGenEndpointUrl,
 } from './localImageGenConfig';
@@ -326,3 +331,70 @@ test('dimension clamping, endpoint path sanitization, ScrapedImage handoff, and 
     }
   }
 });
+
+test('Online Gemini image gen backend preset, sanitization, aspect ratio mapping, and artifact handoff work cleanly', () => {
+  const geminiPreset = IMAGE_GEN_BACKEND_PRESETS.find((p) => p.backend === 'gemini');
+  assert.ok(geminiPreset);
+  assert.equal(geminiPreset.label, 'Online Gemini AI');
+  assert.equal(geminiPreset.baseUrl, '');
+
+  assert.equal(isOnlineImageGenBackend('gemini'), true);
+  assert.equal(isOnlineImageGenBackend('a1111'), false);
+  assert.equal(isOnlineImageGenBackend('comfyui'), false);
+  assert.equal(ONLINE_GEMINI_IMAGE_MODELS.length, 2);
+
+  // Sanitizing gemini normalizes baseUrl to empty string and enforces allowed model + imageSize
+  const sanitizedDefault = sanitizeImageGenSettings({
+    backend: 'gemini',
+    baseUrl: 'http://127.0.0.1:7860',
+    model: 'sdxl.safetensors',
+  });
+  assert.equal(sanitizedDefault.backend, 'gemini');
+  assert.equal(sanitizedDefault.baseUrl, '');
+  assert.equal(sanitizedDefault.model, 'gemini-3.1-flash-lite-image');
+  assert.equal(sanitizedDefault.geminiImageSize, '1K');
+
+  const sanitizedNanoBanana = sanitizeImageGenSettings({
+    backend: 'gemini',
+    model: 'gemini-nano-banana-2.1',
+    geminiImageSize: '4K',
+  });
+  assert.equal(sanitizedNanoBanana.model, 'gemini-nano-banana-2.1');
+  assert.equal(sanitizedNanoBanana.geminiImageSize, '4K');
+
+  const sanitizedNano2K = sanitizeImageGenSettings({
+    backend: 'gemini',
+    model: 'gemini-nano-banana-2.1',
+    geminiImageSize: '2K',
+  });
+  assert.equal(sanitizedNano2K.geminiImageSize, '2K');
+
+  // Aspect ratio mapping across all 5 Gemini aspect ratios
+  assert.equal(mapDimensionsToGeminiAspectRatio(1024, 1024), '1:1');
+  assert.equal(mapDimensionsToGeminiAspectRatio(896, 1152), '3:4');
+  assert.equal(mapDimensionsToGeminiAspectRatio(1152, 896), '4:3');
+  assert.equal(mapDimensionsToGeminiAspectRatio(768, 1344), '9:16');
+  assert.equal(mapDimensionsToGeminiAspectRatio(1344, 768), '16:9');
+
+  // Artifact handoff uses Online AI attribution
+  const onlineArtifact = generatedArtifactToScrapedImage({
+    id: 'gem-1',
+    dataUrl: 'data:image/png;base64,AAA=',
+    width: 1344,
+    height: 768,
+    seed: 101,
+    prompt: 'Sunlit concrete courtyard',
+    negativePrompt: '',
+    model: 'gemini-nano-banana-2.1',
+    backend: 'gemini',
+    steps: 1,
+    cfgScale: 1,
+    sampler: 'auto',
+    mode: 'txt2img',
+    durationMs: 2400,
+    createdAt: Date.now(),
+  });
+  assert.equal(onlineArtifact.unshrinkMethod, 'Online AI (gemini-nano-banana-2.1)');
+  assert.equal(onlineArtifact.filename, 'sunlit-concrete-courtyard-101.png');
+});
+

@@ -332,7 +332,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
         if (
           files.length === 1 &&
           archiveMeta?.archiveSha256 &&
-          /\.(7z|zip)$/i.test(f.name)
+          /\.zip$/i.test(f.name)
         ) {
           setArchiveFileVerification({
             filename: f.name,
@@ -465,7 +465,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {/* Archive digest banner if opened after .7Z / .ZIP download */}
+          {/* Archive digest banner if opened after .ZIP download */}
           {archiveMeta?.archiveSha256 && (
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B0D14] border border-[#DCE1EB] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0 space-y-1">
@@ -742,7 +742,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                 </div>
               </div>
 
-              {/* Single-archive checksum result if user selected a .7z/.zip */}
+              {/* Single-archive checksum result if user selected a .zip */}
               {archiveFileVerification && (
                 <div
                   className={`p-3.5 rounded-xl border flex items-center gap-2.5 text-xs ${

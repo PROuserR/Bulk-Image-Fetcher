@@ -19,6 +19,7 @@ import {
   X,
   FolderInput,
   Wand2,
+  Cloud,
 } from 'lucide-react';
 import {
   CAPTION_STYLES,
@@ -38,12 +39,15 @@ import {
   CustomLlmSettings,
   DEFAULT_CUSTOM_LLM_SETTINGS,
   getActiveEngineDisplayName,
+  isOnlineLlmProvider,
   loadCustomLlmSettings,
   saveCustomLlmSettings,
+  usesCustomEndpointLlm,
 } from '../utils/customLlmConfig';
 import {
   captionSingleImageWithCustomLlm,
   ensureImageDataUrlInBrowser,
+  fetchOnlineGeminiVisionStatus,
   runCustomLlmChatTurn,
 } from '../utils/customLlmClient';
 import { LlmProviderPanel } from './LlmProviderPanel';
@@ -311,6 +315,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
 }) => {
   const [subMode, setSubMode] = useState<StudioSubMode>('chat');
   const [runtimeStatus, setRuntimeStatus] = useState<GemmaStatusSnapshot | null>(null);
+  const [onlineConfigured, setOnlineConfigured] = useState<boolean | null>(null);
   const [isWarming, setIsWarming] = useState<boolean>(false);
   const [llmSettings, setLlmSettings] = useState<CustomLlmSettings>(
     DEFAULT_CUSTOM_LLM_SETTINGS
@@ -392,6 +397,19 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
   useEffect(() => {
     refreshRuntimeStatus();
   }, [refreshRuntimeStatus]);
+
+  useEffect(() => {
+    if (!isOnlineLlmProvider(llmSettings.provider)) return;
+    let cancelled = false;
+    void fetchOnlineGeminiVisionStatus().then((status) => {
+      if (!cancelled) {
+        setOnlineConfigured(status.configured);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [llmSettings.provider]);
 
   useEffect(() => {
     return () => {
@@ -547,7 +565,42 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
     let assembledReply = '';
 
     try {
-      if (llmSettings.provider !== 'builtin') {
+      if (isOnlineLlmProvider(llmSettings.provider)) {
+        const resp = await fetch('/api/ai/gemini/vision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'chat',
+            model: llmSettings.model,
+            history: chatMessages,
+            userText: userTurn.text,
+            userImages: outgoingImages,
+            systemPrompt: llmSettings.systemPrompt,
+          }),
+          signal: controller.signal,
+        });
+
+        if (!resp.ok) {
+          const errPayload = await resp.json().catch(() => ({}));
+          throw new Error(errPayload.error || `HTTP ${resp.status}`);
+        }
+
+        await consumeNdjsonStream(resp, (ev) => {
+          if (ev.type === 'status' && typeof ev.message === 'string') {
+            setChatStatusText(ev.message);
+          } else if (ev.type === 'delta' && typeof ev.text === 'string') {
+            setChatStatusText('');
+            assembledReply += ev.text;
+            setStreamingAssistantText(assembledReply);
+          } else if (ev.type === 'done') {
+            const finalReply =
+              typeof ev.reply === 'string' && ev.reply.trim() ? ev.reply : assembledReply;
+            assembledReply = finalReply;
+          } else if (ev.type === 'error') {
+            throw new Error(ev.error || 'Online Gemini Vision request failed');
+          }
+        });
+      } else if (usesCustomEndpointLlm(llmSettings.provider)) {
         const result = await runCustomLlmChatTurn(llmSettings, {
           history: chatMessages,
           userText: userTurn.text,
@@ -710,7 +763,73 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
     captionAbortRef.current = controller;
 
     try {
-      if (llmSettings.provider !== 'builtin') {
+      if (isOnlineLlmProvider(llmSettings.provider)) {
+        const preparedImages = await Promise.all(
+          selectedCaptionItems.map(async (item) => {
+            let dataUrl = item.dataUrl || '';
+            if (!dataUrl && (!item.remoteUrl || !item.remoteUrl.startsWith('http'))) {
+              try {
+                dataUrl = await ensureImageDataUrlInBrowser(item.previewUrl, 768);
+              } catch {
+                dataUrl = '';
+              }
+            }
+            return {
+              id: item.id,
+              filename: item.filename,
+              relativePath: item.relativePath,
+              dataUrl: dataUrl || undefined,
+              remoteUrl: item.remoteUrl,
+              referer: item.referer,
+            };
+          })
+        );
+
+        const resp = await fetch('/api/ai/gemini/vision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'caption',
+            model: llmSettings.model,
+            images: preparedImages,
+            style: captionStyle,
+            customPrompt: customCaptionFocus.trim(),
+          }),
+          signal: controller.signal,
+        });
+
+        if (!resp.ok) {
+          const errPayload = await resp.json().catch(() => ({}));
+          throw new Error(errPayload.error || `HTTP ${resp.status}`);
+        }
+
+        await consumeNdjsonStream(resp, (ev) => {
+          if (ev.type === 'status' && typeof ev.message === 'string') {
+            setCaptionProgress((prev) => ({ ...prev, label: ev.message }));
+          } else if (ev.type === 'progress') {
+            setCaptionProgress({
+              done: Math.max(0, (ev.current || 1) - 1),
+              total: ev.total || selectedCaptionItems.length,
+              label: `Captioning ${ev.filename || ''} (${ev.current}/${ev.total})...`,
+            });
+          } else if (ev.type === 'item' && ev.result) {
+            setCaptionResults((prev) => [...prev, ev.result as CaptionedImageResult]);
+            setCaptionProgress((prev) => ({
+              ...prev,
+              done: prev.done + 1,
+            }));
+          } else if (ev.type === 'done') {
+            onNotify?.(
+              `Auto-captioned ${(ev.results || []).filter((r: any) => !r.error).length} image(s) with ${getActiveEngineDisplayName(llmSettings)}.`
+            );
+          } else if (ev.type === 'error') {
+            throw new Error(ev.error || 'Online auto-captioning failed');
+          }
+        });
+        return;
+      }
+
+      if (usesCustomEndpointLlm(llmSettings.provider)) {
         const completedResults: CaptionedImageResult[] = [];
         for (let i = 0; i < selectedCaptionItems.length; i++) {
           if (controller.signal.aborted) break;
@@ -843,7 +962,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
     captionAbortRef.current = controller;
 
     try {
-      if (llmSettings.provider !== 'builtin') {
+      if (isOnlineLlmProvider(llmSettings.provider) || usesCustomEndpointLlm(llmSettings.provider)) {
         const scanResp = await fetch('/api/crop-resize/scan-dir', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -875,6 +994,72 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
             `/api/crop-resize/local-preview?root=${encodeURIComponent(resolvedRoot)}&file=${encodeURIComponent(img.relativePath)}`;
         });
         setPreviewUrlById(urlMap);
+
+        if (isOnlineLlmProvider(llmSettings.provider)) {
+          const completedResults: CaptionedImageResult[] = [];
+          const CHUNK_SIZE = 8;
+          for (let start = 0; start < scannedImages.length; start += CHUNK_SIZE) {
+            if (controller.signal.aborted) break;
+            const slice = scannedImages.slice(start, start + CHUNK_SIZE);
+            setCaptionProgress({
+              done: start,
+              total: scannedImages.length,
+              label: `Preparing images ${start + 1}-${start + slice.length} of ${scannedImages.length}...`,
+            });
+
+            const batchPayload = await Promise.all(
+              slice.map(async (img, offset) => {
+                const idx = start + offset;
+                const id = `disk_${idx + 1}`;
+                const dataUrl = await ensureImageDataUrlInBrowser(urlMap[id], 768);
+                return {
+                  id,
+                  filename: img.filename,
+                  relativePath: img.relativePath,
+                  dataUrl,
+                };
+              })
+            );
+
+            const resp = await fetch('/api/ai/gemini/vision', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'caption',
+                model: llmSettings.model,
+                images: batchPayload,
+                style: captionStyle,
+                customPrompt: customCaptionFocus.trim(),
+              }),
+              signal: controller.signal,
+            });
+
+            if (!resp.ok) {
+              const errPayload = await resp.json().catch(() => ({}));
+              throw new Error(errPayload.error || `HTTP ${resp.status}`);
+            }
+
+            await consumeNdjsonStream(resp, (ev) => {
+              if (ev.type === 'item' && ev.result) {
+                completedResults.push(ev.result as CaptionedImageResult);
+                setCaptionResults([...completedResults]);
+                setCaptionProgress({
+                  done: completedResults.length,
+                  total: scannedImages.length,
+                  label: `Captioned ${(ev.result as CaptionedImageResult).filename} (${completedResults.length}/${scannedImages.length})...`,
+                });
+              } else if (ev.type === 'error') {
+                throw new Error(ev.error || 'Online directory captioning failed');
+              }
+            });
+          }
+
+          const okCount = completedResults.filter((r) => !r.error).length;
+          onNotify?.(
+            `Captioned ${okCount} directory images via ${getActiveEngineDisplayName(llmSettings)}.`
+          );
+          return;
+        }
 
         const completedResults: CaptionedImageResult[] = [];
         for (let i = 0; i < scannedImages.length; i++) {
@@ -1035,28 +1220,37 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
     [captionResults]
   );
 
+  const isOnlineProvider = isOnlineLlmProvider(llmSettings.provider);
   const isCustomProvider = llmSettings.provider !== 'builtin';
   const activeEngineLabel = getActiveEngineDisplayName(llmSettings);
 
-  const statusTone = isCustomProvider
-    ? 'bg-emerald-500'
-    : runtimeStatus?.status === 'ready'
+  const statusTone = isOnlineProvider
+    ? onlineConfigured === false
+      ? 'bg-amber-500'
+      : 'bg-emerald-500'
+    : isCustomProvider
       ? 'bg-emerald-500'
-      : runtimeStatus?.status === 'starting' || isWarming
-        ? 'bg-amber-500 animate-pulse'
-        : runtimeStatus?.status === 'missing_assets'
-          ? 'bg-rose-500'
-          : 'bg-zinc-400';
+      : runtimeStatus?.status === 'ready'
+        ? 'bg-emerald-500'
+        : runtimeStatus?.status === 'starting' || isWarming
+          ? 'bg-amber-500 animate-pulse'
+          : runtimeStatus?.status === 'missing_assets'
+            ? 'bg-rose-500'
+            : 'bg-zinc-400';
 
-  const statusText = isCustomProvider
-    ? `${llmSettings.baseUrl}`
-    : runtimeStatus?.status === 'ready'
-      ? 'Ready (Loaded in Memory)'
-      : runtimeStatus?.status === 'starting' || isWarming
-        ? 'Loading Gemma 4 Model...'
-        : runtimeStatus?.status === 'missing_assets'
-          ? 'Model Weights Missing'
-          : 'Standby (Auto-starts on first prompt)';
+  const statusText = isOnlineProvider
+    ? onlineConfigured === false
+      ? 'API key needed in Settings > Secrets'
+      : 'Online Cloud API · Ready'
+    : isCustomProvider
+      ? `${llmSettings.baseUrl}`
+      : runtimeStatus?.status === 'ready'
+        ? 'Ready (Loaded in Memory)'
+        : runtimeStatus?.status === 'starting' || isWarming
+          ? 'Loading Gemma 4 Model...'
+          : runtimeStatus?.status === 'missing_assets'
+            ? 'Model Weights Missing'
+            : 'Standby (Auto-starts on first prompt)';
 
   return (
     <div className="space-y-6">
@@ -1066,6 +1260,9 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
               <span className={`inline-block w-2 h-2 rounded-full ${statusTone}`} />
+              {isOnlineProvider && (
+                <Cloud className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              )}
               <span className="font-mono font-semibold text-zinc-700 dark:text-zinc-300">
                 {isCustomProvider
                   ? activeEngineLabel
@@ -1078,7 +1275,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
               AI Multimodal Chat &amp; Auto-Captioner
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-3xl">
-              Chat with built-in Gemma 4 or connect your own Ollama / OpenAI-compatible LLM URL for private offline multi-image vision, batch captioning, CSV/JSON/Markdown exports, and .txt sidecars.
+              Chat with built-in Gemma 4, Online Gemini Vision, or your own Ollama / OpenAI-compatible LLM URL for multi-image vision, batch captioning, CSV/JSON/Markdown exports, and .txt sidecars.
             </p>
           </div>
 

@@ -9,35 +9,25 @@ import {
   DEFAULT_ARCHIVE_FORMAT,
 } from './downloader.ts';
 
-test('DEFAULT_ARCHIVE_FORMAT defaults to 7z and normalizeArchiveFormat accepts 7z or zip', () => {
-  assert.equal(DEFAULT_ARCHIVE_FORMAT, '7z');
-  assert.equal(normalizeArchiveFormat(undefined), '7z');
-  assert.equal(normalizeArchiveFormat('7z'), '7z');
+test('DEFAULT_ARCHIVE_FORMAT defaults to zip and normalizeArchiveFormat standardizes to zip', () => {
+  assert.equal(DEFAULT_ARCHIVE_FORMAT, 'zip');
+  assert.equal(normalizeArchiveFormat(undefined), 'zip');
   assert.equal(normalizeArchiveFormat('ZIP'), 'zip');
   assert.equal(normalizeArchiveFormat('zip'), 'zip');
-  assert.equal(normalizeArchiveFormat('tar'), '7z');
-  assert.equal(getArchiveContentType('7z'), 'application/x-7z-compressed');
+  assert.equal(normalizeArchiveFormat('7z'), 'zip');
   assert.equal(getArchiveContentType('zip'), 'application/zip');
 });
 
-test('buildArchiveFilename defaults to .7z and switches cleanly to .zip using webpage header', () => {
+test('buildArchiveFilename defaults to .zip using webpage header', () => {
   assert.equal(
     buildArchiveFilename('Yosemite Valley & Alpine Wildlife Photography 2026', 'https://archive.example/hub'),
-    'Yosemite Valley & Alpine Wildlife Photography 2026.7z'
-  );
-  assert.equal(
-    buildArchiveFilename('Yosemite Valley & Alpine Wildlife Photography 2026', 'https://archive.example/hub', 'zip'),
     'Yosemite Valley & Alpine Wildlife Photography 2026.zip'
   );
   assert.equal(
-    buildArchiveFilename('Gallery Archive.zip', undefined, '7z'),
-    'Gallery Archive.7z'
-  );
-  assert.equal(
-    buildArchiveFilename('Gallery Archive.7z', undefined, 'zip'),
+    buildArchiveFilename('Gallery Archive.zip', undefined, 'zip'),
     'Gallery Archive.zip'
   );
-  assert.equal(buildArchiveFilename('', ''), 'scraped_images.7z');
+  assert.equal(buildArchiveFilename('', ''), 'scraped_images.zip');
 });
 
 test('buildZipFilename formats clean ZIP filename from webpage header without random timestamps', () => {
@@ -71,11 +61,11 @@ test('buildZipFilename falls back cleanly to URL slug/host or default when pageT
 
 test('buildContentDispositionHeader escapes non-ASCII headers safely while preserving UTF-8 filename*', () => {
   assert.equal(
-    buildContentDispositionHeader('National Gallery.7z'),
-    'attachment; filename="National Gallery.7z"'
+    buildContentDispositionHeader('National Gallery.zip'),
+    'attachment; filename="National Gallery.zip"'
   );
 
-  const unicodeHeader = buildContentDispositionHeader('Hazel — 2026 Studio.7z');
-  assert.ok(unicodeHeader.startsWith('attachment; filename="Hazel - 2026 Studio.7z"; filename*=UTF-8\'\''));
-  assert.ok(unicodeHeader.includes(encodeURIComponent('Hazel — 2026 Studio.7z')));
+  const unicodeHeader = buildContentDispositionHeader('Hazel — 2026 Studio.zip');
+  assert.ok(unicodeHeader.startsWith('attachment; filename="Hazel - 2026 Studio.zip"; filename*=UTF-8\'\''));
+  assert.ok(unicodeHeader.includes(encodeURIComponent('Hazel — 2026 Studio.zip')));
 });

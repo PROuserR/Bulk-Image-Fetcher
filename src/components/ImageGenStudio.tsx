@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Cloud,
   Code2,
   Crop,
   Dices,
@@ -40,8 +41,10 @@ import {
 import {
   clampDimension,
   DEFAULT_IMAGE_GEN_SETTINGS,
+  DEFAULT_ONLINE_GEMINI_IMAGE_MODEL,
   DEFAULT_SAMPLERS_BY_BACKEND,
   DiscoveredImageGenModel,
+  GeminiImageSize,
   GeneratedImageArtifact,
   generatedArtifactToScrapedImage,
   getDefaultBaseUrlForBackend,
@@ -52,9 +55,12 @@ import {
   ImageGenGenerationMode,
   ImageGenRequestParams,
   ImageGenTransportMode,
+  isOnlineImageGenBackend,
   LOCAL_IMAGE_GEN_SETTINGS_EVENT,
   loadImageGenSettings,
+  mapDimensionsToGeminiAspectRatio,
   normalizeImageGenBaseUrl,
+  ONLINE_GEMINI_IMAGE_MODELS,
   resolveImageGenTransport,
   sanitizeCustomEndpointPath,
   saveImageGenSettings,
@@ -147,6 +153,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     DEFAULT_SAMPLERS_BY_BACKEND[settings.backend]
   );
   const [isProbing, setIsProbing] = useState<boolean>(false);
+  const [onlineConfigured, setOnlineConfigured] = useState<boolean | null>(null);
   const [connectionState, setConnectionState] = useState<{
     status: 'idle' | 'ok' | 'error';
     message: string;
@@ -190,6 +197,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const activeArtifact =
     history.find((item) => item.id === selectedArtifactId) ?? history[0] ?? null;
 
+  const isOnlineBackend = isOnlineImageGenBackend(settings.backend);
   const effectiveTransport = resolveImageGenTransport(settings);
 
   useEffect(() => {
@@ -205,6 +213,18 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       window.removeEventListener(LOCAL_IMAGE_GEN_SETTINGS_EVENT, onSettingsChanged);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isOnlineImageGenBackend(settings.backend)) return;
+    let cancelled = false;
+    void discoverImageGenModels(settings).then((res) => {
+      if (cancelled) return;
+      setOnlineConfigured(res.ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.backend]);
 
   useEffect(() => {
     if (!activeArtifact?.sourceInitDataUrl) {
@@ -267,10 +287,21 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     const nextSettings: ImageGenEndpointSettings = {
       ...settings,
       backend,
-      baseUrl: prevWasDefault || !settings.baseUrl ? defaultUrl : settings.baseUrl,
+      baseUrl:
+        backend === 'gemini'
+          ? ''
+          : prevWasDefault || !settings.baseUrl
+            ? defaultUrl
+            : settings.baseUrl,
       customEndpointPath:
         preset?.customEndpointPath || settings.customEndpointPath || '/generate',
-      model: preset?.suggestedModel ?? settings.model,
+      model:
+        backend === 'gemini'
+          ? ONLINE_GEMINI_IMAGE_MODELS.some((m) => m.id === settings.model)
+            ? settings.model
+            : DEFAULT_ONLINE_GEMINI_IMAGE_MODEL
+          : preset?.suggestedModel ?? settings.model,
+      geminiImageSize: settings.geminiImageSize || '1K',
     };
 
     updateSettings(nextSettings);
@@ -282,6 +313,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     if (preset) {
       setSteps(preset.defaultSteps);
       setCfgScale(preset.defaultCfg);
+    }
+    if (backend === 'gemini') {
+      setOnlineConfigured(null);
+      void discoverImageGenModels(nextSettings).then((res) => {
+        setOnlineConfigured(res.ok);
+      });
     }
   };
 
@@ -395,7 +432,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
     const reqParams: ImageGenRequestParams = {
       mode,
-      prompt: prompt.trim(),
+      prompt: promptTrimmedForReq(),
       negativePrompt: negativePrompt.trim(),
       width: clampDimension(width),
       height: clampDimension(height),
@@ -406,7 +443,15 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       batchCount,
       denoisingStrength,
       initImageDataUrl: mode === 'img2img' ? initImageDataUrl : undefined,
+      aspectRatio: isOnlineBackend
+        ? mapDimensionsToGeminiAspectRatio(width, height)
+        : undefined,
+      imageSize: isOnlineBackend ? settings.geminiImageSize || '1K' : undefined,
     };
+
+    function promptTrimmedForReq() {
+      return prompt.trim();
+    }
 
     try {
       const results = await generateImagesWithLocalBackend(settings, reqParams, {
@@ -514,9 +559,14 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     settings.backend === 'comfyui' ||
     settings.backend === 'custom-rest';
 
+  const activeOnlineModelLabel =
+    ONLINE_GEMINI_IMAGE_MODELS.find((m) => m.id === settings.model)?.label ||
+    settings.model ||
+    DEFAULT_ONLINE_GEMINI_IMAGE_MODEL;
+
   return (
     <section
-      aria-label="Local AI Image Generation Studio"
+      aria-label="AI Image Generation Studio"
       className="space-y-5"
     >
       {/* Top Endpoint Connector Card */}
@@ -524,41 +574,67 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         <div className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4" />
+              {isOnlineBackend ? (
+                <Cloud className="w-4 h-4" />
+              ) : (
+                <Sparkles className="w-4 h-4" />
+              )}
             </span>
             <div className="min-w-0">
               <h1 className="font-display text-sm sm:text-base font-bold text-[#0F141F] dark:text-[#F3F6FA] tracking-tight">
-                Local AI Image Studio
+                AI Image Studio
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                <span className="font-mono text-slate-700 dark:text-slate-300">
-                  {settings.baseUrl}
-                </span>
-                {' · '}
-                <span>{settings.model || 'Default loaded model'}</span>
-                {' · '}
-                <span className="inline-flex items-center gap-1">
-                  {effectiveTransport === 'browser-direct' ? (
+              {isOnlineBackend ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  <span className="font-mono text-slate-700 dark:text-slate-300">
+                    Online Cloud API
+                  </span>
+                  {' · '}
+                  <span>{activeOnlineModelLabel}</span>
+                  {settings.model === 'gemini-nano-banana-2.1' && (
                     <>
-                      <WifiOff className="w-3 h-3 text-emerald-600 dark:text-emerald-400 inline" />
-                      <span>Offline Direct</span>
-                    </>
-                  ) : (
-                    <>
-                      <Globe className="w-3 h-3 text-blue-600 dark:text-blue-400 inline" />
-                      <span>Server Proxy</span>
+                      {' · '}
+                      <span className="font-mono">{settings.geminiImageSize || '1K'}</span>
                     </>
                   )}
-                </span>
-              </p>
+                  {' · '}
+                  <span className="inline-flex items-center gap-1">
+                    <Cloud className="w-3 h-3 text-blue-600 dark:text-blue-400 inline" />
+                    <span>Online Gemini</span>
+                  </span>
+                </p>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  <span className="font-mono text-slate-700 dark:text-slate-300">
+                    {settings.baseUrl}
+                  </span>
+                  {' · '}
+                  <span>{settings.model || 'Default loaded model'}</span>
+                  {' · '}
+                  <span className="inline-flex items-center gap-1">
+                    {effectiveTransport === 'browser-direct' ? (
+                      <>
+                        <WifiOff className="w-3 h-3 text-emerald-600 dark:text-emerald-400 inline" />
+                        <span>Offline Direct</span>
+                      </>
+                    ) : (
+                      <>
+                        <Globe className="w-3 h-3 text-blue-600 dark:text-blue-400 inline" />
+                        <span>Server Proxy</span>
+                      </>
+                    )}
+                  </span>
+                </p>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {connectionState.status === 'ok' && (
+            {((isOnlineBackend && onlineConfigured === true) ||
+              (!isOnlineBackend && connectionState.status === 'ok')) && (
               <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Connected</span>
+                <span>{isOnlineBackend ? 'Online Ready' : 'Connected'}</span>
               </span>
             )}
             <button
@@ -567,7 +643,15 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:bg-[#EAEFF6] dark:hover:bg-white/[0.08] text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>{isConnectorOpen ? 'Hide Endpoint' : 'Configure API'}</span>
+              <span>
+                {isConnectorOpen
+                  ? isOnlineBackend
+                    ? 'Hide Provider'
+                    : 'Hide Endpoint'
+                  : isOnlineBackend
+                    ? 'Configure Online AI'
+                    : 'Configure API'}
+              </span>
               {isConnectorOpen ? (
                 <ChevronUp className="w-3.5 h-3.5" />
               ) : (
@@ -638,247 +722,340 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               </div>
             </div>
 
-            {/* URL, Endpoint Path, Model, Transport Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div
-                className={
-                  settings.backend === 'custom-rest' ? 'md:col-span-3' : 'md:col-span-4'
-                }
-              >
-                <label
-                  htmlFor="img-gen-base-url"
-                  className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
-                >
-                  API Base URL
-                </label>
-                <input
-                  id="img-gen-base-url"
-                  type="url"
-                  value={settings.baseUrl}
-                  onChange={(e) => {
-                    setConnectionState({ status: 'idle', message: '' });
-                    updateSettings({ ...settings, baseUrl: e.target.value });
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void handleConnectAndLoadModels();
+            {isOnlineBackend ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                  <div
+                    className={
+                      settings.model === 'gemini-nano-banana-2.1'
+                        ? 'md:col-span-8'
+                        : 'md:col-span-12'
                     }
-                  }}
-                  placeholder={getDefaultBaseUrlForBackend(settings.backend)}
-                  className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-
-              {settings.backend === 'custom-rest' && (
-                <div className="md:col-span-2">
-                  <label
-                    htmlFor="img-gen-custom-path"
-                    className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
                   >
-                    Generate Path
-                  </label>
-                  <input
-                    id="img-gen-custom-path"
-                    type="text"
-                    value={settings.customEndpointPath}
-                    onChange={(e) =>
-                      updateSettings({
-                        ...settings,
-                        customEndpointPath: e.target.value,
-                      })
-                    }
-                    placeholder="/generate"
-                    className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
-              )}
-
-              <div
-                className={
-                  settings.backend === 'custom-rest' ? 'md:col-span-3' : 'md:col-span-4'
-                }
-              >
-                <label
-                  htmlFor="img-gen-model-input"
-                  className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
-                >
-                  Model / Checkpoint
-                </label>
-                {discoveredModels.length > 0 ? (
-                  <div className="flex gap-1.5">
-                    <select
-                      id="img-gen-model-select"
-                      aria-label="Discovered models"
-                      value={
-                        discoveredModels.some((m) => m.id === settings.model)
-                          ? settings.model
-                          : ''
-                      }
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          updateSettings({ ...settings, model: e.target.value });
-                        }
-                      }}
-                      className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    <label
+                      htmlFor="online-gemini-image-model"
+                      className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
                     >
-                      {!discoveredModels.some((m) => m.id === settings.model) && (
-                        <option value="">Custom ({settings.model || 'enter below'})</option>
-                      )}
-                      {discoveredModels.map((m) => (
+                      Online Image Model
+                    </label>
+                    <select
+                      id="online-gemini-image-model"
+                      value={
+                        ONLINE_GEMINI_IMAGE_MODELS.some((m) => m.id === settings.model)
+                          ? settings.model
+                          : DEFAULT_ONLINE_GEMINI_IMAGE_MODEL
+                      }
+                      onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
+                      className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    >
+                      {ONLINE_GEMINI_IMAGE_MODELS.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.label}
                         </option>
                       ))}
                     </select>
                   </div>
-                ) : (
-                  <input
-                    id="img-gen-model-input"
-                    type="text"
-                    value={settings.model}
-                    onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
-                    placeholder={
-                      settings.backend === 'a1111'
-                        ? 'Current WebUI checkpoint (optional)'
-                        : settings.backend === 'comfyui'
-                          ? 'moss_image.safetensors or click Connect'
-                          : 'moss-image'
-                    }
-                    className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                )}
-              </div>
 
-              <div className="md:col-span-4 flex items-end gap-2">
-                <div className="flex-1 min-w-0">
-                  <label
-                    htmlFor="img-gen-routing"
-                    className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
-                  >
-                    Routing
-                  </label>
-                  <select
-                    id="img-gen-routing"
-                    value={settings.transport}
-                    onChange={(e) =>
-                      updateSettings({
-                        ...settings,
-                        transport: e.target.value as ImageGenTransportMode,
-                      })
-                    }
-                    className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  >
-                    <option value="auto">Auto (Offline)</option>
-                    <option value="browser-direct">Browser Direct</option>
-                    <option value="server-proxy">Server Proxy</option>
-                  </select>
+                  {settings.model === 'gemini-nano-banana-2.1' && (
+                    <div className="md:col-span-4">
+                      <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        Output Resolution Tier
+                      </span>
+                      <div
+                        role="radiogroup"
+                        aria-label="Gemini Image Resolution"
+                        className="grid grid-cols-3 gap-1 h-9 p-1 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1]"
+                      >
+                        {(['1K', '2K', '4K'] as GeminiImageSize[]).map((sz) => (
+                          <button
+                            key={sz}
+                            type="button"
+                            role="radio"
+                            aria-checked={(settings.geminiImageSize || '1K') === sz}
+                            onClick={() =>
+                              updateSettings({ ...settings, geminiImageSize: sz })
+                            }
+                            className={`rounded-md text-xs font-mono font-semibold transition-colors cursor-pointer ${
+                              (settings.geminiImageSize || '1K') === sz
+                                ? 'bg-white dark:bg-[#1A202E] text-blue-600 dark:text-blue-300 shadow-xs'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                            }`}
+                          >
+                            {sz}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => void handleConnectAndLoadModels()}
-                  disabled={isProbing}
-                  className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-                >
-                  {isProbing ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="w-3.5 h-3.5" />
-                  )}
-                  <span>Connect</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Custom Model Override Input when models dropdown is displayed */}
-            {discoveredModels.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-slate-500 dark:text-slate-400">Active model ID:</span>
-                <input
-                  id="img-gen-model-input"
-                  type="text"
-                  value={settings.model}
-                  onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
-                  aria-label="Override active model ID"
-                  className="h-7 px-2.5 rounded-md bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs text-[#0F141F] dark:text-white min-w-[220px] focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-            )}
-
-            {/* ComfyUI Custom API Workflow JSON Editor */}
-            {settings.backend === 'comfyui' && showComfyWorkflowEditor && (
-              <div className="p-3.5 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-semibold text-[#0F141F] dark:text-white">
-                      Custom ComfyUI API Workflow JSON (Optional)
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Paste an exported ComfyUI API workflow for Flux, MOSS-Image, or custom LoRA pipelines. Placeholders:{' '}
-                      <span className="font-mono">
-                        {'{{prompt}} {{negative_prompt}} {{width}} {{height}} {{steps}} {{cfg}} {{seed}} {{batch_size}} {{sampler}} {{model}} {{denoise}} {{init_image}}'}
-                      </span>
-                    </p>
+                {onlineConfigured === false ? (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2 px-3 py-2 rounded-lg text-xs border bg-amber-500/8 border-amber-500/25 text-amber-800 dark:text-amber-200"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>
+                      Online Gemini Image Generation requires a billing-enabled GEMINI_API_KEY configured in Settings &gt; Secrets.
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateSettings({
-                          ...settings,
-                          comfyWorkflowTemplate: SAMPLE_CUSTOM_COMFY_WORKFLOW,
-                        })
-                      }
-                      className="px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
+                ) : (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2 px-3 py-2 rounded-lg text-xs border bg-blue-500/8 border-blue-500/25 text-blue-800 dark:text-blue-200"
+                  >
+                    <Cloud className="w-4 h-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+                    <span>
+                      Online Gemini AI runs server-side without local GPU hardware (requires a billing-enabled GEMINI_API_KEY in Settings &gt; Secrets).
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                {/* URL, Endpoint Path, Model, Transport Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                  <div
+                    className={
+                      settings.backend === 'custom-rest' ? 'md:col-span-3' : 'md:col-span-4'
+                    }
+                  >
+                    <label
+                      htmlFor="img-gen-base-url"
+                      className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
                     >
-                      Insert Example Graph
-                    </button>
-                    {settings.comfyWorkflowTemplate.trim() && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateSettings({ ...settings, comfyWorkflowTemplate: '' })
+                      API Base URL
+                    </label>
+                    <input
+                      id="img-gen-base-url"
+                      type="url"
+                      value={settings.baseUrl}
+                      onChange={(e) => {
+                        setConnectionState({ status: 'idle', message: '' });
+                        updateSettings({ ...settings, baseUrl: e.target.value });
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleConnectAndLoadModels();
                         }
-                        className="px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] font-medium text-slate-500 hover:text-red-500 cursor-pointer"
+                      }}
+                      placeholder={getDefaultBaseUrlForBackend(settings.backend)}
+                      className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+
+                  {settings.backend === 'custom-rest' && (
+                    <div className="md:col-span-2">
+                      <label
+                        htmlFor="img-gen-custom-path"
+                        className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
                       >
-                        Use Built-in Graph
-                      </button>
+                        Generate Path
+                      </label>
+                      <input
+                        id="img-gen-custom-path"
+                        type="text"
+                        value={settings.customEndpointPath}
+                        onChange={(e) =>
+                          updateSettings({
+                            ...settings,
+                            customEndpointPath: e.target.value,
+                          })
+                        }
+                        placeholder="/generate"
+                        className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+                  )}
+
+                  <div
+                    className={
+                      settings.backend === 'custom-rest' ? 'md:col-span-3' : 'md:col-span-4'
+                    }
+                  >
+                    <label
+                      htmlFor="img-gen-model-input"
+                      className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                    >
+                      Model / Checkpoint
+                    </label>
+                    {discoveredModels.length > 0 ? (
+                      <div className="flex gap-1.5">
+                        <select
+                          id="img-gen-model-select"
+                          aria-label="Discovered models"
+                          value={
+                            discoveredModels.some((m) => m.id === settings.model)
+                              ? settings.model
+                              : ''
+                          }
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              updateSettings({ ...settings, model: e.target.value });
+                            }
+                          }}
+                          className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        >
+                          {!discoveredModels.some((m) => m.id === settings.model) && (
+                            <option value="">Custom ({settings.model || 'enter below'})</option>
+                          )}
+                          {discoveredModels.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <input
+                        id="img-gen-model-input"
+                        type="text"
+                        value={settings.model}
+                        onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
+                        placeholder={
+                          settings.backend === 'a1111'
+                            ? 'Current WebUI checkpoint (optional)'
+                            : settings.backend === 'comfyui'
+                              ? 'moss_image.safetensors or click Connect'
+                              : 'moss-image'
+                        }
+                        className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
                     )}
                   </div>
-                </div>
-                <textarea
-                  rows={6}
-                  value={settings.comfyWorkflowTemplate}
-                  onChange={(e) =>
-                    updateSettings({
-                      ...settings,
-                      comfyWorkflowTemplate: e.target.value,
-                    })
-                  }
-                  placeholder="Leave blank to use the standard CheckpointLoaderSimple -> KSampler -> VAEDecode -> SaveImage graph, or paste ComfyUI API JSON here..."
-                  className="w-full p-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-            )}
 
-            {/* Connection Status Feedback */}
-            {connectionState.status !== 'idle' && (
-              <div
-                role="status"
-                className={`flex items-start gap-2 px-3 py-2 rounded-lg text-xs border ${
-                  connectionState.status === 'ok'
-                    ? 'bg-emerald-500/8 border-emerald-500/25 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-red-500/8 border-red-500/25 text-red-700 dark:text-red-300'
-                }`}
-              >
-                {connectionState.status === 'ok' ? (
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="md:col-span-4 flex items-end gap-2">
+                    <div className="flex-1 min-w-0">
+                      <label
+                        htmlFor="img-gen-routing"
+                        className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                      >
+                        Routing
+                      </label>
+                      <select
+                        id="img-gen-routing"
+                        value={settings.transport}
+                        onChange={(e) =>
+                          updateSettings({
+                            ...settings,
+                            transport: e.target.value as ImageGenTransportMode,
+                          })
+                        }
+                        className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      >
+                        <option value="auto">Auto (Offline)</option>
+                        <option value="browser-direct">Browser Direct</option>
+                        <option value="server-proxy">Server Proxy</option>
+                      </select>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleConnectAndLoadModels()}
+                      disabled={isProbing}
+                      className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                    >
+                      {isProbing ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      )}
+                      <span>Connect</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Custom Model Override Input when models dropdown is displayed */}
+                {discoveredModels.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-slate-500 dark:text-slate-400">Active model ID:</span>
+                    <input
+                      id="img-gen-model-input"
+                      type="text"
+                      value={settings.model}
+                      onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
+                      aria-label="Override active model ID"
+                      className="h-7 px-2.5 rounded-md bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs text-[#0F141F] dark:text-white min-w-[220px] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
                 )}
-                <span>{connectionState.message}</span>
-              </div>
+
+                {/* ComfyUI Custom API Workflow JSON Editor */}
+                {settings.backend === 'comfyui' && showComfyWorkflowEditor && (
+                  <div className="p-3.5 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-[#0F141F] dark:text-white">
+                          Custom ComfyUI API Workflow JSON (Optional)
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Paste an exported ComfyUI API workflow for Flux, MOSS-Image, or custom LoRA pipelines. Placeholders:{' '}
+                          <span className="font-mono">
+                            {'{{prompt}} {{negative_prompt}} {{width}} {{height}} {{steps}} {{cfg}} {{seed}} {{batch_size}} {{sampler}} {{model}} {{denoise}} {{init_image}}'}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSettings({
+                              ...settings,
+                              comfyWorkflowTemplate: SAMPLE_CUSTOM_COMFY_WORKFLOW,
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
+                        >
+                          Insert Example Graph
+                        </button>
+                        {settings.comfyWorkflowTemplate.trim() && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSettings({ ...settings, comfyWorkflowTemplate: '' })
+                            }
+                            className="px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] font-medium text-slate-500 hover:text-red-500 cursor-pointer"
+                          >
+                            Use Built-in Graph
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <textarea
+                      rows={6}
+                      value={settings.comfyWorkflowTemplate}
+                      onChange={(e) =>
+                        updateSettings({
+                          ...settings,
+                          comfyWorkflowTemplate: e.target.value,
+                        })
+                      }
+                      placeholder="Leave blank to use the standard CheckpointLoaderSimple -> KSampler -> VAEDecode -> SaveImage graph, or paste ComfyUI API JSON here..."
+                      className="w-full p-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+                )}
+
+                {/* Connection Status Feedback */}
+                {connectionState.status !== 'idle' && (
+                  <div
+                    role="status"
+                    className={`flex items-start gap-2 px-3 py-2 rounded-lg text-xs border ${
+                      connectionState.status === 'ok'
+                        ? 'bg-emerald-500/8 border-emerald-500/25 text-emerald-800 dark:text-emerald-300'
+                        : 'bg-red-500/8 border-red-500/25 text-red-700 dark:text-red-300'
+                    }`}
+                  >
+                    {connectionState.status === 'ok' ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    )}
+                    <span>{connectionState.message}</span>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -965,26 +1142,32 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     alt="Image to image reference"
                     className="w-16 h-16 rounded-lg object-cover border border-[#DCE1EB] dark:border-white/[0.1] bg-[#0B0E14] shrink-0"
                   />
-                  <div className="flex-1 min-w-0 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-slate-600 dark:text-slate-300 font-medium">
-                        Denoising Strength
-                      </span>
-                      <span className="font-mono tabular-nums font-semibold text-[#0F141F] dark:text-white">
-                        {denoisingStrength.toFixed(2)}
-                      </span>
+                  {isOnlineBackend ? (
+                    <div className="flex-1 min-w-0 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Reference image attached. Describe the edits, lighting, or style changes in your prompt above.
                     </div>
-                    <input
-                      type="range"
-                      min={0.05}
-                      max={1}
-                      step={0.05}
-                      value={denoisingStrength}
-                      onChange={(e) => setDenoisingStrength(Number(e.target.value))}
-                      aria-label="Denoising Strength"
-                      className="w-full accent-blue-600 cursor-pointer"
-                    />
-                  </div>
+                  ) : (
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-600 dark:text-slate-300 font-medium">
+                          Denoising Strength
+                        </span>
+                        <span className="font-mono tabular-nums font-semibold text-[#0F141F] dark:text-white">
+                          {denoisingStrength.toFixed(2)}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.05}
+                        max={1}
+                        step={0.05}
+                        value={denoisingStrength}
+                        onChange={(e) => setDenoisingStrength(Number(e.target.value))}
+                        aria-label="Denoising Strength"
+                        className="w-full accent-blue-600 cursor-pointer"
+                      />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <button
@@ -1057,7 +1240,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               htmlFor="img-gen-negative-prompt"
               className="block text-xs font-semibold text-[#0F141F] dark:text-slate-200"
             >
-              Negative Prompt
+              {isOnlineBackend ? 'Avoid Elements (Optional)' : 'Negative Prompt'}
             </label>
             <textarea
               id="img-gen-negative-prompt"
@@ -1073,16 +1256,22 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#0F141F] dark:text-slate-200">
-                Canvas Resolution
+                {isOnlineBackend ? 'Aspect Ratio' : 'Canvas Resolution'}
               </span>
               <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-                {width} × {height}
+                {isOnlineBackend
+                  ? mapDimensionsToGeminiAspectRatio(width, height)
+                  : `${width} × ${height}`}
               </span>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5">
-              {IMAGE_GEN_ASPECT_PRESETS.map((preset) => {
-                const isSelected = width === preset.width && height === preset.height;
+              {IMAGE_GEN_ASPECT_PRESETS.filter(
+                (preset) => !isOnlineBackend || preset.id !== '512'
+              ).map((preset) => {
+                const isSelected = isOnlineBackend
+                  ? mapDimensionsToGeminiAspectRatio(width, height) === preset.id
+                  : width === preset.width && height === preset.height;
                 return (
                   <button
                     key={preset.id}
@@ -1100,139 +1289,145 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               })}
             </div>
 
-            <div className="grid grid-cols-11 gap-2 items-center pt-1">
-              <div className="col-span-5">
-                <label htmlFor="img-gen-width" className="sr-only">
-                  Width
-                </label>
-                <input
-                  id="img-gen-width"
-                  type="number"
-                  min={64}
-                  max={4096}
-                  step={64}
-                  value={width}
-                  onChange={(e) => setWidth(Number(e.target.value) || 1024)}
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
+            {!isOnlineBackend && (
+              <div className="grid grid-cols-11 gap-2 items-center pt-1">
+                <div className="col-span-5">
+                  <label htmlFor="img-gen-width" className="sr-only">
+                    Width
+                  </label>
+                  <input
+                    id="img-gen-width"
+                    type="number"
+                    min={64}
+                    max={4096}
+                    step={64}
+                    value={width}
+                    onChange={(e) => setWidth(Number(e.target.value) || 1024)}
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div className="col-span-1 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={handleSwapDimensions}
+                    aria-label="Swap width and height"
+                    className="p-1 text-slate-400 hover:text-[#0F141F] dark:hover:text-white cursor-pointer"
+                  >
+                    <ArrowRightLeft className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="col-span-5">
+                  <label htmlFor="img-gen-height" className="sr-only">
+                    Height
+                  </label>
+                  <input
+                    id="img-gen-height"
+                    type="number"
+                    min={64}
+                    max={4096}
+                    step={64}
+                    value={height}
+                    onChange={(e) => setHeight(Number(e.target.value) || 1024)}
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
               </div>
-              <div className="col-span-1 flex justify-center">
-                <button
-                  type="button"
-                  onClick={handleSwapDimensions}
-                  aria-label="Swap width and height"
-                  className="p-1 text-slate-400 hover:text-[#0F141F] dark:hover:text-white cursor-pointer"
-                >
-                  <ArrowRightLeft className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="col-span-5">
-                <label htmlFor="img-gen-height" className="sr-only">
-                  Height
-                </label>
-                <input
-                  id="img-gen-height"
-                  type="number"
-                  min={64}
-                  max={4096}
-                  step={64}
-                  value={height}
-                  onChange={(e) => setHeight(Number(e.target.value) || 1024)}
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Sampling Parameters Grid */}
           <div className="grid grid-cols-2 gap-3 pt-1">
-            <div>
-              <div className="flex items-center justify-between text-[11px] mb-1">
-                <label
-                  htmlFor="img-gen-steps"
-                  className="font-semibold text-slate-600 dark:text-slate-400"
-                >
-                  Steps
-                </label>
-                <span className="font-mono tabular-nums text-[#0F141F] dark:text-white font-semibold">
-                  {steps}
-                </span>
-              </div>
-              <input
-                id="img-gen-steps"
-                type="range"
-                min={1}
-                max={80}
-                step={1}
-                value={steps}
-                onChange={(e) => setSteps(Number(e.target.value))}
-                className="w-full accent-blue-600 cursor-pointer"
-              />
-            </div>
+            {!isOnlineBackend && (
+              <>
+                <div>
+                  <div className="flex items-center justify-between text-[11px] mb-1">
+                    <label
+                      htmlFor="img-gen-steps"
+                      className="font-semibold text-slate-600 dark:text-slate-400"
+                    >
+                      Steps
+                    </label>
+                    <span className="font-mono tabular-nums text-[#0F141F] dark:text-white font-semibold">
+                      {steps}
+                    </span>
+                  </div>
+                  <input
+                    id="img-gen-steps"
+                    type="range"
+                    min={1}
+                    max={80}
+                    step={1}
+                    value={steps}
+                    onChange={(e) => setSteps(Number(e.target.value))}
+                    className="w-full accent-blue-600 cursor-pointer"
+                  />
+                </div>
 
-            <div>
-              <div className="flex items-center justify-between text-[11px] mb-1">
-                <label
-                  htmlFor="img-gen-cfg"
-                  className="font-semibold text-slate-600 dark:text-slate-400"
-                >
-                  CFG Scale
-                </label>
-                <span className="font-mono tabular-nums text-[#0F141F] dark:text-white font-semibold">
-                  {cfgScale.toFixed(1)}
-                </span>
-              </div>
-              <input
-                id="img-gen-cfg"
-                type="range"
-                min={1}
-                max={20}
-                step={0.5}
-                value={cfgScale}
-                onChange={(e) => setCfgScale(Number(e.target.value))}
-                className="w-full accent-blue-600 cursor-pointer"
-              />
-            </div>
+                <div>
+                  <div className="flex items-center justify-between text-[11px] mb-1">
+                    <label
+                      htmlFor="img-gen-cfg"
+                      className="font-semibold text-slate-600 dark:text-slate-400"
+                    >
+                      CFG Scale
+                    </label>
+                    <span className="font-mono tabular-nums text-[#0F141F] dark:text-white font-semibold">
+                      {cfgScale.toFixed(1)}
+                    </span>
+                  </div>
+                  <input
+                    id="img-gen-cfg"
+                    type="range"
+                    min={1}
+                    max={20}
+                    step={0.5}
+                    value={cfgScale}
+                    onChange={(e) => setCfgScale(Number(e.target.value))}
+                    className="w-full accent-blue-600 cursor-pointer"
+                  />
+                </div>
 
-            <div>
-              <label
-                htmlFor="img-gen-seed"
-                className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
-              >
-                Seed (-1 random)
-              </label>
-              <div className="flex items-center gap-1">
-                <input
-                  id="img-gen-seed"
-                  type="number"
-                  value={seed}
-                  onChange={(e) => setSeed(Number(e.target.value))}
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-                <button
-                  type="button"
-                  onClick={() => setSeed(-1)}
-                  title="Randomize seed"
-                  aria-label="Randomize seed"
-                  className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] text-slate-600 dark:text-slate-300 hover:text-[#0F141F] dark:hover:text-white shrink-0 cursor-pointer"
-                >
-                  <Dices className="w-3.5 h-3.5" />
-                </button>
-                {activeArtifact && (
-                  <button
-                    type="button"
-                    onClick={() => setSeed(activeArtifact.seed)}
-                    title={`Lock active seed (${activeArtifact.seed})`}
-                    aria-label="Lock active seed"
-                    className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 shrink-0 cursor-pointer"
+                <div>
+                  <label
+                    htmlFor="img-gen-seed"
+                    className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
                   >
-                    <Lock className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
+                    Seed (-1 random)
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <input
+                      id="img-gen-seed"
+                      type="number"
+                      value={seed}
+                      onChange={(e) => setSeed(Number(e.target.value))}
+                      className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSeed(-1)}
+                      title="Randomize seed"
+                      aria-label="Randomize seed"
+                      className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] text-slate-600 dark:text-slate-300 hover:text-[#0F141F] dark:hover:text-white shrink-0 cursor-pointer"
+                    >
+                      <Dices className="w-3.5 h-3.5" />
+                    </button>
+                    {activeArtifact && (
+                      <button
+                        type="button"
+                        onClick={() => setSeed(activeArtifact.seed)}
+                        title={`Lock active seed (${activeArtifact.seed})`}
+                        aria-label="Lock active seed"
+                        className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 shrink-0 cursor-pointer"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
 
-            <div>
+            <div className={isOnlineBackend ? 'col-span-2' : ''}>
               <label
                 htmlFor="img-gen-batch"
                 className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
@@ -1266,7 +1461,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
           </div>
 
           {/* Sampler Selector */}
-          {supportsSampler && (
+          {!isOnlineBackend && supportsSampler && (
             <div>
               <label
                 htmlFor="img-gen-sampler"
@@ -1440,7 +1635,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 <div className="p-4 sm:p-5 border-t border-[#DCE1EB] dark:border-white/[0.08] space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                     <span>
-                      {activeArtifact.width}×{activeArtifact.height} · {activeArtifact.steps} steps · CFG {activeArtifact.cfgScale} · Seed {activeArtifact.seed} · {(activeArtifact.durationMs / 1000).toFixed(1)}s
+                      {activeArtifact.backend === 'gemini'
+                        ? `${activeArtifact.width}×${activeArtifact.height} · ${activeArtifact.mode === 'img2img' ? 'Online Edit' : 'Online Txt2Img'} · ${(activeArtifact.durationMs / 1000).toFixed(1)}s`
+                        : `${activeArtifact.width}×${activeArtifact.height} · ${activeArtifact.steps} steps · CFG ${activeArtifact.cfgScale} · Seed ${activeArtifact.seed} · ${(activeArtifact.durationMs / 1000).toFixed(1)}s`}
                     </span>
                     <span className="truncate max-w-[260px]">
                       {activeArtifact.model}
@@ -1558,10 +1755,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
                 <div className="max-w-md space-y-1.5">
                   <h2 className="font-display text-base sm:text-lg font-bold text-[#0F141F] dark:text-white tracking-tight">
-                    Ready for Local Image Synthesis
+                    Ready for Online or Local AI Image Synthesis
                   </h2>
                   <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Point the studio to your existing SD WebUI, ComfyUI, OpenAI-compatible Images API, or MOSS-Image endpoint, then generate or iterate with Img2Img.
+                    Generate or edit images online with Gemini AI (Gemini Flash Image &amp; Nano Banana 2.1), or connect SD WebUI, ComfyUI, OpenAI Images API, or MOSS-Image locally.
                   </p>
                 </div>
 

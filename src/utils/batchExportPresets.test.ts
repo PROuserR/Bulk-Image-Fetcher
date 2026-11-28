@@ -96,7 +96,7 @@ test('upsert, activate, delete, and event dispatch manage Batch Export Presets c
         name: 'Client Delivery 2K',
         outputFormat: 'jpeg',
         quality: 88,
-        archiveFormat: '7z',
+        archiveFormat: 'zip',
         resize: {
           mode: 'maxEdge',
           width: 2048,

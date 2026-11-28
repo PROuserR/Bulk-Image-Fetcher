@@ -30,7 +30,7 @@
   └───────────────────┬───────────────────┘ └───────────────┬───────────────┘
                       │                                     │
                       ▼                                     ▼
-        Resumable .7Z (LZMA2) / .ZIP (Range 206) · Direct Disk Folder
+        Resumable .ZIP (Range 206) · Direct Disk Folder
 ```
 
 ---
@@ -49,8 +49,8 @@
 - **Smart Multimodal Vision Pipeline** (`/api/ai/human-face-filter`, `humanFaceFilterService.ts`): Normalizes images via `sharp` (`<=384px` JPEG, magic-byte check, `<16px` icon short-circuiting), falls back cleanly to browser-captured preview data URIs when hotlink guards block server egress, evaluates batches of 12 via `@google/genai` (**`gemini-3.1-flash-lite`** primary with **`gemini-4-hydrogen`** transient fallback), and caches verdicts in a 30-minute LRU cache.
 - **Composable AND Filter Stack**: Combine **Only Person · Exclude Landscape (AI)**, **Full Masters Only**, **Previewable / No Blanks**, **Un-shrunk**, **HD / 4K (`≥1920px`)**, **Has Subpage**, **Hide Icons / GIFs**, **Format**, **Resolution Tier**, **Orientation**, **Gallery Filter**, and instant text search.
 
-### 3. Resumable `.7Z` / `.ZIP` & Direct Folder Downloads
-- **Staged `.7Z` (LZMA2) & `.ZIP` Archives** (`/api/download-zip`, `archiveBuilder.ts`, `archiveDownloader.ts`): Streams NDJSON progress (`fetching` → `compressing` via native `7zip-bin` multi-threaded LZMA2 or `JSZip` → `ready` staged token), supports **Pause / Resume** over HTTP `Range` (`206 Partial Content`), and falls back automatically to in-browser `JSZip` if remote hosts reject server packaging.
+### 3. Resumable `.ZIP` & Direct Folder Downloads
+- **Cached & Staged `.ZIP` Archives** (`/api/download-zip`, `archiveBuilder.ts`, `archiveDownloader.ts`): Packages browser-cached images locally via `JSZip` without redundant server round-trips, or streams server NDJSON progress (`fetching` → `compressing` → `ready` staged token) with **Pause / Resume** over HTTP `Range` (`206 Partial Content`).
 - **Resumable Direct Folder & Individual Queue** (`progressiveDownloader.ts`): Saves masters concurrently into a user-chosen local folder (File System Access API) or browser downloads with `localStorage` pause/resume checkpoints and zero-double-fetch reuse of already cached preview Blobs.
 
 ### 4. Batch Crop & Resize Studio
@@ -74,7 +74,7 @@
 
 - **Client Image LRU Cache (`clientImageCache.ts`)**: Bounded 120 MB in-memory Blob cache + in-flight request deduplication shared across contact-sheet thumbnails, Lightbox views, Crop & Resize, Filter & Lenses, and progressive/ZIP downloads so images are never fetched twice.
 - **Server Image & Scrape LRU Caches (`fetchHelpers.ts`, `galleryScraperService.ts`)**: Bounded in-memory image buffer cache (`128 MB` / 4-min TTL), detail-HTML cache, and 90-second single-gallery scrape cache with concurrent request deduplication.
-- **Next.js 16 Config (`next.config.ts`)**: Enables `httpAgentOptions.keepAlive`, HTTP gzip/Brotli compression, immutable `/_next/static/*` cache headers, `experimental.optimizePackageImports` (`lucide-react`, `motion`), `experimental.staleTimes` (`dynamic: 60s`, `static: 300s`), and `serverExternalPackages` for native binaries (`sharp`, `7zip-bin`, `playwright-core`, `got-scraping`).
+- **Next.js 16 Config (`next.config.ts`)**: Enables `httpAgentOptions.keepAlive`, HTTP gzip/Brotli compression, immutable `/_next/static/*` cache headers, `experimental.optimizePackageImports` (`lucide-react`, `motion`), `experimental.staleTimes` (`dynamic: 60s`, `static: 300s`), and `serverExternalPackages` for native binaries (`sharp`, `playwright-core`, `got-scraping`).
 
 ---
 
@@ -83,7 +83,7 @@
 | Layer | Technologies |
 | :--- | :--- |
 | **Framework & UI** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 (`Bricolage Grotesque`, `Plus Jakarta Sans`, `JetBrains Mono`), `motion`, `lucide-react` |
-| **Imaging, Motion & Archives** | `sharp` (native C++), HTML5 Canvas, custom GIF89a encoder (Median Cut + Bayer), `7zip-bin` (LZMA2 `.7z`), `jszip` |
+| **Imaging, Motion & Archives** | `sharp` (native C++), HTML5 Canvas, custom GIF89a encoder (Median Cut + Bayer), `jszip` |
 | **Cloud & Local Vision AI** | `@google/genai` (`gemini-3.1-flash-lite` / `gemini-4-hydrogen`), `llama.cpp` + **Gemma 4 E2B**, Python (`insightface`, `mediapipe`, `scikit-learn`, `opencv-python-headless`) |
 | **Scraping & Networking** | `cheerio`, `got-scraping`, `tough-cookie`, `p-limit`, `playwright-core` |
 | **Testing** | Node.js built-in test runner (`node:test`) via `tsx --test` (**151 unit tests**) |
@@ -116,7 +116,7 @@
 │   │       ├── links/route.ts             # JSON / CSV / TXT link exporter
 │   │       ├── proxy/route.ts             # CORS-bypass image proxy with smart Referer & cache headers
 │   │       ├── download-file/route.ts     # Single master attachment streamer with fallbacks
-│   │       ├── download-zip/route.ts      # NDJSON-streamed .7Z / .ZIP builder + GET HTTP Range (206) endpoint
+│   │       ├── download-zip/route.ts      # NDJSON-streamed .ZIP builder + GET HTTP Range (206) endpoint
 │   │       ├── export-full-project/       # Packages the Next.js 16 source tree into a ZIP download
 │   │       ├── crop-resize/               # Local disk scan, preview, sharp batch processor & ZIP export
 │   │       └── ai/
@@ -133,7 +133,7 @@
 │   │   ├── NestedGalleryQueue.tsx         # Discovered child gallery selector & crawl queue UI
 │   │   ├── FilterStackBar.tsx             # Composable boolean AND filter bar + AI face filter trigger
 │   │   ├── GalleryView.tsx                # Contact-sheet grid, blank/1x1 probing, Gemma & Face-Filter actions
-│   │   ├── ArchiveDownloadBar.tsx         # Pause/Resume/Cancel HUD for .7Z & .ZIP builds
+│   │   ├── ArchiveDownloadBar.tsx         # Pause/Resume/Cancel HUD for .ZIP builds
 │   │   ├── ProgressiveDownloadBar.tsx     # Concurrent direct-folder / file download queue HUD
 │   │   ├── CropResizeStudio.tsx           # Batch Crop & Resize studio workspace
 │   │   ├── CropResizeInspector.tsx        # Crop, Resize, Naming & Export inspector panel
@@ -146,7 +146,7 @@
 │   │   ├── LightboxModal.tsx              # Zoomable high-resolution side-by-side preview lightbox
 │   │   └── DeploymentDocs.tsx             # In-app API reference, environment setup & project export view
 │   ├── server/                            # Server services & domain helpers
-│   │   ├── archiveBuilder.ts              # 7zip-bin (LZMA2) / JSZip builder & /tmp Range token store
+│   │   ├── archiveBuilder.ts              # JSZip archive builder & /tmp Range token store
 │   │   ├── directoryImageService.ts       # Path-safe disk scanning & native sharp batch processor
 │   │   ├── fetchHelpers.ts                # Relay routing, Referer headers, buffer LRU cache & resolvers
 │   │   ├── galleryScraperService.ts       # Single-gallery extraction orchestrator & 90s LRU cache
@@ -161,7 +161,7 @@
 │   │   ├── scrapeRouteHelpers.ts          # Pagination extractors, fallback datasets & ZIP tree helpers
 │   │   └── viewImageTemplate.ts           # Standalone /view-image HTML renderer
 │   └── utils/                             # Pure client/shared logic & deterministic algorithms (with *.test.ts)
-│       ├── archiveDownloader.ts           # NDJSON .7Z/.ZIP download client with HTTP Range pause/resume
+│       ├── archiveDownloader.ts           # Cache-first .ZIP client & HTTP Range pause/resume
 │       ├── browserImageProcessor.ts       # HTML5 Canvas crop/resize & synthetic test-plate generator
 │       ├── canvasFilterRenderer.ts        # Full Canvas color-grade shader & 9 AR/optical lens renderers
 │       ├── clientImageCache.ts            # 120 MB Blob LRU cache, in-flight dedupe & preview-URI helper
@@ -266,8 +266,8 @@ curl -X POST http://localhost:3000/api/process \
 | `GET/POST` | `/api/links` | Exports harvested direct master links and webpage links as `json`, `csv`, or `txt`. |
 | `GET` | `/api/proxy` | CORS-bypass image proxy with smart site `Referer` headers and browser caching (`?url=...&referer=...`). |
 | `GET` | `/api/download-file` | Streams a single master image attachment with fallback resolution. |
-| `POST` | `/api/download-zip` | Packages selected images into `.7z` (LZMA2) or `.zip` and streams NDJSON stage progress (`streamProgress: true`). |
-| `GET` | `/api/download-zip` | Downloads staged `.7z` / `.zip` archives by token with HTTP `Range` (`206 Partial Content`) resume support. |
+| `POST` | `/api/download-zip` | Packages selected images into `.zip` and streams NDJSON stage progress (`streamProgress: true`). |
+| `GET` | `/api/download-zip` | Downloads staged `.zip` archives by token with HTTP `Range` (`206 Partial Content`) resume support. |
 | `DELETE` | `/api/download-zip` | Cleans up a staged archive token from temporary server storage. |
 | `POST` | `/api/crop-resize/scan-dir` | Lists supported images & dimensions inside a local server directory via `sharp`. |
 | `GET` | `/api/crop-resize/local-preview` | Serves sanitized local thumbnails for the Crop & Resize workspace. |

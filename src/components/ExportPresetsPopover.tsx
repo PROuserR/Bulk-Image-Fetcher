@@ -15,7 +15,6 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { ArchiveFormat } from '../utils/downloader';
 import type { OutputFormat, ResizeFit, ResizeMode } from '../utils/imageTransformLogic';
 import {
   BATCH_EXPORT_PRESETS_EVENT,
@@ -40,7 +39,6 @@ interface PresetDraft {
   name: string;
   outputFormat: OutputFormat;
   quality: number;
-  archiveFormat: ArchiveFormat;
   resizeMode: ResizeMode;
   width: number;
   height: number;
@@ -58,7 +56,6 @@ function emptyDraft(preset?: BatchExportPreset | null): PresetDraft {
       name: '',
       outputFormat: 'webp',
       quality: 88,
-      archiveFormat: 'zip',
       resizeMode: 'maxEdge',
       width: 1920,
       height: 1080,
@@ -75,7 +72,6 @@ function emptyDraft(preset?: BatchExportPreset | null): PresetDraft {
     name: preset.isBuiltIn ? `${preset.name} (Custom)` : preset.name,
     outputFormat: preset.outputFormat,
     quality: preset.quality,
-    archiveFormat: preset.archiveFormat,
     resizeMode: preset.resize.mode,
     width: preset.resize.width,
     height: preset.resize.height,
@@ -197,7 +193,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
         name: cleanName,
         outputFormat: draft.outputFormat,
         quality: draft.quality,
-        archiveFormat: draft.archiveFormat,
+        archiveFormat: 'zip',
         resize: {
           mode: draft.resizeMode,
           width: draft.width,
@@ -311,55 +307,30 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                 />
               </div>
 
-              {/* Format + Archive + Quality */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label
-                    htmlFor="export-preset-format"
-                    className="block font-semibold text-[#0F141F] dark:text-slate-200 mb-1"
-                  >
-                    Image Format
-                  </label>
-                  <select
-                    id="export-preset-format"
-                    value={draft.outputFormat}
-                    onChange={(e) =>
-                      setDraft((p) => ({
-                        ...p,
-                        outputFormat: e.target.value as OutputFormat,
-                      }))
-                    }
-                    className="w-full h-8 px-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  >
-                    <option value="keep">Keep Original</option>
-                    <option value="webp">WebP</option>
-                    <option value="jpeg">JPEG</option>
-                    <option value="png">PNG (Lossless)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="export-preset-archive"
-                    className="block font-semibold text-[#0F141F] dark:text-slate-200 mb-1"
-                  >
-                    Archive Container
-                  </label>
-                  <select
-                    id="export-preset-archive"
-                    value={draft.archiveFormat}
-                    onChange={(e) =>
-                      setDraft((p) => ({
-                        ...p,
-                        archiveFormat: e.target.value as ArchiveFormat,
-                      }))
-                    }
-                    className="w-full h-8 px-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  >
-                    <option value="7z">.7z (LZMA2)</option>
-                    <option value="zip">.zip (Standard)</option>
-                  </select>
-                </div>
+              {/* Image Format */}
+              <div>
+                <label
+                  htmlFor="export-preset-format"
+                  className="block font-semibold text-[#0F141F] dark:text-slate-200 mb-1"
+                >
+                  Image Format
+                </label>
+                <select
+                  id="export-preset-format"
+                  value={draft.outputFormat}
+                  onChange={(e) =>
+                    setDraft((p) => ({
+                      ...p,
+                      outputFormat: e.target.value as OutputFormat,
+                    }))
+                  }
+                  className="w-full h-8 px-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                >
+                  <option value="keep">Keep Original</option>
+                  <option value="webp">WebP</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="png">PNG (Lossless)</option>
+                </select>
               </div>
 
               {draft.outputFormat !== 'png' && (
@@ -689,7 +660,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
               })}
 
               <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                Active presets automatically sync format, resize dimensions, archive container, and naming templates across studios.
+                Active presets automatically sync image format, resize dimensions, and naming templates across studios.
               </p>
             </div>
           )}

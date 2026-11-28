@@ -1,9 +1,9 @@
 /**
  * @module archiveDownloader
- * Client-side orchestrator for compressed `.7z` (LZMA2) and `.zip` archive downloads.
- * Streams real-time server progress via NDJSON (`POST /api/download-zip`), supports
- * byte-level pause/resume via HTTP `Range` (`206 Partial Content`) over staged tokens,
- * and falls back seamlessly to in-browser `JSZip` packaging if the server route is blocked.
+ * Client-side orchestrator for compressed `.zip` archive downloads.
+ * Reuses browser-cached images locally via `JSZip` when available, streams real-time
+ * server progress via NDJSON (`POST /api/download-zip`) with byte-level pause/resume
+ * over HTTP `Range` (`206 Partial Content`), and falls back seamlessly to in-browser `JSZip`.
  */
 import JSZip from 'jszip';
 import {
@@ -182,8 +182,8 @@ const SERVER_ARCHIVE_CACHED_UPLOAD_BUDGET_BYTES = 48 * 1024 * 1024; // 48 MB cap
 
 /**
  * Collects full-resolution `Blob`s already loaded in the browser (memory cache, HTTP force-cache,
- * or untainted DOM `<img>`) up to a bounded byte budget so server-side `.7z` compression can skip
- * duplicate remote downloads.
+ * or untainted DOM `<img>`) up to a bounded byte budget so server-side `.zip` packaging can skip
+ * duplicate remote downloads when browser packaging is not used.
  */
 async function collectReusableBrowserBlobsForServerArchive(
   images: ScrapedImage[],
@@ -319,9 +319,9 @@ async function readResponseWithDownloadProgress(
 }
 
 /**
- * Executes or resumes a compressed `.7z`/`.zip` download with live stage & byte progress,
- * pausing cleanly via `AbortController` (`signal.abort('PAUSED')`) and falling back to
- * in-browser `JSZip` packaging when server egress is blocked.
+ * Executes or resumes a compressed `.zip` download with live stage & byte progress,
+ * packaging cached browser blobs directly with `JSZip` or streaming server builds via
+ * `AbortController` (`signal.abort('PAUSED')`) with HTTP `Range` resume support.
  */
 export async function downloadCompressedArchiveWithProgress(
   options: DownloadCompressedArchiveOptions
@@ -537,10 +537,7 @@ export async function downloadCompressedArchiveWithProgress(
                 percent: pct,
                 fetchedImages: Number(evt.totalCount || images.length),
                 validImages: valid,
-                message:
-                  format === '7z'
-                    ? `Compressing .7Z LZMA2 (${compPct}%)`
-                    : `Compressing .ZIP (${compPct}%)`,
+                message: `Compressing .ZIP (${compPct}%)`,
               });
             } else if (evt.stage === 'ready') {
               readyPayload = {
@@ -658,7 +655,7 @@ export async function downloadCompressedArchiveWithProgress(
         onPauseSnapshot?.({
           filename: archiveFilename,
           format,
-          contentType: format === '7z' ? 'application/x-7z-compressed' : 'application/zip',
+          contentType: 'application/zip',
           bytesLoaded: latestProgress.bytesLoaded,
           totalBytes: latestProgress.bytesTotal,
           fileCount: latestProgress.validImages,
@@ -901,7 +898,7 @@ export async function downloadCompressedArchiveWithProgress(
     onPauseSnapshot?.({
       filename: archiveFilename,
       format,
-      contentType: format === '7z' ? 'application/x-7z-compressed' : 'application/zip',
+      contentType: 'application/zip',
       bytesLoaded: latestProgress.bytesLoaded,
       totalBytes: latestProgress.bytesTotal,
       fileCount: latestProgress.validImages,

@@ -46,7 +46,6 @@ import {
 import { SAMPLE_PRESETS } from './utils/samplePages';
 import {
   ArchiveFormat,
-  DEFAULT_ARCHIVE_FORMAT,
   triggerBlobDownload,
   triggerTextDownload,
 } from './utils/downloader';
@@ -73,7 +72,10 @@ import { ProgressiveDownloadBar } from './components/ProgressiveDownloadBar';
 import { ArchiveDownloadBar } from './components/ArchiveDownloadBar';
 import { fetchApiJson } from './utils/safeFetchJson';
 import { tryCaptureBrowserPreviewDataUrl } from './utils/clientImageCache';
-import { loadCustomLlmSettings } from './utils/customLlmConfig';
+import {
+  loadCustomLlmSettings,
+  usesCustomEndpointLlm,
+} from './utils/customLlmConfig';
 import {
   ensureImageDataUrlInBrowser,
   scanHumanFaceWithCustomLlm,
@@ -136,7 +138,6 @@ export default function App() {
   const [downloadProgress, setDownloadProgress] = useState<string | null>(null);
   const [archiveProgress, setArchiveProgress] = useState<ArchiveDownloadProgress | null>(null);
   const [activeExportPreset, setActiveExportPreset] = useState<BatchExportPreset | null>(null);
-  const [archiveFormat, setArchiveFormat] = useState<ArchiveFormat>(DEFAULT_ARCHIVE_FORMAT);
   const [isExportingZip, setIsExportingZip] = useState<boolean>(false);
   const [relayUrl, setRelayUrl] = useState<string>('');
   const [isGeoBlocked, setIsGeoBlocked] = useState<boolean>(false);
@@ -438,14 +439,10 @@ export default function App() {
     const initialPreset = getActiveExportPreset();
     if (initialPreset) {
       setActiveExportPreset(initialPreset);
-      setArchiveFormat(initialPreset.archiveFormat);
     }
     const onExportPresetsChanged = (ev: Event) => {
       const detail = (ev as CustomEvent<BatchExportPresetsEventDetail>).detail;
       setActiveExportPreset(detail?.activePreset ?? null);
-      if (detail?.activePreset) {
-        setArchiveFormat(detail.activePreset.archiveFormat);
-      }
     };
     window.addEventListener(BATCH_EXPORT_PRESETS_EVENT, onExportPresetsChanged);
 
@@ -499,8 +496,8 @@ export default function App() {
           pausedArchiveResumeRef.current = {
             token: snap.token,
             filename: snap.filename,
-            format: snap.format || '7z',
-            contentType: snap.contentType || 'application/x-7z-compressed',
+            format: 'zip',
+            contentType: snap.contentType || 'application/zip',
             totalBytes: snap.totalBytes,
             bytesLoaded: 0,
             fileCount: snap.fileCount || ctx.images.length,
@@ -512,7 +509,7 @@ export default function App() {
           };
           pausedArchiveContextRef.current = ctx;
           setArchiveProgress({
-            format: snap.format || '7z',
+            format: 'zip',
             filename: snap.filename,
             stage: 'paused',
             percent: snap.percent || 0,
@@ -523,7 +520,7 @@ export default function App() {
             bytesTotal: snap.totalBytes,
             isRunning: false,
             isPaused: true,
-            message: `Paused .${String(snap.format || '7z').toUpperCase()} download (${snap.percent || 0}%) · Ready to resume`,
+            message: `Paused .ZIP download (${snap.percent || 0}%) · Ready to resume`,
           });
         } else {
           localStorage.removeItem(PAUSED_ARCHIVE_STORAGE_KEY);
@@ -1253,7 +1250,7 @@ export default function App() {
       const sendFaceScanChunk = async (
         chunkItems: Array<{ img: ScrapedImage; previewDataUrl?: string }>
       ) => {
-        if (activeCustomLlm.provider !== 'builtin') {
+        if (usesCustomEndpointLlm(activeCustomLlm.provider)) {
           for (const { img, previewDataUrl } of chunkItems) {
             if (abortController.signal.aborted) return false;
             try {
@@ -1466,7 +1463,7 @@ export default function App() {
     const ctxSourceUrl = resumeOptions?.overrideContext?.sourceUrl ?? sourceUrl;
     const ctxRelayUrl = resumeOptions?.overrideContext?.relayUrl ?? relayUrl;
     const format: ArchiveFormat =
-      resumeOptions?.overrideContext?.format || requestedFormat || archiveFormat || '7z';
+      resumeOptions?.overrideContext?.format || requestedFormat || 'zip';
     const formatUpper = format.toUpperCase();
 
     if (!resumeOptions?.resumeState && pausedArchiveResumeRef.current?.token) {
@@ -2173,8 +2170,6 @@ export default function App() {
                     onResumeArchiveDownload={handleResumeArchiveDownload}
                     onCancelArchiveDownload={handleCancelArchiveDownload}
                     onDismissArchiveDownload={handleDismissArchiveDownload}
-                    archiveFormat={archiveFormat}
-                    onArchiveFormatChange={setArchiveFormat}
                     faceScanMap={faceScanMap}
                     faceScanStatus={faceScanStatus}
                     onScanHumanFaces={handleScanHumanFaces}

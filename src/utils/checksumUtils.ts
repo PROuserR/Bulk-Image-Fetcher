@@ -131,7 +131,7 @@ export function formatSha256SumsText(
 }
 
 /**
- * Formats a `.sha256` sidecar file for a compressed archive (`.7z` / `.zip`),
+ * Formats a `.sha256` sidecar file for a compressed `.zip` archive,
  * placing the archive's own digest first for `sha256sum -c` plus commented per-image digests.
  */
 export function formatArchiveSidecarSha256Text(params: {

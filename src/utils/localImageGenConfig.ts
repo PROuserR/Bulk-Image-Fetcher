@@ -6,9 +6,16 @@
 import { isPrivateOrLinkLocalHostname } from './customLlmConfig';
 import { classifyResolution, type ScrapedImage } from './scraperLogic';
 
-export type ImageGenBackendType = 'a1111' | 'comfyui' | 'openai-images' | 'custom-rest';
+export type ImageGenBackendType =
+  | 'gemini'
+  | 'a1111'
+  | 'comfyui'
+  | 'openai-images'
+  | 'custom-rest';
 export type ImageGenTransportMode = 'auto' | 'browser-direct' | 'server-proxy';
 export type ImageGenGenerationMode = 'txt2img' | 'img2img';
+export type GeminiAspectRatio = '1:1' | '3:4' | '4:3' | '9:16' | '16:9';
+export type GeminiImageSize = '1K' | '2K' | '4K';
 
 export interface ImageGenEndpointSettings {
   backend: ImageGenBackendType;
@@ -17,6 +24,7 @@ export interface ImageGenEndpointSettings {
   model: string;
   transport: ImageGenTransportMode;
   comfyWorkflowTemplate: string;
+  geminiImageSize?: GeminiImageSize;
 }
 
 export interface DiscoveredImageGenModel {
@@ -44,6 +52,8 @@ export interface ImageGenRequestParams {
   batchCount: number;
   denoisingStrength: number;
   initImageDataUrl?: string;
+  aspectRatio?: GeminiAspectRatio;
+  imageSize?: GeminiImageSize;
 }
 
 export interface GeneratedImageArtifact {
@@ -86,7 +96,63 @@ export const DEFAULT_OPENAI_IMAGES_BASE_URL = 'http://127.0.0.1:8000/v1';
 export const DEFAULT_CUSTOM_REST_BASE_URL = 'http://127.0.0.1:8000';
 export const DEFAULT_CUSTOM_REST_PATH = '/generate';
 
+export const DEFAULT_ONLINE_GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-lite-image';
+
+export const ONLINE_GEMINI_IMAGE_MODELS: DiscoveredImageGenModel[] = [
+  {
+    id: 'gemini-3.1-flash-lite-image',
+    label: 'Gemini Flash Image (Fast · Txt2Img & Edit)',
+  },
+  {
+    id: 'gemini-nano-banana-2.1',
+    label: 'Nano Banana 2.1 (High Quality · 1K/2K/4K)',
+  },
+];
+
+export function isOnlineImageGenBackend(backend: ImageGenBackendType): boolean {
+  return backend === 'gemini';
+}
+
+export function mapDimensionsToGeminiAspectRatio(
+  width: number,
+  height: number
+): GeminiAspectRatio {
+  const safeW = Math.max(1, Number(width) || 1024);
+  const safeH = Math.max(1, Number(height) || 1024);
+  const ratio = safeW / safeH;
+
+  const candidates: Array<{ label: GeminiAspectRatio; ratio: number }> = [
+    { label: '1:1', ratio: 1 },
+    { label: '3:4', ratio: 3 / 4 },
+    { label: '4:3', ratio: 4 / 3 },
+    { label: '9:16', ratio: 9 / 16 },
+    { label: '16:9', ratio: 16 / 9 },
+  ];
+
+  let best: GeminiAspectRatio = '1:1';
+  let bestDiff = Infinity;
+  for (const candidate of candidates) {
+    const diff = Math.abs(ratio - candidate.ratio);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = candidate.label;
+    }
+  }
+  return best;
+}
+
 export const IMAGE_GEN_BACKEND_PRESETS: ImageGenBackendPreset[] = [
+  {
+    id: 'gemini',
+    label: 'Online Gemini AI',
+    backend: 'gemini',
+    baseUrl: '',
+    customEndpointPath: '',
+    suggestedModel: DEFAULT_ONLINE_GEMINI_IMAGE_MODEL,
+    defaultSampler: 'auto',
+    defaultSteps: 1,
+    defaultCfg: 1,
+  },
   {
     id: 'a1111',
     label: 'SD WebUI / Forge',
@@ -143,6 +209,7 @@ export const IMAGE_GEN_ASPECT_PRESETS: ImageGenAspectPreset[] = [
 ];
 
 export const DEFAULT_SAMPLERS_BY_BACKEND: Record<ImageGenBackendType, string[]> = {
+  gemini: ['auto'],
   a1111: [
     'DPM++ 2M',
     'DPM++ 2M Karras',
@@ -204,6 +271,8 @@ const METADATA_HOSTNAMES = new Set([
 
 export function getDefaultBaseUrlForBackend(backend: ImageGenBackendType): string {
   switch (backend) {
+    case 'gemini':
+      return '';
     case 'comfyui':
       return DEFAULT_COMFYUI_BASE_URL;
     case 'openai-images':
@@ -220,6 +289,9 @@ export function normalizeImageGenBaseUrl(
   rawUrl: string,
   backend: ImageGenBackendType
 ): string {
+  if (backend === 'gemini') {
+    return '';
+  }
   const trimmed = String(rawUrl || '').trim();
   if (!trimmed) {
     return getDefaultBaseUrlForBackend(backend);
@@ -352,6 +424,7 @@ export function sanitizeImageGenSettings(
   raw: Partial<ImageGenEndpointSettings> | null | undefined
 ): ImageGenEndpointSettings {
   const backend: ImageGenBackendType =
+    raw?.backend === 'gemini' ||
     raw?.backend === 'a1111' ||
     raw?.backend === 'comfyui' ||
     raw?.backend === 'openai-images' ||
@@ -374,7 +447,17 @@ export function sanitizeImageGenSettings(
     typeof raw?.customEndpointPath === 'string' ? raw.customEndpointPath : DEFAULT_CUSTOM_REST_PATH
   );
 
-  const model = typeof raw?.model === 'string' ? raw.model.trim().slice(0, 240) : '';
+  let model = typeof raw?.model === 'string' ? raw.model.trim().slice(0, 240) : '';
+  if (backend === 'gemini') {
+    const isKnownOnline = ONLINE_GEMINI_IMAGE_MODELS.some((m) => m.id === model);
+    model = isKnownOnline ? model : DEFAULT_ONLINE_GEMINI_IMAGE_MODEL;
+  }
+
+  const geminiImageSize: GeminiImageSize =
+    raw?.geminiImageSize === '2K' || raw?.geminiImageSize === '4K'
+      ? raw.geminiImageSize
+      : '1K';
+
   const comfyWorkflowTemplate =
     typeof raw?.comfyWorkflowTemplate === 'string'
       ? raw.comfyWorkflowTemplate.slice(0, 120_000)
@@ -387,6 +470,7 @@ export function sanitizeImageGenSettings(
     model,
     transport,
     comfyWorkflowTemplate,
+    geminiImageSize,
   };
 }
 
@@ -1074,7 +1158,10 @@ export function generatedArtifactToScrapedImage(
     filename,
     format: 'png',
     isUnshrunk: true,
-    unshrinkMethod: `Local AI (${artifact.backend})`,
+    unshrinkMethod:
+      artifact.backend === 'gemini'
+        ? `Online AI (${artifact.model})`
+        : `Local AI (${artifact.backend})`,
     resolutionTier: classifyResolution(artifact.width, artifact.height),
     width: artifact.width,
     height: artifact.height,

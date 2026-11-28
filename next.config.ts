@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
       static: 300,
     },
   },
-  serverExternalPackages: ['sharp', 'playwright-core', 'got-scraping', '7zip-bin'],
+  serverExternalPackages: ['sharp', 'playwright-core', 'got-scraping'],
   async headers() {
     return [
       {

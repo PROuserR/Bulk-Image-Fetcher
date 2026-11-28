@@ -36,7 +36,6 @@ import {
   triggerTextDownload,
   buildViewImageUrl,
   ArchiveFormat,
-  DEFAULT_ARCHIVE_FORMAT,
 } from '../utils/downloader';
 import {
   downloadCompressedArchiveWithProgress,
@@ -65,8 +64,6 @@ interface FullImageLinksModalProps {
   onResumeArchiveDownload?: () => void;
   onCancelArchiveDownload?: () => void;
   onDismissArchiveDownload?: () => void;
-  archiveFormat?: ArchiveFormat;
-  onArchiveFormatChange?: (format: ArchiveFormat) => void;
   initialFilters?: GalleryFilterState;
   previewMap?: Record<string, PreviewStateInfo>;
   faceScanMap?: Record<string, FaceScanResult>;
@@ -92,8 +89,6 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
   onResumeArchiveDownload,
   onCancelArchiveDownload,
   onDismissArchiveDownload,
-  archiveFormat,
-  onArchiveFormatChange,
   initialFilters,
   previewMap,
   faceScanMap,
@@ -109,9 +104,6 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
   const [localZipProgress, setLocalZipProgress] = useState<string | null>(null);
   const [localArchiveProgress, setLocalArchiveProgress] = useState<ArchiveDownloadProgress | null>(null);
   const localArchiveAbortRef = React.useRef<AbortController | null>(null);
-  const [localArchiveFormat, setLocalArchiveFormat] = useState<ArchiveFormat>(DEFAULT_ARCHIVE_FORMAT);
-  const activeArchiveFormat = archiveFormat ?? localArchiveFormat;
-  const setActiveArchiveFormat = onArchiveFormatChange ?? setLocalArchiveFormat;
 
   useEffect(() => {
     if (isOpen && initialFilters) {
@@ -245,23 +237,22 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
     if (filteredImages.length === 0 || isBusyZipping) return;
 
     if (onBatchDownloadZip) {
-      onBatchDownloadZip(filteredImages, activeArchiveFormat);
+      onBatchDownloadZip(filteredImages, 'zip');
       return;
     }
 
-    const formatUpper = activeArchiveFormat.toUpperCase();
     localArchiveAbortRef.current?.abort();
     const controller = new AbortController();
     localArchiveAbortRef.current = controller;
 
     setIsZippingLocal(true);
-    setLocalZipProgress(`0% · Connecting to server .${formatUpper}...`);
+    setLocalZipProgress('0% · Preparing .ZIP archive...');
 
     const result = await downloadCompressedArchiveWithProgress({
       images: filteredImages,
       pageTitle,
       sourceUrl,
-      format: activeArchiveFormat,
+      format: 'zip',
       onlyFullRes: true,
       signal: controller.signal,
       onProgress: (snapshot) => {
@@ -276,12 +267,12 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
 
     setIsZippingLocal(false);
     if (result.success) {
-      setLocalZipProgress(`${formatUpper} downloaded successfully (100%)!`);
+      setLocalZipProgress('ZIP downloaded successfully (100%)!');
       setTimeout(() => setLocalZipProgress(null), 3000);
     } else if (result.cancelled) {
-      setLocalZipProgress(`Cancelled .${formatUpper} download.`);
+      setLocalZipProgress('Cancelled .ZIP download.');
     } else {
-      setLocalZipProgress(`Server ${formatUpper} download failed: ${result.error || 'Unknown error'}`);
+      setLocalZipProgress(`ZIP download failed: ${result.error || 'Unknown error'}`);
     }
   };
 
@@ -820,8 +811,8 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
             <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-500 shrink-0" />
             <span className="tabular-nums">
               {isBusyZipping
-                ? currentZipProgress || `Packaging master images into .${activeArchiveFormat.toUpperCase()} on server...`
-                : `Ready for parallel direct save or .${activeArchiveFormat.toUpperCase()} archive (${filteredImages.length} images)`}
+                ? currentZipProgress || 'Packaging master images into .ZIP...'
+                : `Ready for parallel direct save or .ZIP archive (${filteredImages.length} images)`}
             </span>
           </div>
 
@@ -839,48 +830,20 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
               </button>
             )}
 
-            <div
-              role="group"
-              aria-label="Modal archive compression format"
-              className="inline-flex items-center p-0.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg font-sans shrink-0"
-            >
-              {(['7z', 'zip'] as const).map((fmt) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setActiveArchiveFormat(fmt)}
-                  aria-pressed={activeArchiveFormat === fmt}
-                  disabled={isBusyZipping}
-                  title={
-                    fmt === '7z'
-                      ? '7-Zip LZMA2 compression — smallest files (Default)'
-                      : 'Standard ZIP archive — universal compatibility'
-                  }
-                  className={`px-2 py-1.5 rounded-md text-[11px] font-semibold uppercase tracking-wide transition-colors cursor-pointer disabled:opacity-50 ${
-                    activeArchiveFormat === fmt
-                      ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  {fmt.toUpperCase()}
-                </button>
-              ))}
-            </div>
-
             <button
               type="button"
               onClick={handleServerDownloadZip}
               disabled={filteredImages.length === 0 || isBusyZipping}
               className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 disabled:opacity-50 text-white dark:text-zinc-950 rounded-lg font-semibold transition-colors font-sans cursor-pointer whitespace-nowrap tabular-nums"
-              title={`Download all listed full-resolution images as a packaged .${activeArchiveFormat.toUpperCase()} archive via server`}
+              title="Download all listed full-resolution images as a packaged .ZIP archive"
             >
               <FileArchive className={`w-4 h-4 ${isBusyZipping ? 'animate-bounce' : ''}`} />
               <span>
                 {isBusyZipping
                   ? activeArchiveProgress?.isRunning
-                    ? `${activeArchiveProgress.percent}% · Packaging .${activeArchiveFormat.toUpperCase()}`
-                    : currentZipProgress || `Packaging Server .${activeArchiveFormat.toUpperCase()}...`
-                  : `Download Full .${activeArchiveFormat.toUpperCase()} (${filteredImages.length})`}
+                    ? `${activeArchiveProgress.percent}% · Packaging .ZIP`
+                    : currentZipProgress || 'Packaging .ZIP...'
+                  : `Download Full .ZIP (${filteredImages.length})`}
               </span>
             </button>
 

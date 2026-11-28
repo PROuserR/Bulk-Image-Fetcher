@@ -1,17 +1,14 @@
 /**
  * @module archiveBuilder
- * Server-side archive packager and resumable staging store.
- * Builds either multi-threaded LZMA2 `.7z` archives (via `7zip-bin`) or `STORE`/`DEFLATE` `.zip`
- * archives (via `JSZip`), and temporarily stages built archives on `/tmp` by UUIDv4 token so
- * clients can resume interrupted transfers via HTTP `Range` (`206 Partial Content`).
+ * Server-side `.zip` archive packager and resumable staging store.
+ * Builds `STORE`/`DEFLATE` `.zip` archives via `JSZip`, and temporarily stages built archives
+ * on `/tmp` by UUIDv4 token so clients can resume interrupted transfers via HTTP `Range` (`206 Partial Content`).
  */
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
-import { spawn } from 'child_process';
 import JSZip from 'jszip';
-import { path7za } from '7zip-bin';
 import {
   ArchiveFormat,
   getArchiveContentType,
@@ -46,22 +43,6 @@ export interface StagedArchiveMetadata {
   createdAt: number;
 }
 
-let ensureExecutablePromise: Promise<void> | null = null;
-
-async function ensure7zaExecutable(): Promise<string> {
-  if (!ensureExecutablePromise) {
-    ensureExecutablePromise = (async () => {
-      try {
-        await fs.promises.chmod(path7za, 0o755);
-      } catch {
-        // Ignore if filesystem is read-only and binary already has +x
-      }
-    })();
-  }
-  await ensureExecutablePromise;
-  return path7za;
-}
-
 function sanitizeArchiveRelativePath(rawPath: string): string {
   const normalized = rawPath.replace(/\\/g, '/').replace(/^\/+/, '');
   const parts = normalized
@@ -71,99 +52,14 @@ function sanitizeArchiveRelativePath(rawPath: string): string {
   return parts.length > 0 ? parts.join('/') : 'image.jpg';
 }
 
-const ALREADY_COMPRESSED_EXT = /\.(?:jpe?g|png|webp|avif|gif|heic|mp4|webm|7z|zip)$/i;
-
-function run7zaWithProgress(
-  bin7za: string,
-  args: string[],
-  cwd: string,
-  onProgress?: (percent: number) => void,
-  signal?: AbortSignal
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new Error('Archive compression cancelled'));
-      return;
-    }
-
-    const child = spawn(bin7za, args, {
-      cwd,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-
-    let lastPct = -1;
-    let stderrText = '';
-    let settled = false;
-
-    const timeoutTimer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        child.kill('SIGKILL');
-        reject(new Error('7-Zip compression timed out'));
-      }
-    }, 120000);
-
-    const onAbort = () => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timeoutTimer);
-        child.kill('SIGKILL');
-        reject(new Error('Archive compression cancelled'));
-      }
-    };
-    signal?.addEventListener('abort', onAbort, { once: true });
-
-    const parseChunk = (chunk: Buffer | string) => {
-      const text = chunk.toString();
-      const matches = text.match(/(\d{1,3})%/g);
-      if (matches && onProgress) {
-        for (const m of matches) {
-          const pct = Math.min(100, Math.max(0, parseInt(m, 10)));
-          if (!Number.isNaN(pct) && pct > lastPct) {
-            lastPct = pct;
-            onProgress(pct);
-          }
-        }
-      }
-    };
-
-    child.stdout?.on('data', parseChunk);
-    child.stderr?.on('data', (chunk: Buffer) => {
-      stderrText += chunk.toString();
-      if (stderrText.length > 4096) stderrText = stderrText.slice(-4096);
-      parseChunk(chunk);
-    });
-
-    child.on('error', (err) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeoutTimer);
-      signal?.removeEventListener('abort', onAbort);
-      reject(err);
-    });
-
-    child.on('close', (code) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeoutTimer);
-      signal?.removeEventListener('abort', onAbort);
-      if (code === 0) {
-        if (lastPct < 100) onProgress?.(100);
-        resolve();
-      } else {
-        reject(new Error(`7za exited with code ${code}: ${stderrText.trim() || 'Unknown error'}`));
-      }
-    });
-  });
-}
+const ALREADY_COMPRESSED_EXT = /\.(?:jpe?g|png|webp|avif|gif|heic|mp4|webm|zip)$/i;
 
 /**
- * Packages binary entries into either a multi-threaded LZMA2 `.7z` archive
- * (via native 7-Zip static binary) or a fast `.zip` archive (via JSZip).
+ * Packages binary entries into a fast `.zip` archive via `JSZip`.
  */
 export async function buildCompressedArchive(
   entries: ArchiveEntry[],
-  requestedFormat: ArchiveFormat = '7z',
+  requestedFormat: ArchiveFormat = 'zip',
   options: BuildArchiveOptions = {}
 ): Promise<BuiltArchiveResult> {
   const format = normalizeArchiveFormat(requestedFormat);
@@ -178,65 +74,25 @@ export async function buildCompressedArchive(
 
   options.onProgress?.(0);
 
-  if (format === 'zip') {
-    const zip = new JSZip();
-    for (const entry of entries) {
-      const safePath = sanitizeArchiveRelativePath(entry.path);
-      const useStore = ALREADY_COMPRESSED_EXT.test(safePath);
-      zip.file(safePath, entry.data, {
-        compression: useStore ? 'STORE' : 'DEFLATE',
-        compressionOptions: useStore ? undefined : { level: 3 },
-      });
-    }
-    let lastPct = -1;
-    const buffer = await zip.generateAsync({ type: 'nodebuffer' }, (metadata) => {
-      const pct = Math.min(100, Math.max(0, Math.round(metadata.percent)));
-      if (pct > lastPct) {
-        lastPct = pct;
-        options.onProgress?.(pct);
-      }
+  const zip = new JSZip();
+  for (const entry of entries) {
+    const safePath = sanitizeArchiveRelativePath(entry.path);
+    const useStore = ALREADY_COMPRESSED_EXT.test(safePath);
+    zip.file(safePath, entry.data, {
+      compression: useStore ? 'STORE' : 'DEFLATE',
+      compressionOptions: useStore ? undefined : { level: 3 },
     });
-    if (lastPct < 100) options.onProgress?.(100);
-    return { buffer, format: 'zip', contentType };
   }
-
-  const bin7za = await ensure7zaExecutable();
-  const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'fullres-7z-'));
-  const stagingDir = path.join(workDir, 'staging');
-  const outArchivePath = path.join(workDir, 'output.7z');
-
-  try {
-    await fs.promises.mkdir(stagingDir, { recursive: true });
-
-    const createdDirs = new Set<string>([stagingDir]);
-    for (const entry of entries) {
-      const safeRel = sanitizeArchiveRelativePath(entry.path);
-      const targetPath = path.resolve(stagingDir, safeRel);
-      if (!targetPath.startsWith(`${stagingDir}${path.sep}`)) {
-        throw new Error(`Invalid archive path rejected: ${entry.path}`);
-      }
-      const parentDir = path.dirname(targetPath);
-      if (!createdDirs.has(parentDir)) {
-        await fs.promises.mkdir(parentDir, { recursive: true });
-        createdDirs.add(parentDir);
-      }
-      await fs.promises.writeFile(targetPath, entry.data);
+  let lastPct = -1;
+  const buffer = await zip.generateAsync({ type: 'nodebuffer' }, (metadata) => {
+    const pct = Math.min(100, Math.max(0, Math.round(metadata.percent)));
+    if (pct > lastPct) {
+      lastPct = pct;
+      options.onProgress?.(pct);
     }
-
-    // Use native multi-threaded LZMA2 solid 7z compression with stdout progress (-bsp1)
-    await run7zaWithProgress(
-      bin7za,
-      ['a', '-t7z', '-m0=lzma2', '-mx=3', '-mmt=on', '-ms=on', '-bsp1', '-y', outArchivePath, '.'],
-      stagingDir,
-      options.onProgress,
-      options.signal
-    );
-
-    const buffer = await fs.promises.readFile(outArchivePath);
-    return { buffer, format: '7z', contentType };
-  } finally {
-    await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {});
-  }
+  });
+  if (lastPct < 100) options.onProgress?.(100);
+  return { buffer, format: 'zip', contentType };
 }
 
 const STAGED_ARCHIVE_DIR = path.join(os.tmpdir(), 'fullres-staged-archives');

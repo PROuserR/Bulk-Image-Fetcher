@@ -1,6 +1,6 @@
 import { OpenAiChatMessage, stripModelThoughtBlocks } from './gemmaCaptionLogic';
 
-export type LlmProviderMode = 'builtin' | 'ollama' | 'openai-compat';
+export type LlmProviderMode = 'builtin' | 'gemini' | 'ollama' | 'openai-compat';
 export type LlmTransportMode = 'auto' | 'browser-direct' | 'server-proxy';
 
 export interface CustomLlmSettings {
@@ -25,6 +25,27 @@ export const CUSTOM_LLM_SETTINGS_EVENT = 'uip:custom-llm-settings-changed';
 export const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
 export const DEFAULT_OPENAI_COMPAT_BASE_URL = 'http://localhost:1234/v1';
 
+export const DEFAULT_ONLINE_GEMINI_VISION_MODEL = 'gemini-4-hydrogen';
+
+export const ONLINE_GEMINI_VISION_MODELS: DiscoveredLlmModel[] = [
+  {
+    id: 'gemini-4-hydrogen',
+    label: 'Gemini 4 Hydrogen (Balanced Vision)',
+  },
+  {
+    id: 'gemini-3.1-flash-lite',
+    label: 'Gemini 3.1 Flash Lite (Fast Vision)',
+  },
+];
+
+export function isOnlineLlmProvider(provider: LlmProviderMode): boolean {
+  return provider === 'gemini';
+}
+
+export function usesCustomEndpointLlm(provider: LlmProviderMode): boolean {
+  return provider === 'ollama' || provider === 'openai-compat';
+}
+
 export const DEFAULT_CUSTOM_LLM_SETTINGS: CustomLlmSettings = {
   provider: 'builtin',
   baseUrl: DEFAULT_OLLAMA_BASE_URL,
@@ -36,7 +57,7 @@ export const DEFAULT_CUSTOM_LLM_SETTINGS: CustomLlmSettings = {
 export interface LlmEndpointPreset {
   id: string;
   label: string;
-  provider: Exclude<LlmProviderMode, 'builtin'>;
+  provider: Exclude<LlmProviderMode, 'builtin' | 'gemini'>;
   baseUrl: string;
   suggestedModel: string;
 }
@@ -127,7 +148,7 @@ export type LlmEndpointValidationResult =
 
 export function validateLlmEndpointUrl(
   rawUrl: string,
-  provider: Exclude<LlmProviderMode, 'builtin'>
+  provider: Exclude<LlmProviderMode, 'builtin' | 'gemini'>
 ): LlmEndpointValidationResult {
   const trimmed = String(rawUrl || '').trim();
   const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
@@ -253,7 +274,9 @@ export function sanitizeCustomLlmSettings(
   raw: Partial<CustomLlmSettings> | null | undefined
 ): CustomLlmSettings {
   const provider: LlmProviderMode =
-    raw?.provider === 'ollama' || raw?.provider === 'openai-compat'
+    raw?.provider === 'gemini' ||
+    raw?.provider === 'ollama' ||
+    raw?.provider === 'openai-compat'
       ? raw.provider
       : 'builtin';
 
@@ -272,12 +295,19 @@ export function sanitizeCustomLlmSettings(
     provider
   );
 
-  const model =
-    typeof raw?.model === 'string' && raw.model.trim()
-      ? raw.model.trim()
-      : provider === 'openai-compat'
-        ? 'local-model'
-        : 'gemma3:4b';
+  let model: string;
+  if (provider === 'gemini') {
+    const rawModel = typeof raw?.model === 'string' ? raw.model.trim() : '';
+    const isKnownOnline = ONLINE_GEMINI_VISION_MODELS.some((m) => m.id === rawModel);
+    model = isKnownOnline ? rawModel : DEFAULT_ONLINE_GEMINI_VISION_MODEL;
+  } else {
+    model =
+      typeof raw?.model === 'string' && raw.model.trim()
+        ? raw.model.trim()
+        : provider === 'openai-compat'
+          ? 'local-model'
+          : 'gemma3:4b';
+  }
 
   const systemPrompt =
     typeof raw?.systemPrompt === 'string' ? raw.systemPrompt.slice(0, 2000) : '';
@@ -323,6 +353,13 @@ export function saveCustomLlmSettings(settings: CustomLlmSettings): CustomLlmSet
 }
 
 export function getActiveEngineDisplayName(settings: CustomLlmSettings): string {
+  if (settings.provider === 'gemini') {
+    const matched = ONLINE_GEMINI_VISION_MODELS.find((m) => m.id === settings.model);
+    if (matched?.id === 'gemini-3.1-flash-lite') {
+      return 'Online · Gemini 3.1 Flash Lite';
+    }
+    return 'Online · Gemini 4 Hydrogen';
+  }
   if (settings.provider === 'ollama') {
     return `Ollama · ${settings.model || 'custom model'}`;
   }

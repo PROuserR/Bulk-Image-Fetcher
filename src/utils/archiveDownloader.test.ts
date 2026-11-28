@@ -32,21 +32,21 @@ test('parseNdjsonBuffer extracts complete JSON lines and retains trailing remain
 
 test('formatArchiveStatusLine shows clear percentage and stage across lifecycle', () => {
   const base: ArchiveDownloadProgress = {
-    format: '7z',
-    filename: 'Yosemite.7z',
+    format: 'zip',
+    filename: 'Yosemite.zip',
     stage: 'compressing',
     percent: 74,
     fetchedImages: 5,
     validImages: 5,
     totalImages: 5,
     bytesLoaded: 102400,
-    message: 'Compressing .7Z LZMA2 (56%)',
+    message: 'Compressing .ZIP (56%)',
     isRunning: true,
   };
-  assert.equal(formatArchiveStatusLine(base), '74% · Compressing .7Z LZMA2 (56%)');
+  assert.equal(formatArchiveStatusLine(base), '74% · Compressing .ZIP (56%)');
   assert.equal(
     formatArchiveStatusLine({ ...base, stage: 'complete', percent: 100, isRunning: false }),
-    '100% · Downloaded .7Z'
+    '100% · Downloaded .ZIP'
   );
   assert.equal(
     formatArchiveStatusLine({ ...base, format: 'zip', stage: 'cancelled', percent: 42, isRunning: false }),
@@ -155,31 +155,30 @@ test('downloadCompressedArchiveWithProgress packages browser-cached images into 
   }
 });
 
-test('downloadCompressedArchiveWithProgress uploads cached browser blobs via FormData for .7z archives', async () => {
+test('downloadCompressedArchiveWithProgress streams server-packaged .zip when images are not cached locally', async () => {
   clearClientImageCache();
-  const cachedUrl = 'https://cdn.example.com/cached-7z-1.jpg';
-  const uncachedUrl = 'https://cdn.example.com/uncached-7z-2.jpg';
-  setCachedImageBlob(cachedUrl, new Blob([new Uint8Array(180).fill(9)], { type: 'image/jpeg' }));
+  const uncachedUrl1 = 'https://cdn.example.com/uncached-zip-1.jpg';
+  const uncachedUrl2 = 'https://cdn.example.com/uncached-zip-2.jpg';
 
   const prevFetch = globalThis.fetch;
-  let capturedFormData: FormData | null = null;
+  let capturedMetadata: Record<string, any> | null = null;
   let savedName = '';
   let savedBlob: Blob | null = null;
 
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const u = String(input);
     if (u === '/api/download-zip' && init?.method === 'POST') {
-      assert.ok(init.body instanceof FormData, 'Expected FormData multipart body when browser blobs are cached for .7z');
-      capturedFormData = init.body;
+      assert.equal(typeof init.body, 'string');
+      capturedMetadata = JSON.parse(init.body as string);
       const ndjson =
         JSON.stringify({ stage: 'fetching', fetchedCount: 2, totalCount: 2, validCount: 2, bytesFetched: 400, percent: 55 }) +
         '\n' +
         JSON.stringify({
           stage: 'ready',
           token: '11111111-1111-4111-8111-111111111111',
-          filename: 'Cached7z.7z',
-          format: '7z',
-          contentType: 'application/x-7z-compressed',
+          filename: 'RemoteArchive.zip',
+          format: 'zip',
+          contentType: 'application/zip',
           totalBytes: 128,
           fileCount: 2,
           percent: 85,
@@ -194,7 +193,7 @@ test('downloadCompressedArchiveWithProgress uploads cached browser blobs via For
       return new Response(new Uint8Array(128).fill(7), {
         status: 200,
         headers: {
-          'Content-Type': 'application/x-7z-compressed',
+          'Content-Type': 'application/zip',
           'Content-Length': '128',
         },
       });
@@ -210,10 +209,10 @@ test('downloadCompressedArchiveWithProgress uploads cached browser blobs via For
       images: [
         {
           id: '1',
-          fullUrl: cachedUrl,
-          thumbnailUrl: cachedUrl,
-          filename: 'cached-7z-1.jpg',
-          altText: 'Cached',
+          fullUrl: uncachedUrl1,
+          thumbnailUrl: uncachedUrl1,
+          filename: 'uncached-zip-1.jpg',
+          altText: 'Uncached 1',
           format: 'jpg',
           resolutionTier: 'hd',
           isUnshrunk: true,
@@ -221,19 +220,19 @@ test('downloadCompressedArchiveWithProgress uploads cached browser blobs via For
         },
         {
           id: '2',
-          fullUrl: uncachedUrl,
-          thumbnailUrl: uncachedUrl,
-          filename: 'uncached-7z-2.jpg',
-          altText: 'Uncached',
+          fullUrl: uncachedUrl2,
+          thumbnailUrl: uncachedUrl2,
+          filename: 'uncached-zip-2.jpg',
+          altText: 'Uncached 2',
           format: 'jpg',
           resolutionTier: 'hd',
           isUnshrunk: true,
           unshrinkMethod: 'Direct Master',
         },
       ],
-      pageTitle: 'Cached7z',
+      pageTitle: 'RemoteArchive',
       sourceUrl: 'https://example.com',
-      format: '7z',
+      format: 'zip',
       saveBlobFn: (blob, filename) => {
         savedBlob = blob;
         savedName = filename;
@@ -241,15 +240,12 @@ test('downloadCompressedArchiveWithProgress uploads cached browser blobs via For
     });
 
     assert.equal(result.success, true);
-    assert.equal(result.format, '7z');
-    assert.equal(result.usedBrowserCache, true);
-    assert.equal(result.reusedFromCacheCount, 1);
-    assert.equal(savedName, 'Cached7z.7z');
+    assert.equal(result.format, 'zip');
+    assert.equal(savedName, 'RemoteArchive.zip');
     assert.ok(savedBlob && (savedBlob as Blob).size === 128);
-    assert.ok(capturedFormData, 'FormData should have been posted');
-    assert.ok(capturedFormData!.get('metadata'));
-    assert.ok(capturedFormData!.get('cached_0'), 'Expected cached_0 binary part in FormData');
-    assert.equal(capturedFormData!.get('cached_1'), null, 'Uncached index 1 should not be uploaded');
+    assert.ok(capturedMetadata, 'JSON metadata should have been posted');
+    assert.equal(capturedMetadata!.format, 'zip');
+    assert.equal(capturedMetadata!.images.length, 2);
   } finally {
     globalThis.fetch = prevFetch;
     clearClientImageCache();

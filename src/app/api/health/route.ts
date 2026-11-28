@@ -30,7 +30,6 @@ export async function GET(req: NextRequest) {
     },
     capabilities: {
       sharpNative: true,
-      archive7zLzma2: true,
       archiveZip: true,
       geminiFaceFilterConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
       gemmaServerUrlConfigured: Boolean((process.env.GEMMA_SERVER_URL || '').trim()),

@@ -40,7 +40,7 @@ interface ZipImageInput {
 
 /**
  * GET /api/download-zip?token=...
- * Streams a previously staged `.7z` or `.zip` archive with HTTP `Range` (`206 Partial Content`)
+ * Streams a previously staged `.zip` archive with HTTP `Range` (`206 Partial Content`)
  * support for resumable client transfers. Deletes immediately on completion unless `resumable=1`.
  */
 export async function GET(req: NextRequest) {
@@ -168,7 +168,7 @@ async function parseArchiveRequestPayload(req: NextRequest): Promise<ParsedArchi
 
 /**
  * POST /api/download-zip
- * Resolves full-resolution image buffers, packages them as LZMA2 `.7z` or `.zip`,
+ * Resolves full-resolution image buffers, packages them as a `.zip` archive,
  * and either returns the binary directly or streams NDJSON stage progress (`streamProgress: true`)
  * ending with a staged download token.
  */

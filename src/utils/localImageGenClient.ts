@@ -19,6 +19,8 @@ import {
   ImageGenBackendType,
   ImageGenEndpointSettings,
   ImageGenRequestParams,
+  mapDimensionsToGeminiAspectRatio,
+  ONLINE_GEMINI_IMAGE_MODELS,
   parseA1111Models,
   parseA1111Samplers,
   parseComfyModels,
@@ -208,6 +210,39 @@ export async function discoverImageGenModels(
   settings: ImageGenEndpointSettings,
   signal?: AbortSignal
 ): Promise<ImageGenDiscoveryResult> {
+  if (settings.backend === 'gemini') {
+    try {
+      const resp = await fetch('/api/ai/gemini/image-gen', {
+        method: 'GET',
+        cache: 'no-store',
+        signal: signal ?? AbortSignal.timeout(8000),
+      });
+      const data = await resp.json().catch(() => ({}));
+      const configured = Boolean(data?.configured);
+      const models =
+        Array.isArray(data?.models) && data.models.length > 0
+          ? data.models
+          : ONLINE_GEMINI_IMAGE_MODELS;
+      return {
+        ok: configured,
+        models,
+        samplers: DEFAULT_SAMPLERS_BY_BACKEND.gemini,
+        resolvedTransport: 'server-proxy',
+        error: configured
+          ? undefined
+          : 'Online AI requires GEMINI_API_KEY (billing-enabled for image generation) in Settings > Secrets.',
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        models: ONLINE_GEMINI_IMAGE_MODELS,
+        samplers: DEFAULT_SAMPLERS_BY_BACKEND.gemini,
+        resolvedTransport: 'server-proxy',
+        error: err?.message || 'Unable to verify Online Gemini Image status.',
+      };
+    }
+  }
+
   const validation = validateImageGenEndpointUrl(settings.baseUrl, settings.backend);
   if (!validation.ok) {
     return {
@@ -387,6 +422,82 @@ export async function generateImagesWithLocalBackend(
     throw new Error('Enter a prompt to generate an image.');
   }
 
+  const startedAt = Date.now();
+  const concreteSeed = resolveConcreteSeed(params.seed);
+
+  // ---------------- Online Gemini Cloud Image Generation ----------------
+  if (settings.backend === 'gemini') {
+    const modelName = settings.model || ONLINE_GEMINI_IMAGE_MODELS[0].id;
+    const aspectRatio =
+      params.aspectRatio || mapDimensionsToGeminiAspectRatio(params.width, params.height);
+    const imageSize = params.imageSize || settings.geminiImageSize || '1K';
+    const isImg2Img = params.mode === 'img2img' && Boolean(params.initImageDataUrl);
+
+    callbacks.onStatus?.(
+      isImg2Img
+        ? `Editing reference image via Online ${modelName}...`
+        : `Generating via Online ${modelName}...`
+    );
+    callbacks.onProgress?.(0.2);
+
+    const resp = await fetch('/api/ai/gemini/image-gen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: modelName,
+        mode: params.mode,
+        prompt: promptTrimmed,
+        negativePrompt: params.negativePrompt,
+        width: clampDimension(params.width),
+        height: clampDimension(params.height),
+        aspectRatio,
+        imageSize,
+        batchCount: params.batchCount,
+        initImageDataUrl: isImg2Img ? params.initImageDataUrl : undefined,
+      }),
+      signal: callbacks.signal,
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data?.error || `Online Gemini image generation failed (HTTP ${resp.status}).`);
+    }
+
+    const rawImages: Array<{ dataUrl?: string }> = Array.isArray(data?.images)
+      ? data.images
+      : [];
+    const dataUrls = rawImages
+      .map((img) => (typeof img?.dataUrl === 'string' ? img.dataUrl : ''))
+      .filter(Boolean);
+
+    if (dataUrls.length === 0) {
+      throw new Error('Online Gemini completed without returning any images.');
+    }
+
+    callbacks.onProgress?.(1);
+    const elapsed = Math.max(1, Date.now() - startedAt);
+    return dataUrls.map((dataUrl, idx) => ({
+      id: `gen-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      dataUrl,
+      width: clampDimension(params.width),
+      height: clampDimension(params.height),
+      seed: concreteSeed + idx,
+      prompt: promptTrimmed,
+      negativePrompt: params.negativePrompt,
+      model: data?.model || modelName,
+      backend: 'gemini',
+      steps: 1,
+      cfgScale: 1,
+      sampler: 'auto',
+      mode: params.mode,
+      durationMs: elapsed,
+      createdAt: Date.now(),
+      ...(isImg2Img && params.initImageDataUrl
+        ? { sourceInitDataUrl: params.initImageDataUrl }
+        : {}),
+    }));
+  }
+
   const validation = validateImageGenEndpointUrl(settings.baseUrl, settings.backend);
   if (!validation.ok) {
     throw new Error(validation.error);
@@ -398,8 +509,6 @@ export async function generateImagesWithLocalBackend(
     baseUrl,
   });
 
-  const startedAt = Date.now();
-  const concreteSeed = resolveConcreteSeed(params.seed);
   const effectiveParams: ImageGenRequestParams = {
     ...params,
     prompt: promptTrimmed,

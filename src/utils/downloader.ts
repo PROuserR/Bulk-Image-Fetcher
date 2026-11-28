@@ -41,19 +41,16 @@ export function triggerTextDownload(
   triggerBlobDownload(blob, filename);
 }
 
-export type ArchiveFormat = '7z' | 'zip';
+export type ArchiveFormat = 'zip';
 
-export const DEFAULT_ARCHIVE_FORMAT: ArchiveFormat = '7z';
+export const DEFAULT_ARCHIVE_FORMAT: ArchiveFormat = 'zip';
 
-export function normalizeArchiveFormat(raw?: unknown): ArchiveFormat {
-  if (typeof raw === 'string' && raw.trim().toLowerCase() === 'zip') {
-    return 'zip';
-  }
-  return '7z';
+export function normalizeArchiveFormat(_raw?: unknown): ArchiveFormat {
+  return 'zip';
 }
 
-export function getArchiveContentType(format: ArchiveFormat): string {
-  return format === 'zip' ? 'application/zip' : 'application/x-7z-compressed';
+export function getArchiveContentType(_format: ArchiveFormat = 'zip'): string {
+  return 'application/zip';
 }
 
 export function buildArchiveFilename(
@@ -84,7 +81,7 @@ export function buildArchiveFilename(
   let cleaned = raw
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/\.(?:7z|zip)$/i, '')
+    .replace(/\.zip$/i, '')
     .replace(/^[._\s-]+|[._\s-]+$/g, '')
     .slice(0, 120)
     .trim();
@@ -105,7 +102,7 @@ export function buildZipFilename(
 }
 
 export function buildContentDispositionHeader(filename: string): string {
-  const defaultFallback = filename.toLowerCase().endsWith('.7z') ? 'archive.7z' : 'archive.zip';
+  const defaultFallback = 'archive.zip';
   const asciiFallback =
     filename
       .replace(/[^\x20-\x7e]/g, '-')

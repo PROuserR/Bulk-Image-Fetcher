@@ -8,6 +8,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Cloud,
   Cpu,
   ImagePlus,
   Loader2,
@@ -23,23 +24,32 @@ import {
   CUSTOM_LLM_SETTINGS_EVENT,
   CustomLlmSettings,
   DEFAULT_OLLAMA_BASE_URL,
+  DEFAULT_ONLINE_GEMINI_VISION_MODEL,
   DEFAULT_OPENAI_COMPAT_BASE_URL,
   DiscoveredLlmModel,
+  isOnlineLlmProvider,
   LlmProviderMode,
   loadCustomLlmSettings,
   normalizeLlmBaseUrl,
+  ONLINE_GEMINI_VISION_MODELS,
   saveCustomLlmSettings,
 } from '../utils/customLlmConfig';
-import { fetchCustomLlmModels } from '../utils/customLlmClient';
 import {
+  fetchCustomLlmModels,
+  fetchOnlineGeminiVisionStatus,
+} from '../utils/customLlmClient';
+import {
+  DEFAULT_ONLINE_GEMINI_IMAGE_MODEL,
   DiscoveredImageGenModel,
   getDefaultBaseUrlForBackend,
   IMAGE_GEN_BACKEND_PRESETS,
   ImageGenBackendType,
   ImageGenEndpointSettings,
+  isOnlineImageGenBackend,
   LOCAL_IMAGE_GEN_SETTINGS_EVENT,
   loadImageGenSettings,
   normalizeImageGenBaseUrl,
+  ONLINE_GEMINI_IMAGE_MODELS,
   saveImageGenSettings,
 } from '../utils/localImageGenConfig';
 import { discoverImageGenModels } from '../utils/localImageGenClient';
@@ -65,6 +75,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
 
   const [llmModels, setLlmModels] = useState<DiscoveredLlmModel[]>([]);
   const [llmTesting, setLlmTesting] = useState(false);
+  const [llmOnlineConfigured, setLlmOnlineConfigured] = useState<boolean | null>(null);
   const [llmStatus, setLlmStatus] = useState<{
     type: 'idle' | 'ok' | 'error';
     text: string;
@@ -72,6 +83,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
 
   const [imgModels, setImgModels] = useState<DiscoveredImageGenModel[]>([]);
   const [imgTesting, setImgTesting] = useState(false);
+  const [imgOnlineConfigured, setImgOnlineConfigured] = useState<boolean | null>(null);
   const [imgStatus, setImgStatus] = useState<{
     type: 'idle' | 'ok' | 'error';
     text: string;
@@ -95,6 +107,16 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
       window.removeEventListener(LOCAL_IMAGE_GEN_SETTINGS_EVENT, onImgChanged);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (isOnlineLlmProvider(llmSettings.provider)) {
+      void fetchOnlineGeminiVisionStatus().then((st) => setLlmOnlineConfigured(st.configured));
+    }
+    if (isOnlineImageGenBackend(imgSettings.backend)) {
+      void discoverImageGenModels(imgSettings).then((st) => setImgOnlineConfigured(st.ok));
+    }
+  }, [isOpen, llmSettings.provider, imgSettings]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -130,6 +152,15 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
       updateLlm({ ...llmSettings, provider: 'builtin' });
       return;
     }
+    if (provider === 'gemini') {
+      const model = ONLINE_GEMINI_VISION_MODELS.some((m) => m.id === llmSettings.model)
+        ? llmSettings.model
+        : DEFAULT_ONLINE_GEMINI_VISION_MODEL;
+      updateLlm({ ...llmSettings, provider: 'gemini', model });
+      setLlmOnlineConfigured(null);
+      void fetchOnlineGeminiVisionStatus().then((st) => setLlmOnlineConfigured(st.configured));
+      return;
+    }
     const baseUrl =
       provider === 'ollama'
         ? llmSettings.provider === 'ollama' && llmSettings.baseUrl
@@ -150,7 +181,9 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
   };
 
   const handleTestLlm = async () => {
-    if (llmSettings.provider === 'builtin' || llmTesting) return;
+    if (llmSettings.provider === 'builtin' || llmSettings.provider === 'gemini' || llmTesting) {
+      return;
+    }
     setLlmTesting(true);
     setLlmStatus({ type: 'idle', text: '' });
     const normalized = {
@@ -180,17 +213,22 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
     setImgStatus({ type: 'idle', text: '' });
     setImgModels([]);
     const preset = IMAGE_GEN_BACKEND_PRESETS.find((p) => p.backend === backend);
-    updateImg({
+    const nextSettings: ImageGenEndpointSettings = {
       ...imgSettings,
       backend,
       baseUrl: getDefaultBaseUrlForBackend(backend),
       customEndpointPath: preset?.customEndpointPath || '/generate',
       model: preset?.suggestedModel ?? '',
-    });
+    };
+    updateImg(nextSettings);
+    if (backend === 'gemini') {
+      setImgOnlineConfigured(null);
+      void discoverImageGenModels(nextSettings).then((st) => setImgOnlineConfigured(st.ok));
+    }
   };
 
   const handleTestImg = async () => {
-    if (imgTesting) return;
+    if (imgTesting || imgSettings.backend === 'gemini') return;
     setImgTesting(true);
     setImgStatus({ type: 'idle', text: '' });
     const normalized = {
@@ -216,7 +254,8 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
     onNotify?.(`Image endpoint connected (${text})`);
   };
 
-  const hasCustomLlm = llmSettings.provider !== 'builtin';
+  const hasCustomOrOnline =
+    llmSettings.provider !== 'builtin' || isOnlineImageGenBackend(imgSettings.backend);
 
   return (
     <div ref={containerRef} className="relative">
@@ -224,34 +263,34 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        aria-label="Local Engines"
+        aria-label="AI Engines"
         className={`w-8 sm:w-auto h-8 sm:h-9 sm:px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-          isOpen || hasCustomLlm
+          isOpen || hasCustomOrOnline
             ? 'border-blue-600/40 bg-blue-600/10 text-blue-700 dark:text-blue-300'
             : 'border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#131823] text-slate-700 dark:text-slate-200 hover:bg-[#E7EBF2] dark:hover:bg-white/[0.08]'
         }`}
       >
         <Server className="w-3.5 h-3.5 shrink-0" />
-        <span className="hidden sm:inline">Local Engines</span>
+        <span className="hidden sm:inline">AI Engines</span>
       </button>
 
       {isOpen && (
         <div
           role="dialog"
-          aria-label="Local Offline AI Engines"
-          className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-14 sm:top-11 z-50 sm:w-[440px] max-h-[82vh] overflow-y-auto bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.12] rounded-2xl shadow-2xl p-4 space-y-4 animate-fadeIn"
+          aria-label="Online and Local AI Engines"
+          className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-14 sm:top-11 z-50 sm:w-[480px] max-h-[82vh] overflow-y-auto bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.12] rounded-2xl shadow-2xl p-4 space-y-4 animate-fadeIn"
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DCE1EB] dark:border-white/[0.08]">
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
-                Local AI Engines
+                Online &amp; Local AI Engines
               </span>
             </div>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              aria-label="Close Local Engines"
+              aria-label="Close AI Engines"
               className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#0F141F] dark:hover:text-white hover:bg-[#F4F6F9] dark:hover:bg-white/[0.06] cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -279,10 +318,11 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08]">
               {(
                 [
-                  { id: 'builtin', label: 'Built-in' },
+                  { id: 'builtin', label: 'Local Gemma' },
+                  { id: 'gemini', label: 'Online Gemini' },
                   { id: 'ollama', label: 'Ollama' },
                   { id: 'openai-compat', label: 'OpenAI API' },
                 ] as const
@@ -291,7 +331,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => handleLlmProviderSwitch(opt.id)}
-                  className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap truncate cursor-pointer ${
                     llmSettings.provider === opt.id
                       ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white shadow-xs'
                       : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
@@ -306,6 +346,33 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
               <div className="px-3 py-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
                 <Cpu className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>Using built-in Gemma 4 E2B multimodal engine.</span>
+              </div>
+            ) : llmSettings.provider === 'gemini' ? (
+              <div className="space-y-2">
+                <select
+                  aria-label="Online Gemini Vision model"
+                  value={
+                    ONLINE_GEMINI_VISION_MODELS.some((m) => m.id === llmSettings.model)
+                      ? llmSettings.model
+                      : DEFAULT_ONLINE_GEMINI_VISION_MODEL
+                  }
+                  onChange={(e) => updateLlm({ ...llmSettings, model: e.target.value })}
+                  className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                >
+                  {ONLINE_GEMINI_VISION_MODELS.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+                <div className="px-3 py-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
+                  <Cloud className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>
+                    {llmOnlineConfigured === false
+                      ? 'Set GEMINI_API_KEY in Settings > Secrets for Online Vision.'
+                      : 'Cloud Gemini Vision active — no local GPU required.'}
+                  </span>
+                </div>
               </div>
             ) : (
               <div className="space-y-2">
@@ -391,7 +458,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
 
           <div className="border-t border-[#DCE1EB] dark:border-white/[0.08]" />
 
-          {/* Section 2: Local Image Generation Engine */}
+          {/* Section 2: Online & Local Image Generation Engine */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F141F] dark:text-slate-100">
@@ -412,110 +479,143 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08]">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08]">
               {IMAGE_GEN_BACKEND_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
                   onClick={() => handleImgBackendSwitch(preset.backend)}
-                  className={`py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap truncate cursor-pointer ${
+                  className={`py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     imgSettings.backend === preset.backend
                       ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white shadow-xs'
                       : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
                   }`}
                 >
-                  {preset.backend === 'a1111'
-                    ? 'SD WebUI'
-                    : preset.backend === 'comfyui'
-                      ? 'ComfyUI'
-                      : preset.backend === 'openai-images'
-                        ? 'OpenAI API'
-                        : 'MOSS / REST'}
+                  {preset.backend === 'gemini'
+                    ? 'Online Gemini'
+                    : preset.backend === 'a1111'
+                      ? 'SD WebUI'
+                      : preset.backend === 'comfyui'
+                        ? 'ComfyUI'
+                        : preset.backend === 'openai-images'
+                          ? 'OpenAI API'
+                          : 'MOSS / REST'}
                 </button>
               ))}
             </div>
 
-            <div className="space-y-2">
-              <div className="flex gap-1.5">
-                <input
-                  type="url"
-                  aria-label="Image Generation API Base URL"
-                  value={imgSettings.baseUrl}
-                  onChange={(e) => updateImg({ ...imgSettings, baseUrl: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void handleTestImg();
-                    }
-                  }}
-                  placeholder={getDefaultBaseUrlForBackend(imgSettings.backend)}
-                  className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-                <button
-                  type="button"
-                  onClick={() => void handleTestImg()}
-                  disabled={imgTesting}
-                  className="h-8 px-2.5 rounded-lg bg-[#0F141F] dark:bg-blue-600 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
-                >
-                  {imgTesting ? (
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                  ) : (
-                    <RefreshCw className="w-3 h-3" />
-                  )}
-                  <span>Connect</span>
-                </button>
-              </div>
-
-              {imgModels.length > 0 ? (
+            {imgSettings.backend === 'gemini' ? (
+              <div className="space-y-2">
                 <select
-                  aria-label="Discovered image model"
+                  aria-label="Online Gemini Image model"
                   value={
-                    imgModels.some((m) => m.id === imgSettings.model) ? imgSettings.model : ''
+                    ONLINE_GEMINI_IMAGE_MODELS.some((m) => m.id === imgSettings.model)
+                      ? imgSettings.model
+                      : DEFAULT_ONLINE_GEMINI_IMAGE_MODEL
                   }
-                  onChange={(e) => {
-                    if (e.target.value) updateImg({ ...imgSettings, model: e.target.value });
-                  }}
+                  onChange={(e) => updateImg({ ...imgSettings, model: e.target.value })}
                   className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
-                  {imgModels.map((m) => (
+                  {ONLINE_GEMINI_IMAGE_MODELS.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.label}
                     </option>
                   ))}
                 </select>
-              ) : (
-                <input
-                  type="text"
-                  aria-label="Image Model or Checkpoint"
-                  value={imgSettings.model}
-                  onChange={(e) => updateImg({ ...imgSettings, model: e.target.value })}
-                  placeholder="moss-image or checkpoint name"
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              )}
-
-              {imgStatus.type !== 'idle' && (
-                <div
-                  className={`flex items-center gap-1.5 text-[11px] ${
-                    imgStatus.type === 'ok'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-red-600 dark:text-red-400'
-                  }`}
-                >
-                  {imgStatus.type === 'ok' ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  ) : (
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                  <span className="truncate">{imgStatus.text}</span>
+                <div className="px-3 py-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
+                  <Cloud className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>
+                    {imgOnlineConfigured === false
+                      ? 'Requires a billing-enabled GEMINI_API_KEY in Settings > Secrets.'
+                      : 'Online Gemini AI image synthesis active (uses billing-enabled key).'}
+                  </span>
                 </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex gap-1.5">
+                  <input
+                    type="url"
+                    aria-label="Image Generation API Base URL"
+                    value={imgSettings.baseUrl}
+                    onChange={(e) => updateImg({ ...imgSettings, baseUrl: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleTestImg();
+                      }
+                    }}
+                    placeholder={getDefaultBaseUrlForBackend(imgSettings.backend)}
+                    className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleTestImg()}
+                    disabled={imgTesting}
+                    className="h-8 px-2.5 rounded-lg bg-[#0F141F] dark:bg-blue-600 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
+                  >
+                    {imgTesting ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3 h-3" />
+                    )}
+                    <span>Connect</span>
+                  </button>
+                </div>
+
+                {imgModels.length > 0 ? (
+                  <select
+                    aria-label="Discovered image model"
+                    value={
+                      imgModels.some((m) => m.id === imgSettings.model) ? imgSettings.model : ''
+                    }
+                    onChange={(e) => {
+                      if (e.target.value) updateImg({ ...imgSettings, model: e.target.value });
+                    }}
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    {imgModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    aria-label="Image Model or Checkpoint"
+                    value={imgSettings.model}
+                    onChange={(e) => updateImg({ ...imgSettings, model: e.target.value })}
+                    placeholder="moss-image or checkpoint name"
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                )}
+
+                {imgStatus.type !== 'idle' && (
+                  <div
+                    className={`flex items-center gap-1.5 text-[11px] ${
+                      imgStatus.type === 'ok'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-red-600 dark:text-red-400'
+                    }`}
+                  >
+                    {imgStatus.type === 'ok' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span className="truncate">{imgStatus.text}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="pt-1 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
             <WifiOff className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>Local &amp; LAN URLs connect directly offline from your browser.</span>
+            <span>
+              Online Gemini uses server-side cloud AI; local &amp; LAN URLs connect directly offline.
+            </span>
           </div>
         </div>
       )}

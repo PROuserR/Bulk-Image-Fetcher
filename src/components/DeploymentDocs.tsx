@@ -231,14 +231,14 @@ verdicts = requests.post(
     snippetLang === 'curl'
       ? `curl -X POST http://localhost:3000/api/download-zip \\
   -H "Content-Type: application/json" \\
-  -d '{"format": "7z", "images": [{"url": "https://example.com/photo.jpg", "filename": "photo.jpg"}]}' \\
-  --output ultimate_archive.7z`
+  -d '{"format": "zip", "images": [{"url": "https://example.com/photo.jpg", "filename": "photo.jpg"}]}' \\
+  --output ultimate_archive.zip`
       : snippetLang === 'typescript'
         ? `const res = await fetch('http://localhost:3000/api/download-zip', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
-    format: '7z',
+    format: 'zip',
     images: [{ url: 'https://example.com/photo.jpg', filename: 'photo.jpg' }],
   }),
 });
@@ -247,10 +247,10 @@ const blob = await res.blob();`
 
 archive = requests.post(
     "http://localhost:3000/api/download-zip",
-    json={"format": "7z", "images": [{"url": "https://example.com/photo.jpg", "filename": "photo.jpg"}]},
+    json={"format": "zip", "images": [{"url": "https://example.com/photo.jpg", "filename": "photo.jpg"}]},
     timeout=60,
 )
-open("ultimate_archive.7z", "wb").write(archive.content)`;
+open("ultimate_archive.zip", "wb").write(archive.content)`;
 
   return (
     <div className="space-y-6">
@@ -265,7 +265,7 @@ open("ultimate_archive.7z", "wb").write(archive.content)`;
               FrameVault API &amp; Self-Hosting
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
-              Consume extraction, AI human-face isolation, stateless <code className="font-mono text-xs">/api/process</code> image grading, and LZMA2 <code className="font-mono text-xs">.7z</code> packaging programmatically via REST, or download the complete Next.js 16 source tree.
+              Consume extraction, AI human-face isolation, stateless <code className="font-mono text-xs">/api/process</code> image grading, and <code className="font-mono text-xs">.zip</code> packaging programmatically via REST, or download the complete Next.js 16 source tree.
             </p>
           </div>
 
@@ -436,7 +436,7 @@ open("ultimate_archive.7z", "wb").write(archive.content)`;
                 id: 'api-zip',
                 method: 'POST',
                 path: '/api/download-zip',
-                desc: 'Builds compressed LZMA2 .7z or .zip archives cleanly (supports NDJSON progress streaming and GET Range 206 resume).',
+                desc: 'Builds compressed .zip archives cleanly (supports NDJSON progress streaming and GET Range 206 resume).',
                 code: archiveSnippet,
               },
             ].map((item) => (

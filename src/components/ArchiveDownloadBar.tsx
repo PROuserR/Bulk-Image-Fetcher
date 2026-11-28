@@ -43,7 +43,7 @@ const STAGE_LABEL: Record<ArchiveDownloadProgress['stage'], string> = {
 };
 
 /**
- * Live progress HUD for `.7Z` (LZMA2) and `.ZIP` archive builds and HTTP Range downloads,
+ * Live progress HUD for `.ZIP` archive builds and HTTP Range downloads,
  * supporting Pause, Resume, Cancel, and Dismiss controls.
  */
 export const ArchiveDownloadBar: React.FC<ArchiveDownloadBarProps> = ({

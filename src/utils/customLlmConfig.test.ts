@@ -6,15 +6,19 @@ import {
   consumeOllamaNdjsonResponse,
   consumeOpenAiChatResponse,
   extractRawBase64FromImageUrl,
+  getActiveEngineDisplayName,
   isLoopbackLlmUrl,
+  isOnlineLlmProvider,
   isPrivateOrLinkLocalHostname,
   loadCustomLlmSettings,
   normalizeLlmBaseUrl,
+  ONLINE_GEMINI_VISION_MODELS,
   parseOllamaTagsResponse,
   parseOpenAiModelsResponse,
   resolveEffectiveTransport,
   sanitizeCustomLlmSettings,
   saveCustomLlmSettings,
+  usesCustomEndpointLlm,
   validateLlmEndpointUrl,
 } from './customLlmConfig';
 
@@ -240,3 +244,49 @@ test('sanitizeCustomLlmSettings and storage persistence handle invalid payloads 
     (globalThis as any).window = prevWindow;
   }
 });
+
+test('Online Gemini vision provider helpers, model fallback, and display labels work cleanly', () => {
+  assert.equal(isOnlineLlmProvider('gemini'), true);
+  assert.equal(isOnlineLlmProvider('builtin'), false);
+  assert.equal(isOnlineLlmProvider('ollama'), false);
+  assert.equal(isOnlineLlmProvider('openai-compat'), false);
+
+  assert.equal(usesCustomEndpointLlm('ollama'), true);
+  assert.equal(usesCustomEndpointLlm('openai-compat'), true);
+  assert.equal(usesCustomEndpointLlm('gemini'), false);
+  assert.equal(usesCustomEndpointLlm('builtin'), false);
+
+  assert.equal(ONLINE_GEMINI_VISION_MODELS.length, 2);
+
+  // Valid Online Gemini model preserved
+  const validGemini = sanitizeCustomLlmSettings({
+    provider: 'gemini',
+    model: 'gemini-3.1-flash-lite',
+    systemPrompt: 'Focus on typography.',
+  });
+  assert.equal(validGemini.provider, 'gemini');
+  assert.equal(validGemini.model, 'gemini-3.1-flash-lite');
+  assert.equal(
+    getActiveEngineDisplayName(validGemini),
+    'Online · Gemini 3.1 Flash Lite'
+  );
+
+  // Unknown/empty model under gemini falls back to default Online Gemini Vision model
+  const fallbackGemini = sanitizeCustomLlmSettings({
+    provider: 'gemini',
+    model: 'gemma3:4b',
+  });
+  assert.equal(fallbackGemini.provider, 'gemini');
+  assert.equal(fallbackGemini.model, 'gemini-4-hydrogen');
+  assert.equal(
+    getActiveEngineDisplayName(fallbackGemini),
+    'Online · Gemini 4 Hydrogen'
+  );
+
+  // Builtin display label check
+  assert.equal(
+    getActiveEngineDisplayName(sanitizeCustomLlmSettings({ provider: 'builtin' })),
+    'Gemma 4 E2B (Open-Source Local)'
+  );
+});
+

@@ -71,10 +71,7 @@ import { setCachedImageBlob } from '../utils/clientImageCache';
 import { computeSha256Hex, formatSha256SumsText, type ChecksumEntry } from '../utils/checksumUtils';
 import { formatBytesCompact, type ResizeConfig } from '../utils/imageTransformLogic';
 import { processImageInBrowser } from '../utils/browserImageProcessor';
-import {
-  type ArchiveFormat,
-  triggerBlobDownload,
-} from '../utils/downloader';
+import { triggerBlobDownload } from '../utils/downloader';
 import {
   BATCH_EXPORT_PRESETS_EVENT,
   type BatchExportPreset,
@@ -83,7 +80,10 @@ import {
   formatPresetSummary,
   getActiveExportPreset,
 } from '../utils/batchExportPresets';
-import { loadCustomLlmSettings } from '../utils/customLlmConfig';
+import {
+  loadCustomLlmSettings,
+  usesCustomEndpointLlm,
+} from '../utils/customLlmConfig';
 import {
   ensureImageDataUrlInBrowser,
   scanHumanFaceWithCustomLlm,
@@ -326,15 +326,12 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   const [isSavingToFolder, setIsSavingToFolder] = useState<boolean>(false);
   const [exportProgressText, setExportProgressText] = useState<string | null>(null);
 
-  // Batch Export Presets & Archive Format
+  // Batch Export Presets
   const [activePreset, setActivePreset] = useState<BatchExportPreset | null>(() =>
     getActiveExportPreset()
   );
   const [applyActivePreset, setApplyActivePreset] = useState<boolean>(() =>
     Boolean(getActiveExportPreset())
-  );
-  const [archiveFormat, setArchiveFormat] = useState<ArchiveFormat>(
-    () => getActiveExportPreset()?.archiveFormat || '7z'
   );
 
   // Gallery View, Zoom & Sort State
@@ -375,7 +372,6 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
       setActivePreset(nextActive);
       if (nextActive) {
         setApplyActivePreset(true);
-        setArchiveFormat(nextActive.archiveFormat);
       } else {
         setApplyActivePreset(false);
       }
@@ -840,7 +836,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
         if (controller.signal.aborted) break;
         const chunk = targets.slice(i, i + BATCH_SIZE);
 
-        if (customLlm.provider !== 'builtin') {
+        if (usesCustomEndpointLlm(customLlm.provider)) {
           for (const item of chunk) {
             if (controller.signal.aborted) break;
             try {
@@ -1058,59 +1054,6 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
       }
 
       const safeFolder = (folderName || 'folder_gallery').replace(/[^a-zA-Z0-9_-]+/g, '_');
-
-      if (archiveFormat === '7z') {
-        setExportProgressText(`Compressing ${prepared.length} files into .7Z (LZMA2)...`);
-        try {
-          const formData = new FormData();
-          const metadataPayload = {
-            archiveName: `${safeFolder}_${prepared.length}img`,
-            format: '7z',
-            onlyFullRes: false,
-            streamProgress: false,
-            images: prepared.map((entry) => {
-              const slashIdx = entry.targetPath.lastIndexOf('/');
-              const dirPart = slashIdx !== -1 ? entry.targetPath.slice(0, slashIdx) : '';
-              const basePart =
-                slashIdx !== -1 ? entry.targetPath.slice(slashIdx + 1) : entry.targetPath;
-              return {
-                url: entry.item.previewUrl,
-                filename: basePart,
-                galleryTitle: dirPart || undefined,
-              };
-            }),
-          };
-          formData.append('metadata', JSON.stringify(metadataPayload));
-          prepared.forEach((entry, idx) => {
-            const slashIdx = entry.targetPath.lastIndexOf('/');
-            const basePart =
-              slashIdx !== -1 ? entry.targetPath.slice(slashIdx + 1) : entry.targetPath;
-            formData.append(`cached_${idx}`, entry.blob, basePart);
-          });
-
-          const resp = await fetch('/api/download-zip', {
-            method: 'POST',
-            body: formData,
-          });
-          if (!resp.ok) {
-            throw new Error(`HTTP ${resp.status}`);
-          }
-          const archiveBlob = await resp.blob();
-          if (!archiveBlob || archiveBlob.size === 0) {
-            throw new Error('Empty .7Z archive returned');
-          }
-          const archiveFilename = `${safeFolder}_${prepared.length}img.7z`;
-          triggerBlobDownload(archiveBlob, archiveFilename);
-          onNotify?.(
-            `Downloaded ${prepared.length} images + SHA256SUMS.txt as .7Z LZMA2 archive${
-              applyActivePreset && activePreset ? ` (${activePreset.name})` : ''
-            }.`
-          );
-          return;
-        } catch {
-          onNotify?.('Server .7Z packager unavailable; falling back to browser .ZIP archive.');
-        }
-      }
 
       setExportProgressText(`Packaging ${prepared.length} files into .ZIP...`);
       const zip = new JSZip();
@@ -1751,28 +1694,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                {/* Archive format (.7Z / .ZIP) + Export Actions */}
-                <div className="inline-flex items-center rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#090C12] p-0.5">
-                  {(['7z', 'zip'] as const).map((fmt) => {
-                    const active = archiveFormat === fmt;
-                    return (
-                      <button
-                        key={fmt}
-                        type="button"
-                        onClick={() => setArchiveFormat(fmt)}
-                        aria-pressed={active}
-                        className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold uppercase transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-white dark:bg-[#182030] text-[#0F141F] dark:text-white shadow-xs'
-                            : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-slate-200'
-                        }`}
-                      >
-                        .{fmt}
-                      </button>
-                    );
-                  })}
-                </div>
-
+                {/* Export Actions */}
                 <button
                   type="button"
                   onClick={handleDownloadArchive}
@@ -1787,7 +1709,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                   <span>
                     {isZipping
                       ? exportProgressText || 'Packaging...'
-                      : `Download .${archiveFormat.toUpperCase()} (${actionTargets.length})`}
+                      : `Download .ZIP (${actionTargets.length})`}
                   </span>
                 </button>
 

@@ -54,7 +54,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
             FrameVault Studio Pipeline
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Capture full-resolution media, browse local folders, or generate with local diffusion models—then grade, crop, and verify in one workstation.
+            Capture full-resolution media, browse local folders, or generate with online Gemini AI and local diffusion models—then grade, crop, and verify in one workstation.
           </p>
         </div>
 
@@ -259,7 +259,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
               Harvester, Cache &amp; Pause/Resume
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
-              Bypass geo-blocks via in-tab JSON harvesting, reuse cached image previews, and pause or resume .7Z, .ZIP, and direct folder saves anytime.
+              Bypass geo-blocks via in-tab JSON harvesting, reuse cached image previews, and pause or resume .ZIP and direct folder saves anytime.
             </p>
           </div>
           <div className="flex items-center gap-4">

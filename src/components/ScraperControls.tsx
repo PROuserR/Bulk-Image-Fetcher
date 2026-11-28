@@ -908,7 +908,7 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
           {
             idx: '04',
             title: 'Batch & Motion Export',
-            desc: 'LZMA2 .7Z, .ZIP, GIF89a & REST API',
+            desc: 'Cached .ZIP, GIF89a & REST API',
           },
         ].map((item) => (
           <div key={item.idx} className="px-5 py-4 flex flex-col gap-1">

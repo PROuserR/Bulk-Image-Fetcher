@@ -52,7 +52,6 @@ import {
   buildDownloadFileUrl,
   buildViewImageUrl,
   ArchiveFormat,
-  DEFAULT_ARCHIVE_FORMAT,
 } from '../utils/downloader';
 import {
   buildProxyImageUrl,
@@ -85,8 +84,6 @@ interface GalleryViewProps {
   onResumeArchiveDownload?: () => void;
   onCancelArchiveDownload?: () => void;
   onDismissArchiveDownload?: () => void;
-  archiveFormat?: ArchiveFormat;
-  onArchiveFormatChange?: (format: ArchiveFormat) => void;
   faceScanMap?: Record<string, FaceScanResult>;
   faceScanStatus?: FaceScanStatusSummary;
   onScanHumanFaces?: (targetImages: ScrapedImage[]) => Promise<boolean>;
@@ -442,8 +439,6 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   onResumeArchiveDownload,
   onCancelArchiveDownload,
   onDismissArchiveDownload,
-  archiveFormat,
-  onArchiveFormatChange,
   faceScanMap,
   faceScanStatus,
   onScanHumanFaces,
@@ -466,9 +461,6 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   const [aspectMode, setAspectMode] = useState<'wide' | 'contact'>('contact');
   const [groupByGallery, setGroupByGallery] = useState<boolean>(true);
   const [canPickFolder, setCanPickFolder] = useState<boolean>(false);
-  const [localArchiveFormat, setLocalArchiveFormat] = useState<ArchiveFormat>(DEFAULT_ARCHIVE_FORMAT);
-  const activeArchiveFormat = archiveFormat ?? localArchiveFormat;
-  const setActiveArchiveFormat = onArchiveFormatChange ?? setLocalArchiveFormat;
 
   useEffect(() => {
     setCanPickFolder('showDirectoryPicker' in window && window.self === window.top);
@@ -667,7 +659,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   const handleBatchDownload = () => {
     const selected = images.filter((img) => selectedIds.has(img.id));
     if (selected.length > 0) {
-      onBatchDownloadZip(selected, activeArchiveFormat);
+      onBatchDownloadZip(selected, 'zip');
     }
   };
 
@@ -1223,10 +1215,10 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               }}
               disabled={filteredImages.length === 0 && selectedIds.size === 0}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-              title="Auto-caption selected or filtered images locally with open-source Gemma 4"
+              title="Auto-caption selected or filtered images with Online Gemini or local Gemma 4"
             >
               <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Caption with Gemma 4 ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})</span>
+              <span>Vision AI ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})</span>
             </button>
           )}
 
@@ -1294,56 +1286,26 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             </button>
           )}
 
-          <div className="flex items-center gap-1.5">
-            <div
-              role="group"
-              aria-label="Archive compression format"
-              className="inline-flex items-center p-0.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg shrink-0"
-            >
-              {(['7z', 'zip'] as const).map((fmt) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setActiveArchiveFormat(fmt)}
-                  aria-pressed={activeArchiveFormat === fmt}
-                  disabled={isDownloadingZip}
-                  title={
-                    fmt === '7z'
-                      ? '7-Zip LZMA2 compression — smallest files (Default)'
-                      : 'Standard ZIP archive — universal compatibility'
-                  }
-                  className={`px-2 py-1 rounded-md text-[11px] font-semibold uppercase tracking-wide transition-colors cursor-pointer disabled:opacity-50 ${
-                    activeArchiveFormat === fmt
-                      ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  {fmt.toUpperCase()}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleBatchDownload}
-              disabled={selectedIds.size === 0 || isDownloadingZip}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 ${
-                selectedIds.size > 0
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                  : 'bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-              title={`Download selected images as a .${activeArchiveFormat.toUpperCase()} archive named after page title`}
-            >
-              <FileArchive className={`w-3.5 h-3.5 ${isDownloadingZip ? 'animate-bounce' : ''}`} />
-              <span className="tabular-nums">
-                {isDownloadingZip
-                  ? archiveProgress?.isRunning
-                    ? `${archiveProgress.percent}% · Packaging .${activeArchiveFormat.toUpperCase()}`
-                    : downloadProgress || `Packaging .${activeArchiveFormat.toUpperCase()}...`
-                  : `Download Selected .${activeArchiveFormat.toUpperCase()} (${selectedIds.size})`}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleBatchDownload}
+            disabled={selectedIds.size === 0 || isDownloadingZip}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 ${
+              selectedIds.size > 0
+                ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                : 'bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+            }`}
+            title="Download selected images as a .ZIP archive named after page title"
+          >
+            <FileArchive className={`w-3.5 h-3.5 ${isDownloadingZip ? 'animate-bounce' : ''}`} />
+            <span className="tabular-nums">
+              {isDownloadingZip
+                ? archiveProgress?.isRunning
+                  ? `${archiveProgress.percent}% · Packaging .ZIP`
+                  : downloadProgress || 'Packaging .ZIP...'
+                : `Download Selected .ZIP (${selectedIds.size})`}
+            </span>
+          </button>
         </div>
       </section>
 
@@ -1500,8 +1462,6 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
         onResumeArchiveDownload={onResumeArchiveDownload}
         onCancelArchiveDownload={onCancelArchiveDownload}
         onDismissArchiveDownload={onDismissArchiveDownload}
-        archiveFormat={activeArchiveFormat}
-        onArchiveFormatChange={setActiveArchiveFormat}
         initialFilters={filters}
         previewMap={previewMap}
         faceScanMap={faceScanMap}

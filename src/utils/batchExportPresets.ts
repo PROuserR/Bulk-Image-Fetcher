@@ -52,10 +52,10 @@ export const NAMING_TEMPLATE_TOKENS: Array<{
 export const DEFAULT_EXPORT_PRESETS: BatchExportPreset[] = [
   {
     id: 'preset-archival-original',
-    name: 'Archival Original (.7z)',
+    name: 'Archival Original (.zip)',
     outputFormat: 'keep',
     quality: 95,
-    archiveFormat: '7z',
+    archiveFormat: 'zip',
     resize: {
       mode: 'original',
       width: 1920,
@@ -125,7 +125,7 @@ export function sanitizeBatchExportPreset(
       ? raw.outputFormat
       : 'keep';
   const quality = Math.max(50, Math.min(100, Math.round(Number(raw.quality) || 90)));
-  const archiveFormat: ArchiveFormat = raw.archiveFormat === 'zip' ? 'zip' : '7z';
+  const archiveFormat: ArchiveFormat = 'zip';
   const r = raw.resize || ({} as Partial<ResizeConfig>);
   const mode =
     r.mode === 'exact' || r.mode === 'maxEdge' || r.mode === 'percent' || r.mode === 'original'

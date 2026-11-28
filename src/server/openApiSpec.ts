@@ -19,7 +19,7 @@ export function buildOpenApiDocument(serverUrl = 'http://localhost:3000') {
       title: 'Ultimate Image Processor REST API',
       version: '1.0.0',
       description:
-        'Full-resolution web & Instagram extraction, AI human-face filtering, stateless image crop/resize/color-grading, compressed .7z/.zip archive streaming, offline human clustering, and Gemma 4 Vision endpoints.',
+        'Full-resolution web & Instagram extraction, AI human-face filtering, stateless image crop/resize/color-grading, compressed .zip archive streaming, offline human clustering, and Gemma 4 Vision endpoints.',
       license: {
         name: 'Apache-2.0',
       },
@@ -35,7 +35,7 @@ export function buildOpenApiDocument(serverUrl = 'http://localhost:3000') {
       { name: 'Processing', description: 'Stateless server-side image crop, resize, color grading, and format conversion' },
       { name: 'Capture', description: 'Webpage, nested gallery hub, Instagram, and deep link extraction' },
       { name: 'AI Vision', description: 'Gemini human-face isolation, InsightFace clustering, and Gemma 4 Vision' },
-      { name: 'Delivery', description: 'Resumable .7z/.zip archive packaging, proxies, and link exports' },
+      { name: 'Delivery', description: 'Resumable .zip archive packaging, proxies, and link exports' },
     ],
     paths: {
       '/api/health': {
@@ -251,7 +251,7 @@ export function buildOpenApiDocument(serverUrl = 'http://localhost:3000') {
       '/api/download-zip': {
         post: {
           tags: ['Delivery'],
-          summary: 'Package selected image URLs into an LZMA2 .7z or .zip archive (direct or NDJSON progress)',
+          summary: 'Package selected image URLs into a .zip archive (direct or NDJSON progress)',
           responses: {
             '200': { description: 'Binary archive or NDJSON progress stream ending with staged Range download token.' },
           },
