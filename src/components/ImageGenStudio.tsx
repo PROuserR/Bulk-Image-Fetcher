@@ -10,15 +10,18 @@ import JSZip from 'jszip';
 import {
   AlertCircle,
   ArrowRightLeft,
+  Bookmark,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ClipboardPaste,
   Cloud,
   Code2,
   Crop,
   Dices,
   Download,
   FileArchive,
+  FileJson,
   Film,
   Globe,
   ImagePlus,
@@ -67,6 +70,23 @@ import {
   STARTER_IMAGE_PROMPTS,
 } from '../utils/localImageGenConfig';
 import {
+  COMFY_PIPELINE_OPTIONS,
+  type ComfyAutoBindOptions,
+  type ComfyPipelinePreset,
+  type ComfyServerCapabilities,
+  computeMatchedAspectDimensions,
+  DEFAULT_COMFY_AUTO_BIND,
+  deleteComfyWorkflowPreset,
+  detectComfyPipelineFromModel,
+  inspectComfyWorkflow,
+  loadSavedComfyWorkflows,
+  pickBestClipForPipeline,
+  pickBestVaeForPipeline,
+  QUICK_EDIT_PRESETS,
+  saveComfyWorkflowPreset,
+  type SavedComfyWorkflowPreset,
+} from '../utils/comfyWorkflowUtils';
+import {
   discoverImageGenModels,
   generateImagesWithLocalBackend,
 } from '../utils/localImageGenClient';
@@ -86,46 +106,62 @@ interface ImageGenStudioProps {
   onSendToGemmaCaptioner?: (targets: ScrapedImage[]) => void;
 }
 
-const SAMPLE_CUSTOM_COMFY_WORKFLOW = JSON.stringify(
+const SAMPLE_QWEN_EDIT_COMFY_WORKFLOW = JSON.stringify(
   {
     '1': {
-      class_type: 'CheckpointLoaderSimple',
-      inputs: { ckpt_name: '{{model}}' },
+      class_type: 'UNETLoader',
+      inputs: { unet_name: 'qwen_image_edit_fp8_e4m3fn.safetensors', weight_dtype: 'default' },
     },
     '2': {
-      class_type: 'CLIPTextEncode',
-      inputs: { text: '{{prompt}}', clip: ['1', 1] },
+      class_type: 'CLIPLoader',
+      inputs: { clip_name: 'qwen_2.5_vl_7b_fp8_scaled.safetensors', type: 'qwen_image', device: 'default' },
     },
     '3': {
-      class_type: 'CLIPTextEncode',
-      inputs: { text: '{{negative_prompt}}', clip: ['1', 1] },
+      class_type: 'VAELoader',
+      inputs: { vae_name: 'qwen_image_vae.safetensors' },
     },
     '4': {
-      class_type: 'EmptyLatentImage',
-      inputs: { width: '{{width}}', height: '{{height}}', batch_size: '{{batch_size}}' },
+      class_type: 'ModelSamplingAuraFlow',
+      inputs: { model: ['1', 0], shift: 3.1 },
+    },
+    '5': {
+      class_type: 'LoadImage',
+      inputs: { image: 'input.png' },
     },
     '6': {
-      class_type: 'KSampler',
-      inputs: {
-        seed: '{{seed}}',
-        steps: '{{steps}}',
-        cfg: '{{cfg}}',
-        sampler_name: '{{sampler}}',
-        scheduler: 'normal',
-        denoise: '{{denoise}}',
-        model: ['1', 0],
-        positive: ['2', 0],
-        negative: ['3', 0],
-        latent_image: ['4', 0],
-      },
+      class_type: 'VAEEncode',
+      inputs: { pixels: ['5', 0], vae: ['3', 0] },
     },
     '7': {
-      class_type: 'VAEDecode',
-      inputs: { samples: ['6', 0], vae: ['1', 2] },
+      class_type: 'TextEncodeQwenImageEditPlus',
+      inputs: { clip: ['2', 0], vae: ['3', 0], image1: ['5', 0], prompt: 'Edit instruction' },
     },
     '8': {
+      class_type: 'TextEncodeQwenImageEditPlus',
+      inputs: { clip: ['2', 0], vae: ['3', 0], image1: ['5', 0], prompt: '' },
+    },
+    '10': {
+      class_type: 'KSampler',
+      inputs: {
+        seed: 1,
+        steps: 20,
+        cfg: 4.0,
+        sampler_name: 'euler',
+        scheduler: 'simple',
+        denoise: 1.0,
+        model: ['4', 0],
+        positive: ['7', 0],
+        negative: ['8', 0],
+        latent_image: ['6', 0],
+      },
+    },
+    '11': {
+      class_type: 'VAEDecode',
+      inputs: { samples: ['10', 0], vae: ['3', 0] },
+    },
+    '12': {
       class_type: 'SaveImage',
-      inputs: { filename_prefix: 'uip_custom', images: ['7', 0] },
+      inputs: { filename_prefix: 'framevault_qwen', images: ['11', 0] },
     },
   },
   null,
@@ -149,6 +185,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [showComfyWorkflowEditor, setShowComfyWorkflowEditor] = useState<boolean>(false);
 
   const [discoveredModels, setDiscoveredModels] = useState<DiscoveredImageGenModel[]>([]);
+  const [comfyCapabilities, setComfyCapabilities] = useState<ComfyServerCapabilities | null>(null);
+  const [savedWorkflows, setSavedWorkflows] = useState<SavedComfyWorkflowPreset[]>(() =>
+    loadSavedComfyWorkflows()
+  );
+  const [workflowSaveName, setWorkflowSaveName] = useState<string>('');
+  const [matchedInputLabel, setMatchedInputLabel] = useState<string>('');
   const [availableSamplers, setAvailableSamplers] = useState<string[]>(
     DEFAULT_SAMPLERS_BY_BACKEND[settings.backend]
   );
@@ -193,6 +235,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const workflowFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeArtifact =
     history.find((item) => item.id === selectedArtifactId) ?? history[0] ?? null;
@@ -237,6 +280,21 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     onClearSeededInitRef.current = onClearSeededInit;
   }, [onClearSeededInit]);
 
+  const autoMatchImageDimensions = useCallback((dataUrl: string) => {
+    if (!dataUrl || typeof window === 'undefined') return;
+    const img = new window.Image();
+    img.onload = () => {
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        const matched = computeMatchedAspectDimensions(img.naturalWidth, img.naturalHeight);
+        setWidth(matched.width);
+        setHeight(matched.height);
+        const ratioLabel = mapDimensionsToGeminiAspectRatio(matched.width, matched.height);
+        setMatchedInputLabel(`${matched.width}×${matched.height} (${ratioLabel})`);
+      }
+    };
+    img.src = dataUrl;
+  }, []);
+
   useEffect(() => {
     if (!seededInitImage) return;
     let cancelled = false;
@@ -255,6 +313,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         const dataUrl = await ensureImageDataUrlInBrowser(resolvedUrl, 1280);
         if (cancelled) return;
         setInitImageDataUrl(dataUrl);
+        autoMatchImageDimensions(dataUrl);
         onNotify?.(`Loaded "${seededInitImage.filename || 'reference image'}" into Img2Img.`);
       } catch {
         if (!cancelled) {
@@ -270,7 +329,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [seededInitImage, onNotify]);
+  }, [seededInitImage, onNotify, autoMatchImageDimensions]);
 
   const updateSettings = useCallback((next: ImageGenEndpointSettings) => {
     const saved = saveImageGenSettings(next);
@@ -351,6 +410,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     }
 
     setDiscoveredModels(res.models);
+    if (res.comfyCapabilities) {
+      setComfyCapabilities(res.comfyCapabilities);
+    }
     if (res.samplers.length > 0) {
       setAvailableSamplers(res.samplers);
       if (!res.samplers.includes(sampler)) {
@@ -359,16 +421,52 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     }
 
     const firstModelId = res.models[0]?.id;
-    if (firstModelId && (!normalizedSettings.model.trim() || !res.models.some((m) => m.id === normalizedSettings.model))) {
-      updateSettings({ ...normalizedSettings, model: firstModelId });
+    const nextModel =
+      firstModelId &&
+      (!normalizedSettings.model.trim() ||
+        !res.models.some((m) => m.id === normalizedSettings.model))
+        ? firstModelId
+        : normalizedSettings.model;
+
+    if (settings.backend === 'comfyui' && res.comfyCapabilities) {
+      const caps = res.comfyCapabilities;
+      const effectivePipe =
+        normalizedSettings.comfyPipeline === 'qwen-image' ||
+        normalizedSettings.comfyPipeline === 'flux-unet' ||
+        normalizedSettings.comfyPipeline === 'checkpoint'
+          ? normalizedSettings.comfyPipeline
+          : detectComfyPipelineFromModel(nextModel, caps);
+      const bestClip =
+        effectivePipe === 'qwen-image' || effectivePipe === 'flux-unet'
+          ? pickBestClipForPipeline(effectivePipe, caps.clipModels, normalizedSettings.comfyClipModel)
+          : normalizedSettings.comfyClipModel;
+      const bestVae =
+        effectivePipe === 'qwen-image' || effectivePipe === 'flux-unet'
+          ? pickBestVaeForPipeline(effectivePipe, caps.vaeModels, normalizedSettings.comfyVaeModel)
+          : normalizedSettings.comfyVaeModel;
+      updateSettings({
+        ...normalizedSettings,
+        model: nextModel,
+        comfyClipModel: bestClip,
+        comfyVaeModel: bestVae,
+      });
+    } else if (nextModel !== normalizedSettings.model) {
+      updateSettings({ ...normalizedSettings, model: nextModel });
     }
 
     const viaLabel =
       res.resolvedTransport === 'browser-direct' ? 'Browser Direct (Offline)' : 'Server Proxy';
+    const capBits: string[] = [];
+    if (res.models.length > 0) {
+      capBits.push(`${res.models.length} model${res.models.length === 1 ? '' : 's'}`);
+    }
+    if (res.comfyCapabilities?.qwenEditNode) {
+      capBits.push('Qwen Edit Ready');
+    }
     const msg =
-      res.models.length > 0
-        ? `Connected via ${viaLabel} · ${res.models.length} model${res.models.length === 1 ? '' : 's'} loaded`
-        : `Connected via ${viaLabel} · Ready (enter model ID manually if required)`;
+      capBits.length > 0
+        ? `Connected via ${viaLabel} · ${capBits.join(' · ')}`
+        : `Connected via ${viaLabel} · Ready`;
 
     setConnectionState({
       status: 'ok',
@@ -380,6 +478,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
   const handleResetEndpointDefaults = () => {
     setDiscoveredModels([]);
+    setComfyCapabilities(null);
     setConnectionState({ status: 'idle', message: '' });
     setAvailableSamplers(DEFAULT_SAMPLERS_BY_BACKEND[DEFAULT_IMAGE_GEN_SETTINGS.backend]);
     updateSettings({ ...DEFAULT_IMAGE_GEN_SETTINGS });
@@ -395,20 +494,87 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     setHeight(width);
   };
 
-  const readInitImageFile = (file: File) => {
-    if (!file.type.startsWith('image/')) {
-      setGenError('Please upload an image file (PNG, JPG, WebP) for Image-to-Image.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setInitImageDataUrl(reader.result);
-        setMode('img2img');
-        setGenError(null);
+  const readInitImageFile = useCallback(
+    (file: File) => {
+      if (!file.type.startsWith('image/')) {
+        setGenError('Please upload an image file (PNG, JPG, WebP) for Image-to-Image.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setInitImageDataUrl(reader.result);
+          setMode('img2img');
+          setGenError(null);
+          autoMatchImageDimensions(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    },
+    [autoMatchImageDimensions]
+  );
+
+  // Global Ctrl+V / Cmd+V paste image shortcut directly into Image-to-Image
+  useEffect(() => {
+    const handleGlobalPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            readInitImageFile(file);
+            onNotify?.('Pasted image from clipboard into Image-to-Image');
+          }
+          return;
+        }
       }
     };
-    reader.readAsDataURL(file);
+    window.addEventListener('paste', handleGlobalPaste);
+    return () => window.removeEventListener('paste', handleGlobalPaste);
+  }, [readInitImageFile, onNotify]);
+
+  const handlePasteFromClipboardButton = async () => {
+    if (!navigator.clipboard?.read) {
+      onNotify?.('Press Ctrl+V (or Cmd+V) to paste an image directly.');
+      return;
+    }
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const imgType = item.types.find((t) => t.startsWith('image/'));
+        if (imgType) {
+          const blob = await item.getType(imgType);
+          readInitImageFile(new File([blob], 'pasted-image.png', { type: imgType }));
+          onNotify?.('Pasted image from clipboard into Image-to-Image');
+          return;
+        }
+      }
+      setGenError('No image found in clipboard. Copy an image first or press Ctrl+V.');
+    } catch {
+      onNotify?.('Press Ctrl+V (or Cmd+V) anywhere here to paste an image.');
+    }
+  };
+
+  const handleWorkflowFileUpload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === 'string' ? reader.result : '';
+      const check = inspectComfyWorkflow(text);
+      updateSettings({
+        ...settings,
+        comfyPipeline: 'custom-json',
+        comfyWorkflowTemplate: text,
+      });
+      setShowComfyWorkflowEditor(true);
+      if (check.valid) {
+        onNotify?.(`Loaded "${file.name}" (${check.nodeCount} nodes auto-bound to UI)`);
+      } else {
+        setGenError(check.error || 'Could not parse workflow JSON.');
+      }
+    };
+    reader.readAsText(file);
   };
 
   const handleGenerate = async () => {
@@ -418,7 +584,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       return;
     }
     if (mode === 'img2img' && !initImageDataUrl) {
-      setGenError('Upload or select a reference image for Image-to-Image generation.');
+      setGenError('Upload, drop, or Ctrl+V paste a reference image for Image-to-Image.');
       return;
     }
 
@@ -458,6 +624,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         signal: controller.signal,
         onStatus: setGenStatus,
         onProgress: setGenProgress,
+        comfyCapabilities,
       });
 
       setHistory((prev) => [...results, ...prev]);
@@ -529,6 +696,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const handleUseAsImg2Img = (artifact: GeneratedImageArtifact) => {
     setInitImageDataUrl(artifact.dataUrl);
     setMode('img2img');
+    autoMatchImageDimensions(artifact.dataUrl);
     onNotify?.('Loaded generated image into Image-to-Image input');
   };
 
@@ -563,6 +731,28 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     ONLINE_GEMINI_IMAGE_MODELS.find((m) => m.id === settings.model)?.label ||
     settings.model ||
     DEFAULT_ONLINE_GEMINI_IMAGE_MODEL;
+
+  const activeComfyPipeline: ComfyPipelinePreset = settings.comfyPipeline || 'auto';
+  const resolvedComfyPipeline =
+    activeComfyPipeline === 'qwen-image' ||
+    activeComfyPipeline === 'flux-unet' ||
+    activeComfyPipeline === 'checkpoint'
+      ? activeComfyPipeline
+      : activeComfyPipeline === 'custom-json'
+        ? 'custom-json'
+        : settings.comfyWorkflowTemplate.trim()
+          ? 'custom-json'
+          : detectComfyPipelineFromModel(settings.model, comfyCapabilities);
+
+  const workflowAnalysis =
+    settings.backend === 'comfyui' && settings.comfyWorkflowTemplate.trim()
+      ? inspectComfyWorkflow(settings.comfyWorkflowTemplate)
+      : null;
+
+  const autoBindConfig: ComfyAutoBindOptions = {
+    ...DEFAULT_COMFY_AUTO_BIND,
+    ...(settings.comfyAutoBind || {}),
+  };
 
   return (
     <section
@@ -705,8 +895,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     <Code2 className="w-3.5 h-3.5" />
                     <span>
                       {settings.comfyWorkflowTemplate.trim()
-                        ? 'Custom Workflow Active'
-                        : 'Workflow JSON'}
+                        ? 'Custom JSON Auto-Bound'
+                        : 'Custom JSON / Import'}
                     </span>
                   </button>
                 )}
@@ -981,59 +1171,401 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </div>
                 )}
 
-                {/* ComfyUI Custom API Workflow JSON Editor */}
+                {/* ComfyUI Smart Zero-JSON Pipeline Bar + CLIP/VAE Auto-Picker */}
+                {settings.backend === 'comfyui' && (
+                  <div className="p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-3">
+                    <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="text-[11px] font-semibold text-[#0F141F] dark:text-white">
+                          ComfyUI Graph Automation
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {resolvedComfyPipeline === 'qwen-image'
+                            ? 'Zero-JSON Qwen 2.1 / Qwen-Image pipeline active (auto-builds Txt2Img & Edit graphs from UI controls).'
+                            : resolvedComfyPipeline === 'flux-unet'
+                              ? 'Zero-JSON Flux / UNET pipeline active with FluxGuidance.'
+                              : resolvedComfyPipeline === 'custom-json'
+                                ? 'Driving your custom ComfyUI API JSON automatically from UI controls.'
+                                : 'Zero-JSON Checkpoint pipeline active (SDXL / SD1.5).'}
+                        </p>
+                      </div>
+
+                      <div
+                        role="radiogroup"
+                        aria-label="ComfyUI Pipeline Mode"
+                        className="inline-flex flex-wrap xl:flex-nowrap shrink-0 gap-1 p-1 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08]"
+                      >
+                        {COMFY_PIPELINE_OPTIONS.map((opt) => {
+                          const isSelected = activeComfyPipeline === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              title={opt.hint}
+                              onClick={() => {
+                                const nextClip =
+                                  opt.id === 'qwen-image' || opt.id === 'flux-unet'
+                                    ? pickBestClipForPipeline(
+                                        opt.id,
+                                        comfyCapabilities?.clipModels || [],
+                                        settings.comfyClipModel
+                                      )
+                                    : settings.comfyClipModel;
+                                const nextVae =
+                                  opt.id === 'qwen-image' || opt.id === 'flux-unet'
+                                    ? pickBestVaeForPipeline(
+                                        opt.id,
+                                        comfyCapabilities?.vaeModels || [],
+                                        settings.comfyVaeModel
+                                      )
+                                    : settings.comfyVaeModel;
+                                updateSettings({
+                                  ...settings,
+                                  comfyPipeline: opt.id,
+                                  comfyClipModel: nextClip,
+                                  comfyVaeModel: nextVae,
+                                });
+                                if (opt.id === 'custom-json') {
+                                  setShowComfyWorkflowEditor(true);
+                                }
+                                if (opt.id === 'qwen-image') {
+                                  setSteps(20);
+                                  setCfgScale(4);
+                                  setSampler('euler');
+                                } else if (opt.id === 'flux-unet') {
+                                  setSteps(20);
+                                  setCfgScale(3.5);
+                                  setSampler('euler');
+                                }
+                              }}
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[#0F141F] dark:bg-blue-600 text-white'
+                                  : 'text-slate-600 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {(resolvedComfyPipeline === 'qwen-image' ||
+                      resolvedComfyPipeline === 'flux-unet') && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1 border-t border-[#DCE1EB] dark:border-white/[0.06]">
+                        <div>
+                          <label
+                            htmlFor="comfy-clip-input"
+                            className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                          >
+                            Text Encoder (CLIPLoader)
+                          </label>
+                          {comfyCapabilities?.clipModels?.length ? (
+                            <select
+                              id="comfy-clip-input"
+                              value={settings.comfyClipModel || ''}
+                              onChange={(e) =>
+                                updateSettings({ ...settings, comfyClipModel: e.target.value })
+                              }
+                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            >
+                              {comfyCapabilities.clipModels.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              id="comfy-clip-input"
+                              type="text"
+                              value={settings.comfyClipModel || ''}
+                              onChange={(e) =>
+                                updateSettings({ ...settings, comfyClipModel: e.target.value })
+                              }
+                              placeholder={
+                                resolvedComfyPipeline === 'qwen-image'
+                                  ? 'qwen_2.5_vl_7b_fp8_scaled.safetensors'
+                                  : 't5xxl_fp8_e4m3fn.safetensors'
+                              }
+                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          )}
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="comfy-vae-input"
+                            className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                          >
+                            VAE Model (VAELoader)
+                          </label>
+                          {comfyCapabilities?.vaeModels?.length ? (
+                            <select
+                              id="comfy-vae-input"
+                              value={settings.comfyVaeModel || ''}
+                              onChange={(e) =>
+                                updateSettings({ ...settings, comfyVaeModel: e.target.value })
+                              }
+                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            >
+                              {comfyCapabilities.vaeModels.map((v) => (
+                                <option key={v} value={v}>
+                                  {v}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              id="comfy-vae-input"
+                              type="text"
+                              value={settings.comfyVaeModel || ''}
+                              onChange={(e) =>
+                                updateSettings({ ...settings, comfyVaeModel: e.target.value })
+                              }
+                              placeholder={
+                                resolvedComfyPipeline === 'qwen-image'
+                                  ? 'qwen_image_vae.safetensors'
+                                  : 'ae.safetensors'
+                              }
+                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ComfyUI Custom API Workflow JSON Auto-Mapper & Preset Library */}
                 {settings.backend === 'comfyui' && showComfyWorkflowEditor && (
-                  <div className="p-3.5 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-2.5">
+                  <div className="p-3.5 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-semibold text-[#0F141F] dark:text-white">
-                          Custom ComfyUI API Workflow JSON (Optional)
+                          Custom ComfyUI API Workflow JSON (Auto-Mapped to UI)
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Paste an exported ComfyUI API workflow for Flux, MOSS-Image, or custom LoRA pipelines. Placeholders:{' '}
-                          <span className="font-mono">
-                            {'{{prompt}} {{negative_prompt}} {{width}} {{height}} {{steps}} {{cfg}} {{seed}} {{batch_size}} {{sampler}} {{model}} {{denoise}} {{init_image}}'}
-                          </span>
+                          Drop or paste ANY ComfyUI <span className="font-mono">Save (API Format)</span> JSON — FrameVault automatically injects your Prompt, Reference Image, Seed, Steps, CFG, Dimensions, and Model without editing placeholders.
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          ref={workflowFileInputRef}
+                          type="file"
+                          accept=".json,application/json"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleWorkflowFileUpload(f);
+                            e.target.value = '';
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => workflowFileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
+                        >
+                          <FileJson className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                          <span>Import .json</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
                             updateSettings({
                               ...settings,
-                              comfyWorkflowTemplate: SAMPLE_CUSTOM_COMFY_WORKFLOW,
+                              comfyPipeline: 'custom-json',
+                              comfyWorkflowTemplate: SAMPLE_QWEN_EDIT_COMFY_WORKFLOW,
                             })
                           }
                           className="px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
                         >
-                          Insert Example Graph
+                          Load Qwen 2.1 Edit Example
                         </button>
                         {settings.comfyWorkflowTemplate.trim() && (
                           <button
                             type="button"
                             onClick={() =>
-                              updateSettings({ ...settings, comfyWorkflowTemplate: '' })
+                              updateSettings({
+                                ...settings,
+                                comfyPipeline: 'auto',
+                                comfyWorkflowTemplate: '',
+                              })
                             }
                             className="px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] font-medium text-slate-500 hover:text-red-500 cursor-pointer"
                           >
-                            Use Built-in Graph
+                            Clear &amp; Use Zero-JSON Graph
                           </button>
                         )}
                       </div>
                     </div>
+
+                    {/* Live Node Auto-Detection & Override Toggles */}
+                    {workflowAnalysis && (
+                      <div className="space-y-2">
+                        {!workflowAnalysis.valid ? (
+                          <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-800 dark:text-amber-200">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            <span>{workflowAnalysis.error}</span>
+                          </div>
+                        ) : (
+                          <div className="p-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.08] space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              <span className="font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>
+                                  {workflowAnalysis.hasPlaceholders
+                                    ? `Template mode (${workflowAnalysis.nodeCount} nodes · {{tokens}} active)`
+                                    : `Auto-mapped ${workflowAnalysis.nodeCount} nodes — use UI controls directly:`}
+                                </span>
+                              </span>
+                              <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                                {workflowAnalysis.positiveNodes[0] && (
+                                  <span>
+                                    Prompt #{workflowAnalysis.positiveNodes[0].nodeId} (
+                                    {workflowAnalysis.positiveNodes[0].classType})
+                                  </span>
+                                )}
+                                {workflowAnalysis.loadImageNodes[0] && (
+                                  <span>
+                                    · Input #{workflowAnalysis.loadImageNodes[0].nodeId} (LoadImage)
+                                  </span>
+                                )}
+                                {workflowAnalysis.samplerNodes[0] && (
+                                  <span>
+                                    · {workflowAnalysis.samplerNodes[0].classType} #
+                                    {workflowAnalysis.samplerNodes[0].nodeId}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {!workflowAnalysis.hasPlaceholders && (
+                              <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-[#DCE1EB] dark:border-white/[0.06] text-[11px]">
+                                {(
+                                  [
+                                    { key: 'bindPrompts', label: 'Drive Prompts' },
+                                    { key: 'bindInitImage', label: 'Drive Input Image' },
+                                    { key: 'bindSamplerAndSeed', label: 'Drive Seed/Steps/CFG' },
+                                    { key: 'bindDimensions', label: 'Drive Width/Height' },
+                                    { key: 'bindModel', label: 'Drive Model' },
+                                  ] as Array<{ key: keyof ComfyAutoBindOptions; label: string }>
+                                ).map((opt) => (
+                                  <label
+                                    key={opt.key}
+                                    className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={autoBindConfig[opt.key]}
+                                      onChange={(e) =>
+                                        updateSettings({
+                                          ...settings,
+                                          comfyAutoBind: {
+                                            ...autoBindConfig,
+                                            [opt.key]: e.target.checked,
+                                          },
+                                        })
+                                      }
+                                      className="rounded accent-blue-600"
+                                    />
+                                    <span>{opt.label}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <textarea
-                      rows={6}
+                      rows={5}
                       value={settings.comfyWorkflowTemplate}
                       onChange={(e) =>
                         updateSettings({
                           ...settings,
+                          comfyPipeline: e.target.value.trim() ? 'custom-json' : 'auto',
                           comfyWorkflowTemplate: e.target.value,
                         })
                       }
-                      placeholder="Leave blank to use the standard CheckpointLoaderSimple -> KSampler -> VAEDecode -> SaveImage graph, or paste ComfyUI API JSON here..."
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const f = e.dataTransfer.files?.[0];
+                        if (f) handleWorkflowFileUpload(f);
+                      }}
+                      placeholder="Drop a ComfyUI Save (API Format) .json file or paste JSON here..."
                       className="w-full p-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
+
+                    {/* Save & Switch Workflow Presets */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={workflowSaveName}
+                          onChange={(e) => setWorkflowSaveName(e.target.value)}
+                          placeholder="Preset name (e.g. Qwen 2.1 Edit)"
+                          aria-label="Workflow preset name"
+                          className="h-7 w-56 max-w-full px-2.5 rounded-md bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                        <button
+                          type="button"
+                          disabled={!settings.comfyWorkflowTemplate.trim()}
+                          onClick={() => {
+                            const updated = saveComfyWorkflowPreset(
+                              workflowSaveName || 'Custom Workflow',
+                              settings.comfyWorkflowTemplate
+                            );
+                            setSavedWorkflows(updated);
+                            setWorkflowSaveName('');
+                            onNotify?.('Saved workflow preset');
+                          }}
+                          className="h-7 px-2.5 rounded-md bg-[#0F141F] dark:bg-blue-600 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                        >
+                          <Bookmark className="w-3 h-3" />
+                          <span>Save Preset</span>
+                        </button>
+                      </div>
+
+                      {savedWorkflows.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {savedWorkflows.map((wf) => (
+                            <div
+                              key={wf.id}
+                              className="inline-flex items-center rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] overflow-hidden"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  updateSettings({
+                                    ...settings,
+                                    comfyPipeline: 'custom-json',
+                                    comfyWorkflowTemplate: wf.workflowJson,
+                                  });
+                                  onNotify?.(`Loaded workflow "${wf.name}"`);
+                                }}
+                                className="px-2 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                              >
+                                {wf.name}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Delete workflow ${wf.name}`}
+                                onClick={() => setSavedWorkflows(deleteComfyWorkflowPreset(wf.id))}
+                                className="px-1.5 py-1 text-slate-400 hover:text-red-500 border-l border-[#DCE1EB] dark:border-white/[0.08] cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -1104,22 +1636,43 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             </div>
           </div>
 
-          {/* Image-to-Image Dropzone + Denoise */}
+          {/* Image-to-Image Dropzone + Paste + Quick Edit Presets + Denoise */}
           {mode === 'img2img' && (
             <div className="p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#0F141F] dark:text-slate-200">
-                  Reference Image
-                </span>
-                {initImageDataUrl && (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-semibold text-[#0F141F] dark:text-slate-200">
+                    Reference Image
+                  </span>
+                  {matchedInputLabel && initImageDataUrl && (
+                    <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 truncate">
+                      Matched {matchedInputLabel}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setInitImageDataUrl('')}
-                    className="text-[11px] text-slate-500 hover:text-red-500 font-medium cursor-pointer"
+                    onClick={() => void handlePasteFromClipboardButton()}
+                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
+                    title="Paste image from clipboard (or press Ctrl+V anywhere)"
                   >
-                    Remove
+                    <ClipboardPaste className="w-3 h-3" />
+                    <span>Paste</span>
                   </button>
-                )}
+                  {initImageDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInitImageDataUrl('');
+                        setMatchedInputLabel('');
+                      }}
+                      className="text-[11px] text-slate-500 hover:text-red-500 font-medium cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
 
               <input
@@ -1142,9 +1695,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     alt="Image to image reference"
                     className="w-16 h-16 rounded-lg object-cover border border-[#DCE1EB] dark:border-white/[0.1] bg-[#0B0E14] shrink-0"
                   />
-                  {isOnlineBackend ? (
+                  {isOnlineBackend ||
+                  (settings.backend === 'comfyui' && resolvedComfyPipeline === 'qwen-image') ? (
                     <div className="flex-1 min-w-0 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                      Reference image attached. Describe the edits, lighting, or style changes in your prompt above.
+                      {settings.backend === 'comfyui'
+                        ? 'Reference attached. Qwen Edit auto-encodes the input image with your prompt below.'
+                        : 'Reference image attached. Describe the edits, lighting, or style changes in your prompt below.'}
                     </div>
                   ) : (
                     <div className="flex-1 min-w-0 space-y-1.5">
@@ -1184,7 +1740,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     const file = e.dataTransfer.files?.[0];
                     if (file) readInitImageFile(file);
                   }}
-                  className={`w-full py-5 px-3 rounded-lg border border-dashed flex flex-col items-center justify-center gap-1.5 text-center transition-colors cursor-pointer ${
+                  className={`w-full py-4 px-3 rounded-lg border border-dashed flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer ${
                     isDragOverImg2Img
                       ? 'border-blue-600 bg-blue-600/8 text-blue-600 dark:text-blue-400'
                       : 'border-slate-300 dark:border-white/[0.14] text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-white/25'
@@ -1192,10 +1748,29 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 >
                   <Upload className="w-4 h-4" />
                   <span className="text-xs font-medium">
-                    Drop reference image or click to upload
+                    Drop, upload, or press Ctrl+V to paste image
                   </span>
                 </button>
               )}
+
+              {/* 1-Click Quick Edit Intent Presets */}
+              <div className="space-y-1">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  Quick Edit Presets
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {QUICK_EDIT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setPrompt(preset.prompt)}
+                      className="px-2 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823] hover:border-blue-500/40 text-[11px] font-medium text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 

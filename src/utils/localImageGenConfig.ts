@@ -5,6 +5,15 @@
 
 import { isPrivateOrLinkLocalHostname } from './customLlmConfig';
 import { classifyResolution, type ScrapedImage } from './scraperLogic';
+import {
+  buildSmartComfyGraph,
+  type ComfyAutoBindOptions,
+  type ComfyPipelinePreset,
+  type ComfyServerCapabilities,
+  DEFAULT_COMFY_AUTO_BIND,
+  detectComfyPipelineFromModel,
+  injectUiControlsIntoComfyGraph,
+} from './comfyWorkflowUtils';
 
 export type ImageGenBackendType =
   | 'gemini'
@@ -25,6 +34,10 @@ export interface ImageGenEndpointSettings {
   transport: ImageGenTransportMode;
   comfyWorkflowTemplate: string;
   geminiImageSize?: GeminiImageSize;
+  comfyPipeline?: ComfyPipelinePreset;
+  comfyClipModel?: string;
+  comfyVaeModel?: string;
+  comfyAutoBind?: ComfyAutoBindOptions;
 }
 
 export interface DiscoveredImageGenModel {
@@ -260,6 +273,10 @@ export const DEFAULT_IMAGE_GEN_SETTINGS: ImageGenEndpointSettings = {
   model: '',
   transport: 'auto',
   comfyWorkflowTemplate: '',
+  comfyPipeline: 'auto',
+  comfyClipModel: '',
+  comfyVaeModel: '',
+  comfyAutoBind: { ...DEFAULT_COMFY_AUTO_BIND },
 };
 
 const METADATA_HOSTNAMES = new Set([
@@ -460,8 +477,30 @@ export function sanitizeImageGenSettings(
 
   const comfyWorkflowTemplate =
     typeof raw?.comfyWorkflowTemplate === 'string'
-      ? raw.comfyWorkflowTemplate.slice(0, 120_000)
+      ? raw.comfyWorkflowTemplate.slice(0, 240_000)
       : '';
+
+  const comfyPipeline: ComfyPipelinePreset =
+    raw?.comfyPipeline === 'qwen-image' ||
+    raw?.comfyPipeline === 'flux-unet' ||
+    raw?.comfyPipeline === 'checkpoint' ||
+    raw?.comfyPipeline === 'custom-json'
+      ? raw.comfyPipeline
+      : 'auto';
+
+  const comfyClipModel =
+    typeof raw?.comfyClipModel === 'string' ? raw.comfyClipModel.trim().slice(0, 240) : '';
+  const comfyVaeModel =
+    typeof raw?.comfyVaeModel === 'string' ? raw.comfyVaeModel.trim().slice(0, 240) : '';
+
+  const rawBind = raw?.comfyAutoBind;
+  const comfyAutoBind: ComfyAutoBindOptions = {
+    bindPrompts: rawBind?.bindPrompts !== false,
+    bindInitImage: rawBind?.bindInitImage !== false,
+    bindSamplerAndSeed: rawBind?.bindSamplerAndSeed !== false,
+    bindDimensions: rawBind?.bindDimensions !== false,
+    bindModel: rawBind?.bindModel !== false,
+  };
 
   return {
     backend,
@@ -471,6 +510,10 @@ export function sanitizeImageGenSettings(
     transport,
     comfyWorkflowTemplate,
     geminiImageSize,
+    comfyPipeline,
+    comfyClipModel,
+    comfyVaeModel,
+    comfyAutoBind,
   };
 }
 
@@ -863,39 +906,17 @@ export function buildDefaultComfyPromptGraph(options: {
   return graph;
 }
 
-function replaceComfyTokensInValue(
-  value: unknown,
-  tokens: Record<string, string | number>
-): unknown {
-  if (typeof value === 'string') {
-    const exactMatch = value.match(/^\{\{\s*([a-zA-Z0-9_]+)\s*\}\}$/);
-    if (exactMatch && exactMatch[1] in tokens) {
-      return tokens[exactMatch[1]];
-    }
-    return value.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_full, key: string) => {
-      if (key in tokens) return String(tokens[key]);
-      return _full;
-    });
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => replaceComfyTokensInValue(item, tokens));
-  }
-  if (value && typeof value === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = replaceComfyTokensInValue(v, tokens);
-    }
-    return out;
-  }
-  return value;
-}
-
 export function buildComfyPromptPayload(options: {
   params: ImageGenRequestParams;
   model: string;
   customWorkflowTemplate?: string;
   uploadedInitFilename?: string;
   clientId?: string;
+  comfyPipeline?: ComfyPipelinePreset;
+  comfyClipModel?: string;
+  comfyVaeModel?: string;
+  comfyCapabilities?: Partial<ComfyServerCapabilities> | null;
+  comfyAutoBind?: Partial<ComfyAutoBindOptions>;
 }): { prompt: Record<string, unknown>; client_id: string; resolvedSeed: number } {
   const resolvedSeed = resolveConcreteSeed(options.params.seed);
   const effectiveParams: ImageGenRequestParams = {
@@ -904,58 +925,51 @@ export function buildComfyPromptPayload(options: {
   };
   const clientId = options.clientId || `uip-${Date.now().toString(36)}`;
   const trimmedTemplate = (options.customWorkflowTemplate || '').trim();
+  const requestedPipeline = options.comfyPipeline || 'auto';
 
-  if (trimmedTemplate) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(trimmedTemplate);
-    } catch {
-      throw new Error('Custom ComfyUI Workflow JSON is invalid JSON.');
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('Custom ComfyUI Workflow JSON must be an object.');
-    }
+  const shouldUseCustomTemplate =
+    Boolean(trimmedTemplate) &&
+    (requestedPipeline === 'custom-json' || requestedPipeline === 'auto');
 
-    const baseWorkflow =
-      'prompt' in (parsed as Record<string, unknown>) &&
-      typeof (parsed as Record<string, unknown>).prompt === 'object' &&
-      (parsed as Record<string, unknown>).prompt !== null
-        ? (parsed as Record<string, unknown>).prompt
-        : parsed;
-
-    const tokens: Record<string, string | number> = {
-      prompt: effectiveParams.prompt,
-      negative_prompt: effectiveParams.negativePrompt,
-      width: clampDimension(effectiveParams.width),
-      height: clampDimension(effectiveParams.height),
-      steps: Math.max(1, Math.round(effectiveParams.steps || 24)),
-      cfg: Number(effectiveParams.cfgScale ?? 7),
-      seed: resolvedSeed,
-      batch_size: Math.max(1, Math.round(effectiveParams.batchCount || 1)),
-      sampler: effectiveParams.sampler || 'euler',
-      model: options.model.trim(),
-      denoise:
-        effectiveParams.mode === 'img2img'
-          ? Math.max(0.01, Math.min(1, Number(effectiveParams.denoisingStrength ?? 0.65)))
-          : 1.0,
-      init_image: options.uploadedInitFilename || '',
-    };
-
-    const hydrated = replaceComfyTokensInValue(baseWorkflow, tokens) as Record<
-      string,
-      unknown
-    >;
-    return {
-      prompt: hydrated,
-      client_id: clientId,
+  if (shouldUseCustomTemplate) {
+    const injected = injectUiControlsIntoComfyGraph({
+      rawJson: trimmedTemplate,
+      params: effectiveParams,
+      model: options.model,
       resolvedSeed,
+      uploadedInitFilename: options.uploadedInitFilename,
+      bindOptions: options.comfyAutoBind,
+      clientId,
+    });
+    return {
+      prompt: injected.prompt,
+      client_id: injected.client_id,
+      resolvedSeed: injected.resolvedSeed,
     };
   }
 
+  if (requestedPipeline === 'custom-json' && !trimmedTemplate) {
+    throw new Error(
+      'Custom JSON pipeline is selected, but no ComfyUI API workflow JSON is loaded. Drop or paste a workflow JSON file, or switch Pipeline to Auto-Detect / Qwen 2.1.'
+    );
+  }
+
+  const resolvedPipeline: Exclude<ComfyPipelinePreset, 'auto' | 'custom-json'> =
+    requestedPipeline === 'qwen-image' ||
+    requestedPipeline === 'flux-unet' ||
+    requestedPipeline === 'checkpoint'
+      ? requestedPipeline
+      : detectComfyPipelineFromModel(options.model, options.comfyCapabilities);
+
   return {
-    prompt: buildDefaultComfyPromptGraph({
+    prompt: buildSmartComfyGraph({
+      pipeline: resolvedPipeline,
       params: effectiveParams,
       model: options.model,
+      resolvedSeed,
+      clipModel: options.comfyClipModel,
+      vaeModel: options.comfyVaeModel,
+      capabilities: options.comfyCapabilities,
       uploadedInitFilename: options.uploadedInitFilename,
     }),
     client_id: clientId,

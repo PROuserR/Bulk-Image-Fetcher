@@ -398,3 +398,82 @@ test('Online Gemini image gen backend preset, sanitization, aspect ratio mapping
   assert.equal(onlineArtifact.filename, 'sunlit-concrete-courtyard-101.png');
 });
 
+test('buildComfyPromptPayload routes Qwen 2.1 auto pipeline without JSON and raw workflows without placeholders', () => {
+  const autoQwen = buildComfyPromptPayload({
+    params: {
+      mode: 'img2img',
+      prompt: 'Convert studio light to warm sunset glow',
+      negativePrompt: 'blurry',
+      width: 1024,
+      height: 1024,
+      steps: 20,
+      cfgScale: 4,
+      sampler: 'euler',
+      seed: 314,
+      batchCount: 1,
+      denoisingStrength: 0.7,
+    },
+    model: 'qwen_image_edit_fp8_e4m3fn.safetensors',
+    comfyPipeline: 'auto',
+    comfyClipModel: 'qwen_2.5_vl_7b_fp8_scaled.safetensors',
+    comfyVaeModel: 'qwen_image_vae.safetensors',
+    uploadedInitFilename: 'ref_01.png',
+    comfyCapabilities: {
+      qwenEditNode: 'TextEncodeQwenImageEditPlus',
+      hasAuraFlow: true,
+    },
+  });
+
+  assert.equal((autoQwen.prompt['1'] as any).class_type, 'UNETLoader');
+  assert.equal((autoQwen.prompt['2'] as any).inputs.clip_name, 'qwen_2.5_vl_7b_fp8_scaled.safetensors');
+  assert.equal((autoQwen.prompt['7'] as any).class_type, 'TextEncodeQwenImageEditPlus');
+  assert.equal((autoQwen.prompt['7'] as any).inputs.prompt, 'Convert studio light to warm sunset glow');
+  assert.equal((autoQwen.prompt['5'] as any).inputs.image, 'ref_01.png');
+
+  const rawTemplate = JSON.stringify({
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: 'old.safetensors' } },
+    '2': { class_type: 'TextEncodeQwenImageEditPlus', inputs: { prompt: 'old' } },
+    '3': {
+      class_type: 'KSampler',
+      inputs: { seed: 1, steps: 10, cfg: 5, positive: ['2', 0] },
+    },
+  });
+  const injectedCustom = buildComfyPromptPayload({
+    params: {
+      mode: 'txt2img',
+      prompt: 'Fresh UI prompt',
+      negativePrompt: '',
+      width: 1024,
+      height: 1024,
+      steps: 22,
+      cfgScale: 4,
+      sampler: 'euler',
+      seed: 555,
+      batchCount: 1,
+      denoisingStrength: 0.7,
+    },
+    model: 'qwen_2.1.safetensors',
+    comfyPipeline: 'custom-json',
+    customWorkflowTemplate: rawTemplate,
+    comfyAutoBind: { bindModel: false },
+  });
+
+  assert.equal((injectedCustom.prompt['2'] as any).inputs.prompt, 'Fresh UI prompt');
+  assert.equal((injectedCustom.prompt['1'] as any).inputs.unet_name, 'old.safetensors');
+  assert.equal((injectedCustom.prompt['3'] as any).inputs.seed, 555);
+
+  const sanitizedComfy = sanitizeImageGenSettings({
+    backend: 'comfyui',
+    comfyPipeline: 'qwen-image',
+    comfyClipModel: '  qwen_2.5_vl.safetensors  ',
+    comfyVaeModel: ' qwen_image_vae.safetensors ',
+    comfyAutoBind: { bindPrompts: true, bindInitImage: false } as any,
+  });
+  assert.equal(sanitizedComfy.comfyPipeline, 'qwen-image');
+  assert.equal(sanitizedComfy.comfyClipModel, 'qwen_2.5_vl.safetensors');
+  assert.equal(sanitizedComfy.comfyVaeModel, 'qwen_image_vae.safetensors');
+  assert.equal(sanitizedComfy.comfyAutoBind?.bindInitImage, false);
+  assert.equal(sanitizedComfy.comfyAutoBind?.bindPrompts, true);
+});
+
+

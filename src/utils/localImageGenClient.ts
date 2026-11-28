@@ -23,7 +23,6 @@ import {
   ONLINE_GEMINI_IMAGE_MODELS,
   parseA1111Models,
   parseA1111Samplers,
-  parseComfyModels,
   parseOpenAiImageModels,
   resolveConcreteSeed,
   resolveImageGenTransport,
@@ -31,6 +30,11 @@ import {
   stripDataUrlPrefix,
   validateImageGenEndpointUrl,
 } from './localImageGenConfig';
+import {
+  COMFY_PROBE_NODE_NAMES,
+  type ComfyServerCapabilities,
+  parseComfyServerCapabilities,
+} from './comfyWorkflowUtils';
 
 export interface ImageGenDiscoveryResult {
   ok: boolean;
@@ -38,6 +42,7 @@ export interface ImageGenDiscoveryResult {
   samplers: string[];
   resolvedTransport: 'browser-direct' | 'server-proxy';
   normalizedBaseUrl?: string;
+  comfyCapabilities?: ComfyServerCapabilities;
   error?: string;
 }
 
@@ -45,6 +50,7 @@ export interface ImageGenProgressCallbacks {
   signal?: AbortSignal;
   onStatus?: (message: string) => void;
   onProgress?: (fraction: number) => void;
+  comfyCapabilities?: ComfyServerCapabilities | null;
 }
 
 function formatDirectBrowserConnectionError(
@@ -118,54 +124,55 @@ async function discoverModelsDirectBrowser(
 
     if (backend === 'comfyui') {
       const targetUrl = `${baseUrl}/object_info/CheckpointLoaderSimple`;
-      const [ckptResp, ksamplerResp] = await Promise.all([
-        fetch(targetUrl, {
-          headers: { Accept: 'application/json' },
-          signal: signal ?? AbortSignal.timeout(8000),
-        }),
-        fetch(`${baseUrl}/object_info/KSampler`, {
-          headers: { Accept: 'application/json' },
-          signal: signal ?? AbortSignal.timeout(6000),
-        }).catch(() => null),
-      ]);
+      const probeResults = await Promise.all(
+        COMFY_PROBE_NODE_NAMES.map(async (nodeName, idx) => {
+          const resp = await fetch(`${baseUrl}/object_info/${nodeName}`, {
+            headers: { Accept: 'application/json' },
+            signal: signal ?? AbortSignal.timeout(idx === 0 ? 8000 : 5000),
+          }).catch(() => null);
+          if (!resp) return { nodeName, ok: false, status: 0, json: {} };
+          if (!resp.ok) {
+            const txt = idx === 0 ? await resp.text().catch(() => '') : '';
+            return { nodeName, ok: false, status: resp.status, txt, json: {} };
+          }
+          const json = await resp.json().catch(() => ({}));
+          return { nodeName, ok: true, status: resp.status, json };
+        })
+      );
 
-      if (!ckptResp.ok) {
-        const txt = await ckptResp.text().catch(() => '');
+      const primary = probeResults[0];
+      const anyOk = probeResults.some((r) => r.ok);
+      if (!anyOk) {
         return {
           ok: false,
           models: [],
           samplers: DEFAULT_SAMPLERS_BY_BACKEND.comfyui,
           resolvedTransport: 'browser-direct',
           normalizedBaseUrl: baseUrl,
-          error: `HTTP ${ckptResp.status} from ${targetUrl}${txt ? `: ${txt.slice(0, 140)}` : ''}`,
+          error: primary?.status
+            ? `HTTP ${primary.status} from ${targetUrl}${primary.txt ? `: ${primary.txt.slice(0, 140)}` : ''}`
+            : formatDirectBrowserConnectionError(new Error('Failed to fetch'), 'comfyui', targetUrl),
         };
       }
 
-      const ckptInfo = await ckptResp.json().catch(() => ({}));
-      const samplerInfo =
-        ksamplerResp && ksamplerResp.ok ? await ksamplerResp.json().catch(() => ({})) : {};
-      const parsed = parseComfyModels({ ...ckptInfo, ...samplerInfo });
-
-      // Fallback probe UNETLoader if CheckpointLoaderSimple returned 0 models (common on Flux/MOSS custom ComfyUI setups)
-      let models = parsed.models;
-      if (models.length === 0) {
-        const unetResp = await fetch(`${baseUrl}/object_info/UNETLoader`, {
-          headers: { Accept: 'application/json' },
-          signal: signal ?? AbortSignal.timeout(5000),
-        }).catch(() => null);
-        if (unetResp && unetResp.ok) {
-          const unetInfo = await unetResp.json().catch(() => ({}));
-          models = parseComfyModels(unetInfo).models;
+      const mergedInfo: Record<string, unknown> = {};
+      for (const r of probeResults) {
+        if (r.ok && r.json && typeof r.json === 'object') {
+          Object.assign(mergedInfo, r.json);
         }
       }
 
+      const { capabilities, models } = parseComfyServerCapabilities(mergedInfo);
       return {
         ok: true,
         models,
         samplers:
-          parsed.samplers.length > 0 ? parsed.samplers : DEFAULT_SAMPLERS_BY_BACKEND.comfyui,
+          capabilities.samplers.length > 0
+            ? capabilities.samplers
+            : DEFAULT_SAMPLERS_BY_BACKEND.comfyui,
         resolvedTransport: 'browser-direct',
         normalizedBaseUrl: baseUrl,
+        comfyCapabilities: capabilities,
       };
     }
 
@@ -304,14 +311,17 @@ export async function discoverImageGenModels(
     }
 
     if (settings.backend === 'comfyui') {
-      const parsed = parseComfyModels(data?.objectInfo || data);
+      const { capabilities, models } = parseComfyServerCapabilities(data?.objectInfo || data);
       return {
         ok: true,
-        models: parsed.models,
+        models,
         samplers:
-          parsed.samplers.length > 0 ? parsed.samplers : DEFAULT_SAMPLERS_BY_BACKEND.comfyui,
+          capabilities.samplers.length > 0
+            ? capabilities.samplers
+            : DEFAULT_SAMPLERS_BY_BACKEND.comfyui,
         resolvedTransport: 'server-proxy',
         normalizedBaseUrl: baseUrl,
+        comfyCapabilities: capabilities,
       };
     }
 
@@ -701,6 +711,11 @@ export async function generateImagesWithLocalBackend(
         model: settings.model,
         customWorkflowTemplate: settings.comfyWorkflowTemplate,
         uploadedInitFilename,
+        comfyPipeline: settings.comfyPipeline,
+        comfyClipModel: settings.comfyClipModel,
+        comfyVaeModel: settings.comfyVaeModel,
+        comfyCapabilities: callbacks.comfyCapabilities,
+        comfyAutoBind: settings.comfyAutoBind,
       });
       resolvedSeed = comfyPayload.resolvedSeed;
 
@@ -737,6 +752,11 @@ export async function generateImagesWithLocalBackend(
           baseUrl,
           model: settings.model,
           comfyWorkflowTemplate: settings.comfyWorkflowTemplate,
+          comfyPipeline: settings.comfyPipeline,
+          comfyClipModel: settings.comfyClipModel,
+          comfyVaeModel: settings.comfyVaeModel,
+          comfyAutoBind: settings.comfyAutoBind,
+          comfyCapabilities: callbacks.comfyCapabilities,
           uploadedInitFilename,
           params: effectiveParams,
         }),

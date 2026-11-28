@@ -18,6 +18,7 @@ import {
   stripDataUrlPrefix,
   validateImageGenEndpointUrl,
 } from '@/utils/localImageGenConfig';
+import { COMFY_PROBE_NODE_NAMES } from '@/utils/comfyWorkflowUtils';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -153,36 +154,45 @@ export async function POST(req: NextRequest) {
       }
 
       if (backend === 'comfyui') {
-        const [ckptResp, ksamplerResp] = await Promise.all([
-          fetch(`${baseUrl}/object_info/CheckpointLoaderSimple`, {
-            headers: { Accept: 'application/json', ...optionalAuth },
-            signal: req.signal ?? AbortSignal.timeout(10_000),
-          }),
-          fetch(`${baseUrl}/object_info/KSampler`, {
-            headers: { Accept: 'application/json', ...optionalAuth },
-            signal: req.signal ?? AbortSignal.timeout(10_000),
-          }).catch(() => null),
-        ]);
+        const probeResults = await Promise.all(
+          COMFY_PROBE_NODE_NAMES.map(async (nodeName, idx) => {
+            const resp = await fetch(`${baseUrl}/object_info/${nodeName}`, {
+              headers: { Accept: 'application/json', ...optionalAuth },
+              signal: req.signal ?? AbortSignal.timeout(idx === 0 ? 10_000 : 6_000),
+            }).catch(() => null);
+            if (!resp) return { ok: false, status: 0, text: '', json: {} };
+            if (!resp.ok) {
+              const text = idx === 0 ? await resp.text().catch(() => '') : '';
+              return { ok: false, status: resp.status, text, json: {} };
+            }
+            const json = await resp.json().catch(() => ({}));
+            return { ok: true, status: resp.status, text: '', json };
+          })
+        );
 
-        if (!ckptResp.ok) {
-          const text = await ckptResp.text().catch(() => '');
+        const primary = probeResults[0];
+        if (!probeResults.some((r) => r.ok)) {
           return NextResponse.json(
             {
-              error: `ComfyUI returned HTTP ${ckptResp.status}: ${text.slice(0, 220) || ckptResp.statusText}`,
+              error: `ComfyUI returned HTTP ${primary?.status || 502}: ${primary?.text?.slice(0, 220) || 'Connection failed'}`,
             },
-            { status: ckptResp.status >= 400 && ckptResp.status < 600 ? ckptResp.status : 502 }
+            {
+              status:
+                primary?.status && primary.status >= 400 && primary.status < 600
+                  ? primary.status
+                  : 502,
+            }
           );
         }
 
-        const ckptInfo = await ckptResp.json().catch(() => ({}));
-        const samplerInfo =
-          ksamplerResp && ksamplerResp.ok ? await ksamplerResp.json().catch(() => ({})) : {};
-        return NextResponse.json({
-          objectInfo: {
-            ...ckptInfo,
-            ...samplerInfo,
-          },
-        });
+        const objectInfo: Record<string, unknown> = {};
+        for (const r of probeResults) {
+          if (r.ok && r.json && typeof r.json === 'object') {
+            Object.assign(objectInfo, r.json);
+          }
+        }
+
+        return NextResponse.json({ objectInfo });
       }
 
       // openai-images or custom-rest
@@ -329,6 +339,11 @@ export async function POST(req: NextRequest) {
         params,
         model,
         customWorkflowTemplate: String(body?.comfyWorkflowTemplate || ''),
+        comfyPipeline: body?.comfyPipeline,
+        comfyClipModel: typeof body?.comfyClipModel === 'string' ? body.comfyClipModel : undefined,
+        comfyVaeModel: typeof body?.comfyVaeModel === 'string' ? body.comfyVaeModel : undefined,
+        comfyAutoBind: body?.comfyAutoBind,
+        comfyCapabilities: body?.comfyCapabilities,
         uploadedInitFilename: body?.uploadedInitFilename
           ? String(body.uploadedInitFilename)
           : undefined,
