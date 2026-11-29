@@ -6,6 +6,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Search,
   ArrowRight,
@@ -207,20 +208,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, filtered, selectedIdx, onClose]);
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="FrameVault Command Palette"
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center pt-[12vh] px-4"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.1] rounded-2xl shadow-2xl overflow-hidden animate-fadeIn"
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="command-palette-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="FrameVault Command Palette"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center pt-[12vh] px-4"
+          onClick={onClose}
+        >
+          <motion.div
+            key="command-palette-card"
+            initial={{ opacity: 0, y: -10, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.97 }}
+            transition={{ duration: 0.17, ease: [0.16, 1, 0.3, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.1] rounded-2xl shadow-2xl overflow-hidden"
+          >
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#DCE1EB] dark:border-white/[0.08]">
           <Search className="w-4 h-4 text-slate-400 shrink-0" />
           <input
@@ -259,15 +270,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   type="button"
                   onMouseEnter={() => setSelectedIdx(idx)}
                   onClick={item.run}
-                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                  className={`relative w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-blue-600 text-white'
+                      ? 'text-white'
                       : 'text-[#0F141F] dark:text-slate-100 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.05]'
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  {isSelected && (
+                    <motion.span
+                      layoutId="cmd-palette-active-row"
+                      transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                      className="absolute inset-0 rounded-xl bg-blue-600 pointer-events-none"
+                    />
+                  )}
+                  <div className="relative z-10 flex items-center gap-3 min-w-0">
                     <span
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                         isSelected
                           ? 'bg-white/20 text-white'
                           : 'bg-[#EEF1F6] dark:bg-white/[0.06] text-slate-600 dark:text-slate-300'
@@ -287,7 +305,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="relative z-10 flex items-center gap-2 shrink-0">
                     <span
                       className={`text-[10px] font-medium ${
                         isSelected ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'
@@ -314,7 +332,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             })
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

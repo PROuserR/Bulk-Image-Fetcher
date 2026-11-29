@@ -41,16 +41,32 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
+  }
+}
+
+@keyframes panelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.996);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
 .animate-fadeIn {
-  animation: panelFadeSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: panelFadeSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.animate-panel-enter {
+  animation: panelEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fadeIn {
+  .animate-fadeIn,
+  .animate-panel-enter {
     animation: none;
   }
 }

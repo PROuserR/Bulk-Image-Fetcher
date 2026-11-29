@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { motion } from 'motion/react';
 import {
   Download,
   Maximize2,
@@ -186,12 +187,20 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
   };
 
   return (
-    <article
+    <motion.article
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.22,
+        delay: Math.min(cardIndex, 11) * 0.022,
+        ease: [0.16, 1, 0.3, 1],
+      }}
+      whileHover={{ y: -2 }}
       onClick={() => onSelectImage(img)}
-      className={`group bg-white dark:bg-[#0E121B] border rounded-xl overflow-hidden transition-all duration-150 flex flex-col cursor-pointer ${
+      className={`group bg-white dark:bg-[#0E121B] border rounded-xl overflow-hidden transition-colors duration-150 flex flex-col cursor-pointer ${
         isSelected
           ? 'border-blue-600 ring-2 ring-blue-600/20 shadow-sm'
-          : 'border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-400 dark:hover:border-white/25 hover:-translate-y-0.5'
+          : 'border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-400 dark:hover:border-white/25'
       }`}
     >
       {/* Thumbnail Viewport */}
@@ -419,7 +428,7 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
           </div>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 });
 

@@ -6,6 +6,7 @@
  */
 
 import React, { useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Download, Sun, Moon, Command, ChevronRight, Image } from 'lucide-react';
 import { LocalEnginesPopover } from './LocalEnginesPopover';
 import { ExportPresetsPopover } from './ExportPresetsPopover';
@@ -113,9 +114,18 @@ export const Header: React.FC<HeaderProps> = ({
               FrameVault
             </button>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="font-medium text-slate-500 dark:text-slate-400 truncate">
-              {TAB_LABELS[activeTab]}
-            </span>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={activeTab}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                className="font-medium text-slate-500 dark:text-slate-400 truncate"
+              >
+                {TAB_LABELS[activeTab]}
+              </motion.span>
+            </AnimatePresence>
           </nav>
         </div>
 
@@ -139,14 +149,26 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="hidden sm:inline">Menu</span>
           </button>
 
-          <button
+          <motion.button
             type="button"
             onClick={onToggleTheme}
-            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-slate-600 hover:text-[#0F141F] dark:text-slate-400 dark:hover:text-white rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#131823] hover:bg-[#E7EBF2] dark:hover:bg-white/[0.08] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer shrink-0"
+            whileTap={{ scale: 0.92 }}
+            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-slate-600 hover:text-[#0F141F] dark:text-slate-400 dark:hover:text-white rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#131823] hover:bg-[#E7EBF2] dark:hover:bg-white/[0.08] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer shrink-0 overflow-hidden"
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
           >
-            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={theme}
+                initial={{ opacity: 0, rotate: -45, scale: 0.75 }}
+                animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                exit={{ opacity: 0, rotate: 45, scale: 0.75 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                className="inline-flex items-center justify-center"
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </motion.span>
+            </AnimatePresence>
+          </motion.button>
 
           <button
             type="button"
@@ -195,7 +217,11 @@ export const Header: React.FC<HeaderProps> = ({
             >
               {tab.label}
               {isActive && (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-600 dark:bg-blue-500" />
+                <motion.span
+                  layoutId="mobile-tab-underline"
+                  transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                  className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-600 dark:bg-blue-500"
+                />
               )}
             </button>
           );

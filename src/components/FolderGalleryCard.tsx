@@ -6,6 +6,7 @@
  */
 
 import React from 'react';
+import { motion } from 'motion/react';
 import { Check, Maximize2, Star } from 'lucide-react';
 import { FolderGalleryItem } from '../utils/folderGalleryLogic';
 import { formatBytesCompact } from '../utils/imageTransformLogic';
@@ -47,8 +48,16 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
         : '4 / 3';
 
     return (
-      <article
-        className={`${isMasonry ? 'break-inside-avoid ' : ''}group bg-white dark:bg-[#0E121B] border rounded-xl overflow-hidden transition-all duration-150 ${
+      <motion.article
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          duration: 0.22,
+          delay: Math.min(cardIndex, 11) * 0.024,
+          ease: [0.16, 1, 0.3, 1],
+        }}
+        whileHover={{ y: -2 }}
+        className={`${isMasonry ? 'break-inside-avoid ' : ''}group bg-white dark:bg-[#0E121B] border rounded-xl overflow-hidden transition-colors duration-150 ${
           isSelected
             ? 'border-blue-600 ring-2 ring-blue-600/25'
             : 'border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20'
@@ -118,12 +127,13 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
           </button>
 
           {/* Top-right favorite star toggle */}
-          <button
+          <motion.button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onToggleStar(item.id);
             }}
+            whileTap={{ scale: 0.85 }}
             aria-label={item.starred ? `Unstar ${item.filename}` : `Star ${item.filename}`}
             aria-pressed={item.starred}
             className={`absolute top-2.5 right-2.5 w-7 h-7 rounded-lg flex items-center justify-center backdrop-blur-xs transition-opacity cursor-pointer ${
@@ -132,8 +142,14 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
                 : 'bg-black/45 text-white/80 opacity-0 group-hover:opacity-100 hover:bg-black/65'
             }`}
           >
-            <Star className={`w-3.5 h-3.5 ${item.starred ? 'fill-white' : ''}`} />
-          </button>
+            <motion.span
+              animate={{ scale: item.starred ? [1, 1.28, 1] : 1 }}
+              transition={{ duration: 0.22 }}
+              className="inline-flex items-center justify-center"
+            >
+              <Star className={`w-3.5 h-3.5 ${item.starred ? 'fill-white' : ''}`} />
+            </motion.span>
+          </motion.button>
 
           {/* Subtle measured bottom hover bar (grid view) */}
           {!isMasonry && (
@@ -185,7 +201,7 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
             </div>
           </div>
         )}
-      </article>
+      </motion.article>
     );
   }
 );

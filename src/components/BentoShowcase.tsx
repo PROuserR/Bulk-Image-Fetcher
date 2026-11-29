@@ -79,9 +79,25 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
       </div>
 
       {/* Asymmetric Bento Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+      <motion.div
+        initial="hidden"
+        animate="show"
+        variants={{
+          hidden: {},
+          show: { transition: { staggerChildren: 0.045 } },
+        }}
+        className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-stretch"
+      >
         {/* Featured Tile 1 (Wide Visual): Color Grading, Filters & Cropping */}
-        <article className="md:col-span-7 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 group hover:-translate-y-0.5 transition-transform duration-200">
+        <motion.article
+          variants={{
+            hidden: { opacity: 0, y: 12 },
+            show: { opacity: 1, y: 0, transition: { duration: 0.24, ease: [0.16, 1, 0.3, 1] } },
+          }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.18 }}
+          className="md:col-span-7 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 group"
+        >
           <div className="sm:col-span-5 relative min-h-[210px] bg-[#0B0E14] overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -124,10 +140,18 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
               </button>
             </div>
           </div>
-        </article>
+        </motion.article>
 
         {/* Featured Tile 2: AI Vision, Portrait Filtering & Gemma 4 */}
-        <article className="md:col-span-5 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 group hover:-translate-y-0.5 transition-transform duration-200">
+        <motion.article
+          variants={{
+            hidden: { opacity: 0, y: 12 },
+            show: { opacity: 1, y: 0, transition: { duration: 0.24, ease: [0.16, 1, 0.3, 1] } },
+          }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.18 }}
+          className="md:col-span-5 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 group"
+        >
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
@@ -145,21 +169,21 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
                 src="/samples/humans/random_001.jpg"
                 alt="Portrait sample 1"
                 referrerPolicy="no-referrer"
-                className="w-10 h-12 rounded-lg object-cover border-2 border-white dark:border-[#0E121B] -rotate-6 shadow-xs bg-[#0B0E14]"
+                className="w-10 h-12 rounded-lg object-cover border-2 border-white dark:border-[#0E121B] -rotate-6 group-hover:-rotate-12 group-hover:-translate-x-1 transition-transform duration-300 ease-out shadow-xs bg-[#0B0E14]"
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/samples/humans/random_002.jpg"
                 alt="Portrait sample 2"
                 referrerPolicy="no-referrer"
-                className="w-10 h-12 rounded-lg object-cover border-2 border-white dark:border-[#0E121B] z-10 shadow-xs bg-[#0B0E14]"
+                className="w-10 h-12 rounded-lg object-cover border-2 border-white dark:border-[#0E121B] z-10 group-hover:-translate-y-0.5 transition-transform duration-300 ease-out shadow-xs bg-[#0B0E14]"
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/samples/humans/random_003.jpg"
                 alt="Portrait sample 3"
                 referrerPolicy="no-referrer"
-                className="w-10 h-12 rounded-lg object-cover border-2 border-white dark:border-[#0E121B] rotate-6 shadow-xs bg-[#0B0E14]"
+                className="w-10 h-12 rounded-lg object-cover border-2 border-white dark:border-[#0E121B] rotate-6 group-hover:rotate-12 group-hover:translate-x-1 transition-transform duration-300 ease-out shadow-xs bg-[#0B0E14]"
               />
             </div>
           </div>
@@ -186,10 +210,18 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
               <span>Face &amp; ID Sort</span>
             </button>
           </div>
-        </article>
+        </motion.article>
 
         {/* Bottom Row Tile 3: Animated GIF89a Synthesis */}
-        <article className="md:col-span-4 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 transition-transform duration-200">
+        <motion.article
+          variants={{
+            hidden: { opacity: 0, y: 12 },
+            show: { opacity: 1, y: 0, transition: { duration: 0.24, ease: [0.16, 1, 0.3, 1] } },
+          }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.18 }}
+          className="md:col-span-4 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between gap-4"
+        >
           <div>
             <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 dark:text-slate-500">
               <span>03. Motion Synthesis</span>
@@ -210,10 +242,18 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
             <span>Launch GIF89a Motion</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
-        </article>
+        </motion.article>
 
         {/* Bottom Row Tile 4: Instagram & Nested Crawling */}
-        <article className="md:col-span-4 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 transition-transform duration-200">
+        <motion.article
+          variants={{
+            hidden: { opacity: 0, y: 12 },
+            show: { opacity: 1, y: 0, transition: { duration: 0.24, ease: [0.16, 1, 0.3, 1] } },
+          }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.18 }}
+          className="md:col-span-4 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between gap-4"
+        >
           <div>
             <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 dark:text-slate-500">
               <span>04. Social &amp; Nested Crawl</span>
@@ -234,10 +274,18 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
             <span>Open Instagram Mode</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
-        </article>
+        </motion.article>
 
         {/* Bottom Row Tile 5: Harvester, Cache & Resumable Transfers */}
-        <article className="md:col-span-4 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 transition-transform duration-200">
+        <motion.article
+          variants={{
+            hidden: { opacity: 0, y: 12 },
+            show: { opacity: 1, y: 0, transition: { duration: 0.24, ease: [0.16, 1, 0.3, 1] } },
+          }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.18 }}
+          className="md:col-span-4 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between gap-4"
+        >
           <div>
             <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 dark:text-slate-500">
               <span>05. Relay &amp; Resumable Export</span>
@@ -264,8 +312,8 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
               <span>AI Ready</span>
             </span>
           </div>
-        </article>
-      </div>
+        </motion.article>
+      </motion.div>
     </motion.section>
   );
 };

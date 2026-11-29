@@ -6,7 +6,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import JSZip from 'jszip';
+import { motion } from 'motion/react';
 import {
   FolderOpen,
   ImagePlus,
@@ -22,7 +22,6 @@ import {
   Star,
   ZoomIn,
   ZoomOut,
-  Download,
   Crop,
   Wand2,
   Film,
@@ -31,12 +30,8 @@ import {
   Layers,
   Users,
   ScanFace,
-  ShieldCheck,
-  FolderDown,
   RotateCw,
-  SlidersHorizontal,
   Loader2,
-  FileArchive,
 } from 'lucide-react';
 import {
   FolderGalleryItem,
@@ -45,7 +40,6 @@ import {
   GallerySortDirection,
   GallerySortField,
   buildFolderFileSignature,
-  buildPresetAwareFolderArchivePaths,
   computeProgressiveRenderCount,
   extractAvailableFormats,
   extractImageFormat,
@@ -56,7 +50,6 @@ import {
   getGridColumnClasses,
   getMasonryColumnClasses,
   isSupportedGalleryImageFile,
-  shouldStoreArchiveEntry,
   sortFolderGalleryItems,
   summarizeSubfolders,
 } from '../utils/folderGalleryLogic';
@@ -65,21 +58,9 @@ import {
   extractDimensionsAndThumbnail,
   getCachedThumbnailMeta,
   registerLocalFolderBlob,
-  resolveFolderItemBlob,
 } from '../utils/folderThumbnailCache';
 import { setCachedImageBlob } from '../utils/clientImageCache';
-import { computeSha256Hex, formatSha256SumsText, type ChecksumEntry } from '../utils/checksumUtils';
-import { formatBytesCompact, type ResizeConfig } from '../utils/imageTransformLogic';
-import { processImageInBrowser } from '../utils/browserImageProcessor';
-import { triggerBlobDownload } from '../utils/downloader';
-import {
-  BATCH_EXPORT_PRESETS_EVENT,
-  type BatchExportPreset,
-  type BatchExportPresetsEventDetail,
-  exportPresetToOutputConfig,
-  formatPresetSummary,
-  getActiveExportPreset,
-} from '../utils/batchExportPresets';
+import { formatBytesCompact } from '../utils/imageTransformLogic';
 import {
   loadCustomLlmSettings,
   usesCustomEndpointLlm,
@@ -103,16 +84,6 @@ import bentoPrismImg from '../assets/images/bento_prism_grading_1795633735516.jp
 import studioDarkroomImg from '../assets/images/studio_hero_darkroom_1795110056551.jpg';
 import studioLensImg from '../assets/images/studio_bento_lens_1795110057979.jpg';
 
-const DEFAULT_ORIGINAL_RESIZE: ResizeConfig = {
-  mode: 'original',
-  width: 1920,
-  height: 1080,
-  maxEdge: 1600,
-  percent: 100,
-  lockAspect: true,
-  fit: 'cover',
-};
-
 interface FolderGalleryStudioProps {
   onNotify?: (msg: string) => void;
   onSendToCropResize?: (images: ScrapedImage[]) => void;
@@ -122,11 +93,6 @@ interface FolderGalleryStudioProps {
   onSendToGemmaCaptioner?: (images: ScrapedImage[]) => void;
   onSendToImageGen?: (image: ScrapedImage) => void;
   onStageInTray?: (images: ScrapedImage[]) => void;
-  onOpenChecksumVerifier?: (
-    images: ScrapedImage[],
-    initialEntries?: ChecksumEntry[],
-    initialTab?: 'manifest' | 'verify'
-  ) => void;
 }
 
 interface DropFileWithPath {
@@ -316,23 +282,11 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   onSendToGemmaCaptioner,
   onSendToImageGen,
   onStageInTray,
-  onOpenChecksumVerifier,
 }) => {
   const [items, setItems] = useState<FolderGalleryItem[]>([]);
   const [folderName, setFolderName] = useState<string>('');
   const [isReadingFolder, setIsReadingFolder] = useState<boolean>(false);
   const [isDragActive, setIsDragActive] = useState<boolean>(false);
-  const [isZipping, setIsZipping] = useState<boolean>(false);
-  const [isSavingToFolder, setIsSavingToFolder] = useState<boolean>(false);
-  const [exportProgressText, setExportProgressText] = useState<string | null>(null);
-
-  // Batch Export Presets
-  const [activePreset, setActivePreset] = useState<BatchExportPreset | null>(() =>
-    getActiveExportPreset()
-  );
-  const [applyActivePreset, setApplyActivePreset] = useState<boolean>(() =>
-    Boolean(getActiveExportPreset())
-  );
 
   // Gallery View, Zoom & Sort State
   const [layoutMode, setLayoutMode] = useState<GalleryLayoutMode>('grid');
@@ -364,23 +318,6 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   const objectUrlsRef = useRef<string[]>([]);
   const ingestGenerationRef = useRef<number>(0);
   const faceScanAbortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    const onPresetsChanged = (event: Event) => {
-      const detail = (event as CustomEvent<BatchExportPresetsEventDetail>).detail;
-      const nextActive = detail?.activePreset ?? null;
-      setActivePreset(nextActive);
-      if (nextActive) {
-        setApplyActivePreset(true);
-      } else {
-        setApplyActivePreset(false);
-      }
-    };
-    window.addEventListener(BATCH_EXPORT_PRESETS_EVENT, onPresetsChanged);
-    return () => {
-      window.removeEventListener(BATCH_EXPORT_PRESETS_EVENT, onPresetsChanged);
-    };
-  }, []);
 
   const revokeStoredObjectUrls = useCallback(() => {
     for (const url of objectUrlsRef.current) {
@@ -956,260 +893,6 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
     }
   };
 
-  const prepareTargetBlobs = useCallback(
-    async (
-      targets: FolderGalleryItem[],
-      onStep?: (done: number, total: number) => void
-    ): Promise<Array<{ item: FolderGalleryItem; targetPath: string; blob: Blob; sha256: string }>> => {
-      const activeToApply = applyActivePreset && activePreset ? activePreset : null;
-      const outputConfig = activeToApply ? exportPresetToOutputConfig(activeToApply) : null;
-      const resizeConfig = activeToApply ? activeToApply.resize : null;
-      const targetPaths = buildPresetAwareFolderArchivePaths(targets, {
-        outputConfig,
-        resize: resizeConfig,
-      });
-
-      const results: Array<{
-        item: FolderGalleryItem;
-        targetPath: string;
-        blob: Blob;
-        sha256: string;
-      } | null> = new Array(targets.length).fill(null);
-
-      let cursor = 0;
-      let done = 0;
-      const workerCount = Math.min(4, targets.length);
-
-      await Promise.all(
-        Array.from({ length: workerCount }, async () => {
-          while (true) {
-            const idx = cursor++;
-            if (idx >= targets.length) break;
-            const it = targets[idx];
-            const targetPath = targetPaths[idx];
-            try {
-              const needsTransform =
-                Boolean(
-                  activeToApply &&
-                    (activeToApply.outputFormat !== 'keep' ||
-                      activeToApply.resize.mode !== 'original')
-                ) || it.rotationDeg % 360 !== 0;
-
-              let finalBlob: Blob | null = null;
-              if (needsTransform) {
-                const processed = await processImageInBrowser(it.previewUrl, it.filename, {
-                  cropEnabled: false,
-                  resize: resizeConfig || DEFAULT_ORIGINAL_RESIZE,
-                  output: outputConfig || {
-                    format: 'keep',
-                    quality: 92,
-                    suffix: '',
-                    preserveSubfolders: true,
-                  },
-                  rotationDeg: it.rotationDeg,
-                });
-                finalBlob = processed.blob;
-              } else {
-                finalBlob = await resolveFolderItemBlob(it.id, it.previewUrl);
-                if (finalBlob && finalBlob.size > 0) {
-                  setCachedImageBlob(it.previewUrl, finalBlob);
-                }
-              }
-
-              if (finalBlob && finalBlob.size > 0) {
-                const sha256 = await computeSha256Hex(finalBlob).catch(() => '');
-                results[idx] = { item: it, targetPath, blob: finalBlob, sha256 };
-              }
-            } catch {
-              // skip unreadable item
-            } finally {
-              done++;
-              onStep?.(done, targets.length);
-            }
-          }
-        })
-      );
-
-      return results.filter(
-        (r): r is { item: FolderGalleryItem; targetPath: string; blob: Blob; sha256: string } =>
-          r !== null
-      );
-    },
-    [activePreset, applyActivePreset]
-  );
-
-  const handleDownloadArchive = async () => {
-    if (actionTargets.length === 0 || isZipping) return;
-    setIsZipping(true);
-    setExportProgressText(`Preparing 0/${actionTargets.length} images...`);
-
-    try {
-      const prepared = await prepareTargetBlobs(actionTargets, (done, total) => {
-        setExportProgressText(`Preparing ${done}/${total} images...`);
-      });
-
-      if (prepared.length === 0) {
-        onNotify?.('No readable images found to package.');
-        return;
-      }
-
-      const safeFolder = (folderName || 'folder_gallery').replace(/[^a-zA-Z0-9_-]+/g, '_');
-
-      setExportProgressText(`Packaging ${prepared.length} files into .ZIP...`);
-      const zip = new JSZip();
-      const checksumEntries: ChecksumEntry[] = [];
-      for (const entry of prepared) {
-        zip.file(entry.targetPath, entry.blob, {
-          compression: shouldStoreArchiveEntry(entry.targetPath) ? 'STORE' : 'DEFLATE',
-        });
-        if (entry.sha256) {
-          const baseName = entry.targetPath.includes('/')
-            ? entry.targetPath.slice(entry.targetPath.lastIndexOf('/') + 1)
-            : entry.targetPath;
-          checksumEntries.push({
-            id: entry.item.id,
-            filename: baseName,
-            relativePath: entry.targetPath,
-            sha256: entry.sha256,
-            bytes: entry.blob.size,
-          });
-        }
-      }
-
-      const zipFilename = `${safeFolder}_${prepared.length}img.zip`;
-      if (checksumEntries.length > 0) {
-        const manifestText = formatSha256SumsText(checksumEntries, [
-          `FrameVault Folder Gallery Archive (${zipFilename})`,
-          `Images included: ${checksumEntries.length} of ${actionTargets.length}`,
-          `Verify after extraction with: sha256sum -c SHA256SUMS.txt`,
-        ]);
-        zip.file('SHA256SUMS.txt', manifestText, { compression: 'DEFLATE' });
-      }
-
-      const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-      triggerBlobDownload(zipBlob, zipFilename);
-      onNotify?.(
-        `Downloaded ${prepared.length} images + SHA256SUMS.txt as .ZIP archive${
-          applyActivePreset && activePreset ? ` (${activePreset.name})` : ''
-        }.`
-      );
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Could not build archive.';
-      onNotify?.(msg);
-    } finally {
-      setIsZipping(false);
-      setExportProgressText(null);
-    }
-  };
-
-  const handleSaveToFolder = async () => {
-    if (actionTargets.length === 0 || isSavingToFolder || isZipping) return;
-
-    let directoryHandle: any = null;
-    if (typeof (window as any).showDirectoryPicker === 'function') {
-      try {
-        directoryHandle = await (window as any).showDirectoryPicker({ mode: 'readwrite' });
-      } catch (err: any) {
-        if (err?.name === 'AbortError') return;
-      }
-    }
-
-    setIsSavingToFolder(true);
-    setExportProgressText(`Exporting 0/${actionTargets.length} images...`);
-
-    try {
-      const prepared = await prepareTargetBlobs(actionTargets, (done, total) => {
-        setExportProgressText(`Processing ${done}/${total} images...`);
-      });
-
-      if (prepared.length === 0) {
-        onNotify?.('No readable images found to export.');
-        return;
-      }
-
-      const checksumEntries: ChecksumEntry[] = [];
-      for (let i = 0; i < prepared.length; i++) {
-        const entry = prepared[i];
-        setExportProgressText(`Writing ${i + 1}/${prepared.length}...`);
-
-        if (directoryHandle) {
-          const segments = entry.targetPath.split('/').filter(Boolean);
-          const fileName = segments.pop() || entry.item.filename;
-          let targetDir = directoryHandle;
-          for (const seg of segments) {
-            targetDir = await targetDir.getDirectoryHandle(seg, { create: true });
-          }
-          const fileHandle = await targetDir.getFileHandle(fileName, { create: true });
-          const writable = await fileHandle.createWritable();
-          await writable.write(entry.blob);
-          await writable.close();
-        } else {
-          const baseName = entry.targetPath.includes('/')
-            ? entry.targetPath.slice(entry.targetPath.lastIndexOf('/') + 1)
-            : entry.targetPath;
-          triggerBlobDownload(entry.blob, baseName);
-        }
-
-        if (entry.sha256) {
-          const baseName = entry.targetPath.includes('/')
-            ? entry.targetPath.slice(entry.targetPath.lastIndexOf('/') + 1)
-            : entry.targetPath;
-          checksumEntries.push({
-            id: entry.item.id,
-            filename: baseName,
-            relativePath: entry.targetPath,
-            sha256: entry.sha256,
-            bytes: entry.blob.size,
-          });
-        }
-      }
-
-      if (directoryHandle && checksumEntries.length > 0) {
-        try {
-          const sumsText = formatSha256SumsText(checksumEntries, [
-            `FrameVault Folder Export Checksums (${folderName || 'Folder Gallery'})`,
-            `Exported: ${checksumEntries.length} images`,
-            `Verify locally with: sha256sum -c SHA256SUMS.txt`,
-          ]);
-          const sumsHandle = await directoryHandle.getFileHandle('SHA256SUMS.txt', {
-            create: true,
-          });
-          const writable = await sumsHandle.createWritable();
-          await writable.write(new Blob([sumsText], { type: 'text/plain;charset=utf-8' }));
-          await writable.close();
-        } catch {
-          // ignore if sidecar cannot be written
-        }
-      }
-
-      onNotify?.(
-        directoryHandle
-          ? `Saved ${prepared.length} image(s) + SHA256SUMS.txt directly to folder.`
-          : `Downloaded ${prepared.length} image(s) directly to your device.`
-      );
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Folder export failed.';
-      onNotify?.(msg);
-    } finally {
-      setIsSavingToFolder(false);
-      setExportProgressText(null);
-    }
-  };
-
-  const handleOpenChecksums = async () => {
-    if (!onOpenChecksumVerifier || actionTargets.length === 0) return;
-    // Warm local blobs in memory cache so ChecksumVerifierModal resolves blob:/sample URLs at 0ms
-    await Promise.all(
-      actionTargets.slice(0, 60).map(async (it) => {
-        const blob = await resolveFolderItemBlob(it.id, it.previewUrl).catch(() => null);
-        if (blob && blob.size > 0) {
-          setCachedImageBlob(it.previewUrl, blob);
-        }
-      })
-    );
-    onOpenChecksumVerifier(toScrapedImages(actionTargets), undefined, 'manifest');
-  };
-
   return (
     <section
       aria-label="Local Folder Gallery Studio"
@@ -1316,7 +999,9 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
 
       {/* Empty Folder Intake Dropzone */}
       {items.length === 0 && (
-        <div
+        <motion.div
+          animate={{ scale: isDragActive ? 1.012 : 1 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 28 }}
           className={`bg-white dark:bg-[#0E121B] border-2 border-dashed rounded-2xl p-10 sm:p-14 text-center transition-colors ${
             isDragActive
               ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/20'
@@ -1324,9 +1009,16 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
           }`}
         >
           <div className="max-w-lg mx-auto space-y-4">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#EEF1F6] dark:bg-white/[0.06] flex items-center justify-center text-blue-600 dark:text-blue-400">
+            <motion.div
+              animate={{
+                y: isDragActive ? -4 : 0,
+                scale: isDragActive ? 1.08 : 1,
+              }}
+              transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+              className="w-12 h-12 mx-auto rounded-2xl bg-[#EEF1F6] dark:bg-white/[0.06] flex items-center justify-center text-blue-600 dark:text-blue-400"
+            >
               <FolderOpen className="w-6 h-6" />
-            </div>
+            </motion.div>
             <div className="space-y-1.5">
               <h2 className="font-display text-lg font-bold text-[#0F141F] dark:text-[#F3F6FA]">
                 Drop a folder here or pick a directory
@@ -1354,7 +1046,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* Gallery Controls Bar & Views */}
@@ -1607,14 +1299,21 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                         type="button"
                         onClick={() => setLayoutMode(id)}
                         aria-pressed={active}
-                        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                        className={`relative inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                           active
-                            ? 'bg-white dark:bg-[#182030] text-[#0F141F] dark:text-white shadow-xs'
+                            ? 'text-[#0F141F] dark:text-white'
                             : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-slate-200'
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">{label}</span>
+                        {active && (
+                          <motion.span
+                            layoutId="folder-layout-mode"
+                            transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                            className="absolute inset-0 rounded-lg bg-white dark:bg-[#182030] shadow-xs"
+                          />
+                        )}
+                        <Icon className="relative z-10 w-3.5 h-3.5" />
+                        <span className="relative z-10 hidden sm:inline">{label}</span>
                       </button>
                     );
                   })}
@@ -1622,8 +1321,8 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
               </div>
             </div>
 
-            {/* Row 2: Batch Selection, Quick Edits & Export Presets */}
-            <div className="pt-2.5 border-t border-[#DCE1EB]/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
+            {/* Row 2: Batch Selection, Quick Preview Actions & Studio Handoff */}
+            <div className="pt-2.5 border-t border-[#DCE1EB]/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -1651,7 +1350,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                 )}
 
                 {actionTargets.length > 0 && (
-                  <div className="inline-flex items-center gap-1 pl-1 border-l border-[#DCE1EB] dark:border-white/[0.1]">
+                  <div className="inline-flex items-center gap-1 pl-2 border-l border-[#DCE1EB] dark:border-white/[0.1]">
                     <button
                       type="button"
                       onClick={handleBatchStarSelected}
@@ -1672,83 +1371,12 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     </button>
                   </div>
                 )}
-
-                {activePreset && (
-                  <button
-                    type="button"
-                    onClick={() => setApplyActivePreset((v) => !v)}
-                    aria-pressed={applyActivePreset}
-                    title={`Toggle applying active Batch Export Preset (${formatPresetSummary(activePreset)})`}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                      applyActivePreset
-                        ? 'bg-blue-600/12 border-blue-600/40 text-blue-700 dark:text-blue-300'
-                        : 'bg-[#F4F6F9] dark:bg-white/[0.04] border-[#DCE1EB] dark:border-white/[0.08] text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    <SlidersHorizontal className="w-3 h-3" />
-                    <span className="truncate max-w-[180px]">
-                      Preset: {activePreset.name}
-                    </span>
-                  </button>
-                )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                {/* Export Actions */}
-                <button
-                  type="button"
-                  onClick={handleDownloadArchive}
-                  disabled={actionTargets.length === 0 || isZipping || isSavingToFolder}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-50 text-white font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  {isZipping ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <FileArchive className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {isZipping
-                      ? exportProgressText || 'Packaging...'
-                      : `Download .ZIP (${actionTargets.length})`}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSaveToFolder}
-                  disabled={actionTargets.length === 0 || isSavingToFolder || isZipping}
-                  title="Save images and SHA256SUMS.txt directly to a chosen output folder"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-                >
-                  {isSavingToFolder ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 dark:text-blue-400" />
-                  ) : (
-                    <FolderDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  )}
-                  <span>Save Folder</span>
-                </button>
-
-                {onOpenChecksumVerifier && (
-                  <button
-                    type="button"
-                    onClick={handleOpenChecksums}
-                    disabled={actionTargets.length === 0}
-                    title="Verify file integrity and export SHA256SUMS.txt manifest"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>Checksums</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Row 3: Cross-Studio Pipeline Routing */}
-            <div className="pt-2 border-t border-[#DCE1EB]/70 dark:border-white/[0.05] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                Send {selectedIds.size > 0 ? `${actionTargets.length} selected` : `all ${actionTargets.length} visible`} to studio:
-              </span>
               <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">
+                  Send {selectedIds.size > 0 ? `${actionTargets.length} selected` : `all ${actionTargets.length} visible`} to studio:
+                </span>
                 {onStageInTray && (
                   <button
                     type="button"

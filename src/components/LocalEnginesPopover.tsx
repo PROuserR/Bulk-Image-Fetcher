@@ -6,6 +6,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckCircle2,
   Cloud,
@@ -274,12 +275,19 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
         <span className="hidden sm:inline">AI Engines</span>
       </button>
 
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label="Online and Local AI Engines"
-          className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-14 sm:top-11 z-50 sm:w-[480px] max-h-[82vh] overflow-y-auto bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.12] rounded-2xl shadow-2xl p-4 space-y-4 animate-fadeIn"
-        >
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="local-engines-popover"
+            role="dialog"
+            aria-label="Online and Local AI Engines"
+            initial={{ opacity: 0, y: -6, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.96 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            style={{ transformOrigin: 'top right' }}
+            className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-14 sm:top-11 z-50 sm:w-[480px] max-h-[82vh] overflow-y-auto bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.12] rounded-2xl shadow-2xl p-4 space-y-4"
+          >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DCE1EB] dark:border-white/[0.08]">
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -617,8 +625,9 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
               Online Gemini uses server-side cloud AI; local &amp; LAN URLs connect directly offline.
             </span>
           </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

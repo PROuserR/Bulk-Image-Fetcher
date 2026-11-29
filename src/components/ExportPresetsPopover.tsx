@@ -6,6 +6,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BookmarkCheck,
   Check,
@@ -252,12 +253,19 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
         <span className="hidden sm:inline lg:hidden">Presets</span>
       </button>
 
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label="Batch Export Presets"
-          className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-14 sm:top-11 z-50 sm:w-[460px] max-h-[84vh] overflow-y-auto bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.12] rounded-2xl shadow-2xl p-4 space-y-4 animate-fadeIn"
-        >
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="export-presets-popover"
+            role="dialog"
+            aria-label="Batch Export Presets"
+            initial={{ opacity: 0, y: -6, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.96 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            style={{ transformOrigin: 'top right' }}
+            className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-14 sm:top-11 z-50 sm:w-[460px] max-h-[84vh] overflow-y-auto bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.12] rounded-2xl shadow-2xl p-4 space-y-4"
+          >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DCE1EB] dark:border-white/[0.08]">
             <div className="flex items-center gap-2">
@@ -664,8 +672,9 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
               </p>
             </div>
           )}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

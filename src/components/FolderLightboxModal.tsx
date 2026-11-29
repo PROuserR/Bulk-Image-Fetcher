@@ -6,19 +6,19 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   X,
   ChevronLeft,
   ChevronRight,
   ZoomIn,
   ZoomOut,
-  Maximize,
   RotateCw,
   Star,
   Play,
   Pause,
   Info,
-  Download,
   FolderOpen,
   Crop,
   Wand2,
@@ -37,9 +37,6 @@ import {
   formatMegapixels,
 } from '../utils/folderGalleryLogic';
 import { formatBytesCompact } from '../utils/imageTransformLogic';
-import { processImageInBrowser } from '../utils/browserImageProcessor';
-import { triggerBlobDownload } from '../utils/downloader';
-import { resolveFolderItemBlob } from '../utils/folderThumbnailCache';
 import type { FaceScanResult } from '../utils/scraperLogic';
 
 interface FolderLightboxModalProps {
@@ -182,8 +179,6 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  if (!item) return null;
-
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.15 : 0.87;
@@ -243,56 +238,20 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
     }
   };
 
-  const handleDownloadCurrent = async () => {
-    try {
-      if (item.rotationDeg % 360 !== 0) {
-        const processed = await processImageInBrowser(item.previewUrl, item.filename, {
-          cropEnabled: false,
-          resize: {
-            mode: 'original',
-            width: item.width || 1920,
-            height: item.height || 1080,
-            maxEdge: 1600,
-            percent: 100,
-            lockAspect: true,
-            fit: 'cover',
-          },
-          output: {
-            format: 'keep',
-            quality: 94,
-            suffix: '',
-            preserveSubfolders: false,
-          },
-          rotationDeg: item.rotationDeg,
-        });
-        triggerBlobDownload(processed.blob, item.filename);
-        return;
-      }
-
-      const cachedOrLocalBlob = await resolveFolderItemBlob(item.id, item.previewUrl);
-      if (cachedOrLocalBlob) {
-        triggerBlobDownload(cachedOrLocalBlob, item.filename);
-        return;
-      }
-      const a = document.createElement('a');
-      a.href = item.previewUrl;
-      a.download = item.filename;
-      a.click();
-    } catch {
-      const a = document.createElement('a');
-      a.href = item.previewUrl;
-      a.download = item.filename;
-      a.click();
-    }
-  };
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Image viewer: ${item.filename}`}
-      className="fixed inset-0 z-50 bg-[#07090E]/95 backdrop-blur-md flex flex-col text-[#F3F6FA] select-none"
-    >
+  const modalContent = (
+    <AnimatePresence>
+      {item && (
+        <motion.div
+          key="folder-lightbox-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Image viewer: ${item.filename}`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 bg-[#07090E]/95 backdrop-blur-md flex flex-col text-[#F3F6FA] select-none"
+        >
       {/* Top Bar */}
       <header className="h-14 px-4 sm:px-6 border-b border-white/[0.08] flex items-center justify-between gap-4 shrink-0 bg-[#0A0D14]/90">
         <div className="min-w-0 flex items-center gap-3">
@@ -416,16 +375,6 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
 
           <button
             type="button"
-            onClick={handleDownloadCurrent}
-            aria-label={`Download ${item.filename}`}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Download</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onClose}
             aria-label="Close gallery lightbox"
             className="p-2 rounded-lg bg-white/[0.05] border border-white/[0.08] text-slate-300 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
@@ -449,19 +398,30 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
             zoom > 1.01 ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
           }`}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={item.previewUrl}
-            alt={item.filename}
-            referrerPolicy="no-referrer"
-            draggable={false}
-            style={{
-              transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom}) rotate(${item.rotationDeg}deg)`,
-            }}
-            className={`max-w-full max-h-full object-contain rounded shadow-2xl pointer-events-none ${
-              isDragging ? '' : 'transition-transform duration-150 ease-out'
-            }`}
-          />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={item.id}
+              initial={{ opacity: 0, scale: 0.985 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.985 }}
+              transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+              className="max-w-full max-h-full flex items-center justify-center pointer-events-none"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={item.previewUrl}
+                alt={item.filename}
+                referrerPolicy="no-referrer"
+                draggable={false}
+                style={{
+                  transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom}) rotate(${item.rotationDeg}deg)`,
+                }}
+                className={`max-w-full max-h-full object-contain rounded shadow-2xl pointer-events-none ${
+                  isDragging ? '' : 'transition-transform duration-150 ease-out'
+                }`}
+              />
+            </motion.div>
+          </AnimatePresence>
 
           {/* Prev / Next Overlay Navigation */}
           {items.length > 1 && (
@@ -601,11 +561,17 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
         </div>
 
         {/* Collapsible Right Metadata Sidebar */}
-        {showInfo && (
-          <aside
-            aria-label="Image details inspector"
-            className="w-72 sm:w-80 bg-[#0E121B] border-l border-white/[0.08] p-5 overflow-y-auto space-y-5 shrink-0"
-          >
+        <AnimatePresence initial={false}>
+          {showInfo && (
+            <motion.aside
+              key="folder-lightbox-info"
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 24 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              aria-label="Image details inspector"
+              className="w-72 sm:w-80 bg-[#0E121B] border-l border-white/[0.08] p-5 overflow-y-auto space-y-5 shrink-0"
+            >
             <div>
               <div className="text-[11px] font-semibold tracking-wide text-slate-400 mb-3">
                 File Details
@@ -777,8 +743,9 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
               <div>← / → · Previous / Next</div>
               <div>R · Rotate · F · Favorite</div>
             </div>
-          </aside>
-        )}
+            </motion.aside>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Bottom Thumbnail Filmstrip */}
@@ -815,6 +782,14 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
           })}
         </div>
       )}
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
+
+  if (typeof document === 'undefined') {
+    return modalContent;
+  }
+
+  return createPortal(modalContent, document.body);
 };

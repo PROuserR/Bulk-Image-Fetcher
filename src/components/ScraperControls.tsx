@@ -6,6 +6,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
 import {
   Search,
   Loader2,
@@ -279,14 +280,21 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
               aria-selected={mode === 'url'}
               onClick={() => setMode('url')}
               onKeyDown={handleModeTabKeyDown}
-              className={`flex items-center justify-center sm:justify-start gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative flex items-center justify-center sm:justify-start gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 mode === 'url'
-                  ? 'bg-white dark:bg-[#171C28] text-[#0F141F] dark:text-[#F3F6FA] shadow-xs'
+                  ? 'text-[#0F141F] dark:text-[#F3F6FA]'
                   : 'text-slate-600 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-slate-200'
               }`}
             >
-              <Globe className="w-3.5 h-3.5 shrink-0" />
-              <span>Webpage URL</span>
+              {mode === 'url' && (
+                <motion.span
+                  layoutId="capture-mode-pill"
+                  transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                  className="absolute inset-0 rounded-lg bg-white dark:bg-[#171C28] shadow-xs"
+                />
+              )}
+              <Globe className="relative z-10 w-3.5 h-3.5 shrink-0" />
+              <span className="relative z-10">Webpage URL</span>
             </button>
 
             <button
@@ -295,14 +303,21 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
               aria-selected={mode === 'nested'}
               onClick={() => setMode('nested')}
               onKeyDown={handleModeTabKeyDown}
-              className={`flex items-center justify-center sm:justify-start gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative flex items-center justify-center sm:justify-start gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 mode === 'nested'
-                  ? 'bg-white dark:bg-[#171C28] text-[#0F141F] dark:text-[#F3F6FA] shadow-xs'
+                  ? 'text-[#0F141F] dark:text-[#F3F6FA]'
                   : 'text-slate-600 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-slate-200'
               }`}
             >
-              <FolderTree className="w-3.5 h-3.5 shrink-0" />
-              <span>Nested Galleries</span>
+              {mode === 'nested' && (
+                <motion.span
+                  layoutId="capture-mode-pill"
+                  transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                  className="absolute inset-0 rounded-lg bg-white dark:bg-[#171C28] shadow-xs"
+                />
+              )}
+              <FolderTree className="relative z-10 w-3.5 h-3.5 shrink-0" />
+              <span className="relative z-10">Nested Galleries</span>
             </button>
 
             <button
@@ -311,16 +326,23 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
               aria-selected={mode === 'instagram'}
               onClick={() => setMode('instagram')}
               onKeyDown={handleModeTabKeyDown}
-              className={`flex items-center justify-center sm:justify-start gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative flex items-center justify-center sm:justify-start gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 mode === 'instagram'
-                  ? 'bg-white dark:bg-[#171C28] text-[#0F141F] dark:text-[#F3F6FA] shadow-xs'
+                  ? 'text-[#0F141F] dark:text-[#F3F6FA]'
                   : instagramLoginRequired
                     ? 'text-amber-700 dark:text-amber-400 font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-slate-200'
               }`}
             >
-              <Instagram className="w-3.5 h-3.5 shrink-0" />
-              <span>Instagram Profile</span>
+              {mode === 'instagram' && (
+                <motion.span
+                  layoutId="capture-mode-pill"
+                  transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                  className="absolute inset-0 rounded-lg bg-white dark:bg-[#171C28] shadow-xs"
+                />
+              )}
+              <Instagram className="relative z-10 w-3.5 h-3.5 shrink-0" />
+              <span className="relative z-10">Instagram Profile</span>
             </button>
 
             <button
@@ -329,16 +351,23 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
               aria-selected={mode === 'harvester'}
               onClick={() => setMode('harvester')}
               onKeyDown={handleModeTabKeyDown}
-              className={`flex items-center justify-center sm:justify-start gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative flex items-center justify-center sm:justify-start gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 mode === 'harvester'
-                  ? 'bg-white dark:bg-[#171C28] text-[#0F141F] dark:text-[#F3F6FA] shadow-xs'
+                  ? 'text-[#0F141F] dark:text-[#F3F6FA]'
                   : geoBlocked
                     ? 'text-amber-700 dark:text-amber-400 font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-slate-200'
               }`}
             >
-              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-              <span>Open-Tab Harvester</span>
+              {mode === 'harvester' && (
+                <motion.span
+                  layoutId="capture-mode-pill"
+                  transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                  className="absolute inset-0 rounded-lg bg-white dark:bg-[#171C28] shadow-xs"
+                />
+              )}
+              <ShieldAlert className="relative z-10 w-3.5 h-3.5 shrink-0" />
+              <span className="relative z-10">Open-Tab Harvester</span>
             </button>
 
             <button
@@ -347,14 +376,21 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
               aria-selected={mode === 'paste'}
               onClick={() => setMode('paste')}
               onKeyDown={handleModeTabKeyDown}
-              className={`flex items-center justify-center sm:justify-start gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative flex items-center justify-center sm:justify-start gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 mode === 'paste'
-                  ? 'bg-white dark:bg-[#171C28] text-[#0F141F] dark:text-[#F3F6FA] shadow-xs'
+                  ? 'text-[#0F141F] dark:text-[#F3F6FA]'
                   : 'text-slate-600 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-slate-200'
               }`}
             >
-              <Code className="w-3.5 h-3.5 shrink-0" />
-              <span>Paste HTML</span>
+              {mode === 'paste' && (
+                <motion.span
+                  layoutId="capture-mode-pill"
+                  transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                  className="absolute inset-0 rounded-lg bg-white dark:bg-[#171C28] shadow-xs"
+                />
+              )}
+              <Code className="relative z-10 w-3.5 h-3.5 shrink-0" />
+              <span className="relative z-10">Paste HTML</span>
             </button>
           </div>
         </div>

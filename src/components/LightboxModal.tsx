@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   X,
   Download,
@@ -98,10 +99,8 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
     }
   }, [image]);
 
-  if (!image) return null;
-
-  const activeFullSrc = candidateUrls[candidateIdx] || image.fullUrl;
-  const displayedSrc = showComparison ? image.thumbnailUrl : activeFullSrc;
+  const activeFullSrc = image ? candidateUrls[candidateIdx] || image.fullUrl : '';
+  const displayedSrc = image ? (showComparison ? image.thumbnailUrl : activeFullSrc) : '';
 
   const advanceFallback = () => {
     if (!showComparison && candidateIdx + 1 < candidateUrls.length) {
@@ -113,25 +112,41 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   };
 
   const handleCopyUrl = () => {
+    if (!image) return;
     navigator.clipboard.writeText(image.fullUrl);
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);
   };
 
-  const currentIndex = images.findIndex((img) => img.id === image.id);
-  const displayWidth = naturalDimensions?.width || image.width;
-  const displayHeight = naturalDimensions?.height || image.height;
-  const displayTier = displayWidth && displayHeight ? classifyResolution(displayWidth, displayHeight) : image.resolutionTier;
+  const currentIndex = image ? images.findIndex((img) => img.id === image.id) : -1;
+  const displayWidth = naturalDimensions?.width || image?.width;
+  const displayHeight = naturalDimensions?.height || image?.height;
+  const displayTier =
+    displayWidth && displayHeight
+      ? classifyResolution(displayWidth, displayHeight)
+      : image?.resolutionTier || 'medium';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-zinc-950/85 backdrop-blur-md animate-fadeIn"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl transition-colors"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {image && (
+        <motion.div
+          key="capture-lightbox-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-zinc-950/85 backdrop-blur-md"
+          onClick={onClose}
+        >
+          <motion.div
+            key="capture-lightbox-dialog"
+            initial={{ opacity: 0, y: 10, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.97 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl transition-colors"
+            onClick={(e) => e.stopPropagation()}
+          >
         {/* Modal Top Bar */}
         <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -443,7 +458,9 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

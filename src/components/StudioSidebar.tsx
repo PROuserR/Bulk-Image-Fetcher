@@ -6,6 +6,7 @@
  */
 
 import React from 'react';
+import { motion } from 'motion/react';
 import {
   Globe,
   Images,
@@ -175,9 +176,12 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
 
       {/* Quick Command Palette Trigger */}
       <div className="px-3.5 pt-3.5 pb-2">
-        <button
+        <motion.button
           type="button"
           onClick={onOpenCommandPalette}
+          whileHover={{ scale: 1.01 }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ duration: 0.12 }}
           className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.04] border border-[#DCE1EB] dark:border-white/[0.08] text-xs text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/20 transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-2 truncate">
@@ -187,7 +191,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           <kbd className="font-mono text-[10px] text-slate-400 dark:text-slate-500 shrink-0">
             ⌘K
           </kbd>
-        </button>
+        </motion.button>
       </div>
 
       {/* Grouped Navigation Rail */}
@@ -208,7 +212,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
                 return (
-                  <button
+                  <motion.button
                     key={item.id}
                     type="button"
                     role="tab"
@@ -218,17 +222,28 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                     onClick={() => onSelectTab(item.id)}
                     onMouseEnter={() => onPrefetchTab?.(item.id)}
                     onFocus={() => onPrefetchTab?.(item.id)}
-                    className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${isActive
-                      ? 'bg-[#F4F6F9] dark:bg-[#131823] text-[#0F141F] dark:text-white border border-[#DCE1EB] dark:border-white/[0.12]'
-                      : 'text-slate-600 dark:text-slate-400 border border-transparent hover:bg-[#F4F6F9]/75 dark:hover:bg-white/[0.04] hover:text-[#0F141F] dark:hover:text-slate-100'
-                      }`}
+                    whileTap={{ scale: 0.985 }}
+                    transition={{ duration: 0.1 }}
+                    className={`relative w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                      isActive
+                        ? 'text-[#0F141F] dark:text-white'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-[#F4F6F9]/75 dark:hover:bg-white/[0.04] hover:text-[#0F141F] dark:hover:text-slate-100'
+                    }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    {isActive && (
+                      <motion.span
+                        layoutId="studio-rail-active-bg"
+                        transition={{ type: 'spring', stiffness: 460, damping: 36, mass: 0.85 }}
+                        className="absolute inset-0 rounded-xl bg-[#F4F6F9] dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.12] pointer-events-none"
+                      />
+                    )}
+                    <div className="relative z-10 flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${isActive
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-[#EEF1F6] dark:bg-white/[0.06] text-slate-600 dark:text-slate-400'
-                          }`}
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors duration-150 ${
+                          isActive
+                            ? 'bg-blue-600 text-white shadow-xs'
+                            : 'bg-[#EEF1F6] dark:bg-white/[0.06] text-slate-600 dark:text-slate-400'
+                        }`}
                       >
                         <Icon className="w-3.5 h-3.5" />
                       </span>
@@ -242,10 +257,10 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                       </div>
                     </div>
 
-                    <span className="text-[10px] font-mono text-slate-400 dark:text-slate-600 shrink-0 hidden lg:inline">
+                    <span className="relative z-10 text-[10px] font-mono text-slate-400 dark:text-slate-600 shrink-0 hidden lg:inline">
                       {item.shortcut}
                     </span>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>

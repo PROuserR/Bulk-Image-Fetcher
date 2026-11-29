@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { MotionConfig } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Header, WorkspaceTabId } from './components/Header';
 import { StudioSidebar } from './components/StudioSidebar';
 import { BentoShowcase } from './components/BentoShowcase';
@@ -1999,40 +1999,63 @@ export default function App() {
                 }
               }}
             />
-            {successToast && (
-              <div className="px-4 py-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-900 dark:text-emerald-200 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2.5 animate-fadeIn">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>{successToast}</span>
-              </div>
-            )}
-
-            {errorMessage && (
-              <div className="px-4 py-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-900 dark:text-rose-200 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2.5 animate-fadeIn">
-                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                <span className="flex-1">{errorMessage}</span>
-                <button
-                  type="button"
-                  onClick={() => setErrorMessage(null)}
-                  className="text-xs underline hover:no-underline shrink-0 cursor-pointer"
+            <AnimatePresence mode="popLayout">
+              {successToast && (
+                <motion.div
+                  key="success-toast"
+                  initial={{ opacity: 0, y: -8, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.985 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="px-4 py-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-900 dark:text-emerald-200 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2.5"
                 >
-                  Dismiss
-                </button>
-              </div>
-            )}
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>{successToast}</span>
+                </motion.div>
+              )}
 
-            {geoNotice && (
-              <div className="px-4 py-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-950 dark:text-amber-200 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2.5 animate-fadeIn">
-                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span className="flex-1">{geoNotice}</span>
-                <button
-                  type="button"
-                  onClick={() => setGeoNotice(null)}
-                  className="text-xs underline hover:no-underline shrink-0 cursor-pointer"
+              {errorMessage && (
+                <motion.div
+                  key="error-toast"
+                  initial={{ opacity: 0, y: -8, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.985 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="px-4 py-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-900 dark:text-rose-200 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2.5"
                 >
-                  Dismiss
-                </button>
-              </div>
-            )}
+                  <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                  <span className="flex-1">{errorMessage}</span>
+                  <button
+                    type="button"
+                    onClick={() => setErrorMessage(null)}
+                    className="text-xs underline hover:no-underline shrink-0 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </motion.div>
+              )}
+
+              {geoNotice && (
+                <motion.div
+                  key="geo-notice"
+                  initial={{ opacity: 0, y: -8, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.985 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="px-4 py-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-950 dark:text-amber-200 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="flex-1">{geoNotice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setGeoNotice(null)}
+                    className="text-xs underline hover:no-underline shrink-0 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Studio Tab Panels — preserve visited state in memory while lazy-loading secondary studio chunks */}
             <div className="space-y-6">
@@ -2040,7 +2063,7 @@ export default function App() {
                 id="tabpanel-scraper"
                 role="tabpanel"
                 hidden={activeTab !== 'scraper'}
-                className={activeTab === 'scraper' ? 'space-y-6' : 'hidden'}
+                className={activeTab === 'scraper' ? 'space-y-6 animate-panel-enter' : 'hidden'}
               >
                 <ScraperControls
                   onScrape={handleScrape}
@@ -2219,7 +2242,7 @@ export default function App() {
                 id="tabpanel-gallery"
                 role="tabpanel"
                 hidden={activeTab !== 'gallery'}
-                className={activeTab === 'gallery' ? 'block' : 'hidden'}
+                className={activeTab === 'gallery' ? 'block animate-panel-enter' : 'hidden'}
               >
                 {visitedTabs.has('gallery') && (
                   <FolderGalleryStudio
@@ -2260,7 +2283,6 @@ export default function App() {
                       });
                       showToast(`Staged ${targets.length} image(s) in Working Tray.`);
                     }}
-                    onOpenChecksumVerifier={handleOpenGalleryChecksumVerifier}
                   />
                 )}
               </div>
@@ -2270,7 +2292,7 @@ export default function App() {
                 id="tabpanel-crop"
                 role="tabpanel"
                 hidden={activeTab !== 'crop'}
-                className={activeTab === 'crop' ? 'block' : 'hidden'}
+                className={activeTab === 'crop' ? 'block animate-panel-enter' : 'hidden'}
               >
                 {visitedTabs.has('crop') && (
                   <CropResizeStudio
@@ -2287,7 +2309,7 @@ export default function App() {
                 id="tabpanel-filters"
                 role="tabpanel"
                 hidden={activeTab !== 'filters'}
-                className={activeTab === 'filters' ? 'block' : 'hidden'}
+                className={activeTab === 'filters' ? 'block animate-panel-enter' : 'hidden'}
               >
                 {visitedTabs.has('filters') && (
                   <FilterStudio
@@ -2304,7 +2326,7 @@ export default function App() {
                 id="tabpanel-gif"
                 role="tabpanel"
                 hidden={activeTab !== 'gif'}
-                className={activeTab === 'gif' ? 'block' : 'hidden'}
+                className={activeTab === 'gif' ? 'block animate-panel-enter' : 'hidden'}
               >
                 {visitedTabs.has('gif') && (
                   <GifMakerStudio
@@ -2321,7 +2343,7 @@ export default function App() {
                 id="tabpanel-classifier"
                 role="tabpanel"
                 hidden={activeTab !== 'classifier'}
-                className={activeTab === 'classifier' ? 'block' : 'hidden'}
+                className={activeTab === 'classifier' ? 'block animate-panel-enter' : 'hidden'}
               >
                 {visitedTabs.has('classifier') && (
                   <HumanClassifierStudio
@@ -2338,7 +2360,7 @@ export default function App() {
                 id="tabpanel-gemma"
                 role="tabpanel"
                 hidden={activeTab !== 'gemma'}
-                className={activeTab === 'gemma' ? 'block' : 'hidden'}
+                className={activeTab === 'gemma' ? 'block animate-panel-enter' : 'hidden'}
               >
                 {visitedTabs.has('gemma') && (
                   <GemmaStudio
@@ -2355,7 +2377,7 @@ export default function App() {
                 id="tabpanel-generate"
                 role="tabpanel"
                 hidden={activeTab !== 'generate'}
-                className={activeTab === 'generate' ? 'block' : 'hidden'}
+                className={activeTab === 'generate' ? 'block animate-panel-enter' : 'hidden'}
               >
                 {visitedTabs.has('generate') && (
                   <ImageGenStudio
@@ -2399,23 +2421,21 @@ export default function App() {
                 id="tabpanel-docs"
                 role="tabpanel"
                 hidden={activeTab !== 'docs'}
-                className={activeTab === 'docs' ? 'block' : 'hidden'}
+                className={activeTab === 'docs' ? 'block animate-panel-enter' : 'hidden'}
               >
                 {visitedTabs.has('docs') && <DeploymentDocs />}
               </div>
             </div>
           </main>
 
-          {selectedImage && (
-            <LightboxModal
-              image={selectedImage}
-              images={images}
-              sourcePageUrl={sourceUrl}
-              onClose={() => setSelectedImage(null)}
-              onNavigate={handleNavigateLightbox}
-              onDeepResolve={handleDeepResolve}
-            />
-          )}
+          <LightboxModal
+            image={selectedImage}
+            images={images}
+            sourcePageUrl={sourceUrl}
+            onClose={() => setSelectedImage(null)}
+            onNavigate={handleNavigateLightbox}
+            onDeepResolve={handleDeepResolve}
+          />
 
           {checksumModalState?.isOpen && (
             <ChecksumVerifierModal
