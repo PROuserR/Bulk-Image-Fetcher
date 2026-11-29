@@ -35,6 +35,12 @@ import {
   filterImagefapChromeImages,
   resolveLinkedFullResGallery,
 } from './scrapeRouteHelpers';
+import {
+  isGettyImagesUrl,
+  isGettyIncompleteShellHtml,
+  buildGettyMirrorFallbackUrl,
+  extractGettyPaginationUrls,
+} from '@/utils/gettyExtractor';
 
 /**
  * Resolves built-in sample/nested hub virtual URLs and presets cleanly without external network calls.
@@ -151,6 +157,62 @@ export async function fetchHtmlWithFallback(
       }
 
       const proxiedUrl = buildRelayTarget(rawTargetUrl, cleanRelay);
+
+      if (!cleanRelay && isGettyImagesUrl(rawTargetUrl)) {
+        const tryGettyGotScraping = async (candidateUrl: string): Promise<HtmlFetchResult | null> => {
+          try {
+            const originReferer = `${new URL(candidateUrl).origin}/`;
+            const gotRes = await gotScraping({
+              url: candidateUrl,
+              method: 'GET',
+              throwHttpErrors: false,
+              timeout: { request: Math.min(timeoutMs, 14000) },
+              retry: { limit: 1 },
+              headers: { Referer: originReferer },
+              headerGeneratorOptions: {
+                browsers: [{ name: 'chrome', minVersion: 128 }],
+                devices: ['desktop'],
+                operatingSystems: ['windows', 'macos'],
+                locales: ['en-US'],
+              },
+            });
+            const gotBody =
+              typeof gotRes.body === 'string' ? gotRes.body : String(gotRes.body ?? '');
+            const finalCandUrl = gotRes.url || candidateUrl;
+            if (
+              gotBody &&
+              gotRes.statusCode >= 200 &&
+              gotRes.statusCode < 300 &&
+              !isBotChallengeHtml(gotBody) &&
+              !isGettyIncompleteShellHtml(gotBody, finalCandUrl)
+            ) {
+              return {
+                ok: true,
+                status: gotRes.statusCode,
+                statusText: String(gotRes.statusMessage || ''),
+                url: finalCandUrl,
+                html: gotBody,
+              };
+            }
+          } catch {}
+          return null;
+        };
+
+        const directGetty = await tryGettyGotScraping(rawTargetUrl);
+        if (directGetty) {
+          cachePageHtml(cacheKey, directGetty);
+          return directGetty;
+        }
+        const mirrorGettyUrl = buildGettyMirrorFallbackUrl(rawTargetUrl);
+        if (mirrorGettyUrl) {
+          const mirrorGetty = await tryGettyGotScraping(mirrorGettyUrl);
+          if (mirrorGetty) {
+            cachePageHtml(cacheKey, mirrorGetty);
+            return mirrorGetty;
+          }
+        }
+      }
+
       const fetchResponse = await fetch(proxiedUrl, {
         headers: {
           'User-Agent': DEFAULT_USER_AGENT,
@@ -181,7 +243,9 @@ export async function fetchHtmlWithFallback(
         };
       }
 
-      const hitChallenge = isBotChallengeHtml(html);
+      const hitChallenge =
+        isBotChallengeHtml(html) ||
+        (!cleanRelay && isGettyIncompleteShellHtml(html, resolvedUrl));
 
       // Fallback to TLS-fingerprinted Chrome request on Cloudflare / bot challenges (403, 429, 503, or JS challenge)
       if (
@@ -515,11 +579,13 @@ async function executeScrapeSingleGallery(
 
   let extracted = preExtracted || extractImagesFromHtml(htmlToParse, finalUrl);
 
-  // For live paginated galleries (ImageFap ?page=1..N OR generic /albums/<id>/slug/2/ pagination), crawl remaining pages
+  // For live paginated galleries (ImageFap ?page=1..N, Getty Search, OR generic /albums/<id>/slug/2/ pagination), crawl remaining pages
   if (isLiveFetch && htmlToParse) {
     const paginationUrls = /imagefap\.com/i.test(finalUrl)
       ? extractImagefapPaginationUrls(htmlToParse, finalUrl, 25)
-      : extractAlbumPaginationUrls(htmlToParse, finalUrl, 10);
+      : isGettyImagesUrl(finalUrl)
+        ? extractGettyPaginationUrls(htmlToParse, finalUrl)
+        : extractAlbumPaginationUrls(htmlToParse, finalUrl, 10);
     if (paginationUrls.length > 0) {
       const pageLimit = pLimit(usedNonUkRelay ? 3 : 6);
       const settledPages = await Promise.all(
@@ -558,7 +624,7 @@ async function executeScrapeSingleGallery(
     const resolutionResult = await resolveLinkedFullResGallery({
       images: extracted.images,
       pageUrl: finalUrl,
-      batchSize: usedNonUkRelay ? 3 : 8,
+      batchSize: usedNonUkRelay ? 3 : isGettyImagesUrl(finalUrl) ? 10 : 8,
       fetchDetailHtml: async (detailUrl, timeoutMs) => {
         const res = await fetchHtmlWithFallback(detailUrl, relayUrl, timeoutMs, usedNonUkRelay);
         if (res.usedNonUkRelay) usedNonUkRelay = true;

@@ -7,6 +7,7 @@ import * as cheerio from 'cheerio';
 import type { ExtractionResult } from './htmlExtractor.ts';
 import type { ScrapedImage } from './scraperLogic.ts';
 import { isBlankOrPlaceholderUrl } from './scraperLogic.ts';
+import { isGettyImagesUrl } from './gettyExtractor.ts';
 
 /** Candidate child gallery or album card discovered on a parent hub/category webpage. */
 export interface DiscoveredGallery {
@@ -84,6 +85,7 @@ export function isIntermediateItemPageUrl(url: string): boolean {
 /** Returns true when a URL resembles a hub, search, tag, category, or creator directory page. */
 export function isHubOrSearchPageUrl(url: string): boolean {
   if (!url) return false;
+  if (isGettyImagesUrl(url)) return false;
   try {
     const parsed = new URL(url, 'https://placeholder.local');
     if (GALLERY_URL_KEYWORD_REGEX.test(parsed.pathname + parsed.search)) return false;

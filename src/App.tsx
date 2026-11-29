@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { Header, WorkspaceTabId } from './components/Header';
 import { StudioSidebar } from './components/StudioSidebar';
 import { BentoShowcase } from './components/BentoShowcase';
@@ -68,8 +68,14 @@ import {
   type ChecksumEntry,
 } from './utils/checksumUtils';
 import type { ArchiveChecksumMeta } from './components/ChecksumVerifierModal';
-import { ProgressiveDownloadBar } from './components/ProgressiveDownloadBar';
-import { ArchiveDownloadBar } from './components/ArchiveDownloadBar';
+import { NotificationDock } from './components/NotificationDock';
+import {
+  clearNotificationsByVariant,
+  dismissNotification,
+  enqueueNotification,
+  type NotificationInput,
+  type NotificationItem,
+} from './utils/notificationLogic';
 import { fetchApiJson } from './utils/safeFetchJson';
 import { tryCaptureBrowserPreviewDataUrl } from './utils/clientImageCache';
 import {
@@ -87,7 +93,6 @@ import {
   getActiveExportPreset,
 } from './utils/batchExportPresets';
 import { buildOutputFilename } from './utils/imageTransformLogic';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
 
 const PAUSED_DIRECT_STORAGE_KEY = 'fullres_paused_direct_v1';
 const PAUSED_ARCHIVE_STORAGE_KEY = 'fullres_paused_archive_v1';
@@ -131,8 +136,7 @@ export default function App() {
   const [sourceUrl, setSourceUrl] = useState<string>('');
   const [unshrunkCount, setUnshrunkCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successToast, setSuccessToast] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [selectedImage, setSelectedImage] = useState<ScrapedImage | null>(null);
   const [isDownloadingZip, setIsDownloadingZip] = useState<boolean>(false);
   const [downloadProgress, setDownloadProgress] = useState<string | null>(null);
@@ -141,7 +145,6 @@ export default function App() {
   const [isExportingZip, setIsExportingZip] = useState<boolean>(false);
   const [relayUrl, setRelayUrl] = useState<string>('');
   const [isGeoBlocked, setIsGeoBlocked] = useState<boolean>(false);
-  const [geoNotice, setGeoNotice] = useState<string | null>(null);
   const [instagramSession, setInstagramSession] = useState<string>('');
   const [instagramMaxPosts, setInstagramMaxPosts] = useState<number>(200);
   const [isInstagramLoginRequired, setIsInstagramLoginRequired] = useState<boolean>(false);
@@ -189,7 +192,6 @@ export default function App() {
     initialTab: 'manifest' | 'verify';
   } | null>(null);
 
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const directSaveAbortRef = useRef<AbortController | null>(null);
   const archiveAbortRef = useRef<AbortController | null>(null);
   const faceScanAbortRef = useRef<AbortController | null>(null);
@@ -220,15 +222,41 @@ export default function App() {
     faceScanMapRef.current = faceScanMap;
   }, [faceScanMap]);
 
-  const showToast = useCallback((message: string) => {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-    setSuccessToast(message);
-    toastTimerRef.current = setTimeout(() => {
-      setSuccessToast(null);
-      toastTimerRef.current = null;
-    }, 4000);
+  const showToast = useCallback(
+    (message: string, options?: Omit<NotificationInput, 'message'>) => {
+      setNotifications((prev) => enqueueNotification(prev, { message, ...options }));
+    },
+    []
+  );
+
+  const setErrorMessage = useCallback((message: string | null) => {
+    setNotifications((prev) => {
+      const withoutErrors = clearNotificationsByVariant(prev, 'error');
+      return message
+        ? enqueueNotification(withoutErrors, { variant: 'error', message })
+        : withoutErrors;
+    });
+  }, []);
+
+  const setGeoNotice = useCallback((message: string | null) => {
+    setNotifications((prev) => {
+      const withoutWarnings = clearNotificationsByVariant(prev, 'warning');
+      return message
+        ? enqueueNotification(withoutWarnings, {
+            variant: 'warning',
+            title: 'Notice',
+            message,
+          })
+        : withoutWarnings;
+    });
+  }, []);
+
+  const handleDismissNotification = useCallback((id: string) => {
+    setNotifications((prev) => dismissNotification(prev, id));
+  }, []);
+
+  const handleClearAllNotifications = useCallback(() => {
+    setNotifications([]);
   }, []);
 
   const clearPersistedDirectPause = useCallback(() => {
@@ -339,7 +367,6 @@ export default function App() {
 
   useEffect(() => {
     return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       nestedAbortRef.current?.abort();
       archiveAbortRef.current?.abort();
       directSaveAbortRef.current?.abort();
@@ -1999,63 +2026,6 @@ export default function App() {
                 }
               }}
             />
-            <AnimatePresence mode="popLayout">
-              {successToast && (
-                <motion.div
-                  key="success-toast"
-                  initial={{ opacity: 0, y: -8, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.985 }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="px-4 py-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-900 dark:text-emerald-200 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2.5"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{successToast}</span>
-                </motion.div>
-              )}
-
-              {errorMessage && (
-                <motion.div
-                  key="error-toast"
-                  initial={{ opacity: 0, y: -8, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.985 }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="px-4 py-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-900 dark:text-rose-200 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2.5"
-                >
-                  <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                  <span className="flex-1">{errorMessage}</span>
-                  <button
-                    type="button"
-                    onClick={() => setErrorMessage(null)}
-                    className="text-xs underline hover:no-underline shrink-0 cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
-                </motion.div>
-              )}
-
-              {geoNotice && (
-                <motion.div
-                  key="geo-notice"
-                  initial={{ opacity: 0, y: -8, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.985 }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="px-4 py-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-950 dark:text-amber-200 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2.5"
-                >
-                  <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span className="flex-1">{geoNotice}</span>
-                  <button
-                    type="button"
-                    onClick={() => setGeoNotice(null)}
-                    className="text-xs underline hover:no-underline shrink-0 cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
 
             {/* Studio Tab Panels — preserve visited state in memory while lazy-loading secondary studio chunks */}
             <div className="space-y-6">
@@ -2099,32 +2069,6 @@ export default function App() {
                     onCancelCrawl={handleCancelNestedCrawl}
                     onClear={handleClearNestedQueue}
                     crawlProgress={nestedCrawlProgress}
-                  />
-                )}
-
-                {archiveProgress && (
-                  <ArchiveDownloadBar
-                    progress={archiveProgress}
-                    onPause={handlePauseArchiveDownload}
-                    onResume={handleResumeArchiveDownload}
-                    onCancel={handleCancelArchiveDownload}
-                    onDismiss={handleDismissArchiveDownload}
-                    onDownloadChecksum={handleDownloadArchiveChecksum}
-                    onOpenChecksumVerifier={handleOpenArchiveChecksumVerifier}
-                  />
-                )}
-
-                {progressiveState && (
-                  <ProgressiveDownloadBar
-                    progress={progressiveState}
-                    modeLabel={progressiveModeLabel}
-                    onPause={handlePauseDirectSave}
-                    onResume={handleResumeDirectSave}
-                    onCancel={handleCancelDirectSave}
-                    onRetryFailed={handleRetryFailedDirectSave}
-                    onDownloadChecksum={handleDownloadDirectChecksum}
-                    onOpenChecksumVerifier={handleOpenDirectChecksumVerifier}
-                    onDismiss={handleDismissDirectSave}
                   />
                 )}
 
@@ -2474,6 +2418,28 @@ export default function App() {
               onExportProjectZip={handleExportProjectZip}
             />
           )}
+
+          <NotificationDock
+            notifications={notifications}
+            onDismissNotification={handleDismissNotification}
+            onClearAllNotifications={handleClearAllNotifications}
+            archiveProgress={archiveProgress}
+            onPauseArchiveDownload={handlePauseArchiveDownload}
+            onResumeArchiveDownload={handleResumeArchiveDownload}
+            onCancelArchiveDownload={handleCancelArchiveDownload}
+            onDismissArchiveDownload={handleDismissArchiveDownload}
+            onDownloadArchiveChecksum={handleDownloadArchiveChecksum}
+            onOpenArchiveChecksumVerifier={handleOpenArchiveChecksumVerifier}
+            progressiveState={progressiveState}
+            progressiveModeLabel={progressiveModeLabel}
+            onPauseDirectSave={handlePauseDirectSave}
+            onResumeDirectSave={handleResumeDirectSave}
+            onCancelDirectSave={handleCancelDirectSave}
+            onRetryFailedDirectSave={handleRetryFailedDirectSave}
+            onDownloadDirectChecksum={handleDownloadDirectChecksum}
+            onOpenDirectChecksumVerifier={handleOpenDirectChecksumVerifier}
+            onDismissDirectSave={handleDismissDirectSave}
+          />
 
           <footer className="mt-auto border-t border-[#DCE1EB] dark:border-white/[0.08] py-4 px-4 sm:px-6 lg:px-8 bg-white/95 dark:bg-[#0B0D12]/95 transition-colors">
             <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">

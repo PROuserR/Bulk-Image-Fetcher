@@ -30,6 +30,10 @@ interface ProgressiveDownloadBarProps {
   onDownloadChecksum?: () => void;
   onOpenChecksumVerifier?: () => void;
   onDismiss: () => void;
+  compact?: boolean;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
+  className?: string;
 }
 
 export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
@@ -42,6 +46,10 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
   onDownloadChecksum,
   onOpenChecksumVerifier,
   onDismiss,
+  compact = false,
+  isCollapsed = false,
+  onToggleCollapse,
+  className = '',
 }) => {
   const [showFailures, setShowFailures] = useState(false);
 
@@ -71,7 +79,9 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
     <section
       aria-label="Progressive direct download status"
       data-testid="progressive-download-bar"
-      className="bg-white dark:bg-[#0E121B] rounded-xl border border-[#DCE1EB] dark:border-white/[0.08] p-4 transition-colors"
+      className={`bg-white/95 dark:bg-[#0E121B]/95 backdrop-blur-md rounded-xl border border-[#DCE1EB] dark:border-white/[0.12] transition-colors ${
+        compact ? 'p-3' : 'p-4'
+      } ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -134,98 +144,116 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
               )}
             </div>
 
-            {isRunning && currentItems.length > 0 && (
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5 font-mono">
+            {!isCollapsed && isRunning && currentItems.length > 0 && (
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5 font-mono max-w-[320px]">
                 Downloading: {currentItems.join(', ')}
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {isRunning ? (
-            <>
-              {onPause && (
+        <div className={`flex flex-wrap items-center gap-1.5 ${compact ? 'w-full justify-between pt-0.5' : 'shrink-0'}`}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isRunning ? (
+              <>
+                {onPause && (
+                  <button
+                    type="button"
+                    data-testid="direct-pause-btn"
+                    onClick={onPause}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Pause className="w-3.5 h-3.5" />
+                    <span>Pause</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  data-testid="direct-pause-btn"
-                  onClick={onPause}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                  onClick={onCancel}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Pause className="w-3.5 h-3.5" />
-                  <span>Pause</span>
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>Cancel</span>
                 </button>
-              )}
+              </>
+            ) : (
+              <>
+                {isPaused && onResume && remaining > 0 && (
+                  <button
+                    type="button"
+                    data-testid="direct-resume-btn"
+                    onClick={onResume}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer tabular-nums"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Resume ({remaining} left)</span>
+                  </button>
+                )}
+                {hasFailures && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={onRetryFailed}
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer tabular-nums"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Retry Failed ({failed})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowFailures((prev) => !prev)}
+                      className="flex items-center gap-1 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <span>Details</span>
+                      {showFailures ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </>
+                )}
+                {hasChecksums && onDownloadChecksum && (
+                  <button
+                    type="button"
+                    data-testid="direct-download-checksum-btn"
+                    onClick={onDownloadChecksum}
+                    title="Download SHA256SUMS (.sha256) checksum manifest for downloaded images"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <FileDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>.sha256</span>
+                  </button>
+                )}
+                {hasChecksums && onOpenChecksumVerifier && (
+                  <button
+                    type="button"
+                    data-testid="direct-verify-checksum-btn"
+                    onClick={onOpenChecksumVerifier}
+                    title="Verify local downloaded folder against SHA-256 checksums"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Verify Files</span>
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 ml-auto shrink-0">
+            {onToggleCollapse && (
               <button
                 type="button"
-                onClick={onCancel}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                onClick={onToggleCollapse}
+                aria-label={isCollapsed ? 'Expand direct download details' : 'Minimize direct download details'}
+                title={isCollapsed ? 'Expand details' : 'Minimize'}
+                className="p-1.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
-                <XCircle className="w-3.5 h-3.5" />
-                <span>Cancel</span>
+                {isCollapsed ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
-            </>
-          ) : (
-            <>
-              {isPaused && onResume && remaining > 0 && (
-                <button
-                  type="button"
-                  data-testid="direct-resume-btn"
-                  onClick={onResume}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums"
-                >
-                  <Play className="w-3.5 h-3.5" />
-                  <span>Resume ({remaining} left)</span>
-                </button>
-              )}
-              {hasFailures && (
-                <>
-                  <button
-                    type="button"
-                    onClick={onRetryFailed}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Retry Failed ({failed})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowFailures((prev) => !prev)}
-                    className="flex items-center gap-1 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                  >
-                    <span>Details</span>
-                    {showFailures ? (
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </>
-              )}
-              {hasChecksums && onDownloadChecksum && (
-                <button
-                  type="button"
-                  data-testid="direct-download-checksum-btn"
-                  onClick={onDownloadChecksum}
-                  title="Download SHA256SUMS (.sha256) checksum manifest for downloaded images"
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <FileDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span>.sha256</span>
-                </button>
-              )}
-              {hasChecksums && onOpenChecksumVerifier && (
-                <button
-                  type="button"
-                  data-testid="direct-verify-checksum-btn"
-                  onClick={onOpenChecksumVerifier}
-                  title="Verify local downloaded folder against SHA-256 checksums"
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Verify Files</span>
-                </button>
-              )}
+            )}
+            {!isRunning && (
               <button
                 type="button"
                 onClick={onDismiss}
@@ -235,8 +263,8 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
               >
                 <X className="w-4 h-4" />
               </button>
-            </>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
@@ -246,7 +274,7 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="mt-3 w-full h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden"
+        className={`${isCollapsed ? 'mt-2' : 'mt-2.5'} w-full h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden`}
       >
         <div
           className={`h-full transition-all duration-200 ${
@@ -261,7 +289,7 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
       </div>
 
       {/* Expandable Failed Items List */}
-      {showFailures && failedItems.length > 0 && (
+      {!isCollapsed && showFailures && failedItems.length > 0 && (
         <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800/70 max-h-40 overflow-y-auto">
           {failedItems.map((item) => (
             <div

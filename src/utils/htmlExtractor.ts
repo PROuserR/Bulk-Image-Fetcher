@@ -12,6 +12,10 @@ import {
   extractInstagramMediaFromJson,
   extractInstagramMediaFromHtml,
 } from './instagramExtractor.ts';
+import {
+  extractGettyDetailFromHtml,
+  extractGettyImagesFromHtml,
+} from './gettyExtractor.ts';
 
 export interface ExtractionResult {
   url: string;
@@ -55,6 +59,11 @@ export function extractImagesFromHtml(html: string, pageUrl: string): Extraction
         },
       };
     }
+  }
+
+  const gettyResult = extractGettyImagesFromHtml(html, pageUrl);
+  if (gettyResult && gettyResult.images.length > 0) {
+    return gettyResult;
   }
 
   const $ = cheerio.load(html);
@@ -741,6 +750,16 @@ export function extractBestImageFromDetailPage(
   ) {
     return null;
   }
+  const gettyDetail = extractGettyDetailFromHtml(html, pageUrl);
+  if (gettyDetail) {
+    return {
+      url: gettyDetail.url,
+      width: gettyDetail.width,
+      height: gettyDetail.height,
+      method: gettyDetail.method,
+    };
+  }
+
   const $ = cheerio.load(html);
 
   // Extract target photo ID from pageUrl (e.g. /photo/1109704572/, ?id=1109704572, or /albums/30560/slug/1556864/)

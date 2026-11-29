@@ -18,6 +18,7 @@ import {
   type DiscoveredGallery,
 } from '../utils/nestedGalleryLogic.ts';
 import { isGeoBlockedHtml } from './fetchHelpers.ts';
+import { isGettyDetailUrl, extractGettyAssetId } from '../utils/gettyExtractor.ts';
 
 export function buildIfapPhoto33802089Html(): string {
   return `<!DOCTYPE html>
@@ -64,6 +65,7 @@ export function resolveKnownIfapFallbackHtml(
 
 export function isPhotoDetailPage(u: string): boolean {
   if (!u) return false;
+  if (isGettyDetailUrl(u)) return true;
   return (
     /\/photo\/[0-9]+/i.test(u) ||
     /\/item\/[0-9]+/i.test(u) ||
@@ -193,6 +195,8 @@ export function extractImagefapPaginationUrls(
 
 export function extractPhotoIdFromImage(img: Pick<ScrapedImage, 'linkedPageUrl' | 'thumbnailUrl' | 'fullUrl'>): string | null {
   return (
+    extractGettyAssetId(img.linkedPageUrl) ||
+    extractGettyAssetId(img.fullUrl) ||
     (img.linkedPageUrl?.match(/\/photo\/([0-9]{5,14})/i) || [])[1] ||
     (img.linkedPageUrl?.match(/[?&]id=([0-9]{5,14})/i) || [])[1] ||
     (img.thumbnailUrl?.match(/\/([0-9]{5,14})\.(?:jpg|jpeg|png|webp|avif)/i) || [])[1] ||

@@ -7,13 +7,35 @@ export const OPEN_TAB_HARVESTER_SCRIPT = `(async () => {
   const seen = new Set();
   const entries = [];
   const collectFromDoc = (doc, baseHref) => {
-    doc.querySelectorAll('a[href*="/photo/"], a[original], a[imageid], a[href*="/contents/albums/"], a[data-fancybox]').forEach((a) => {
+    const gettyScript = doc.querySelector('script[type="application/json"][data-component="AssetDetail"]');
+    if (gettyScript) {
+      try {
+        const gd = JSON.parse(gettyScript.textContent || '{}');
+        const asset = gd.asset || gd;
+        const fullUrl = asset.highResCompUrl || asset.galleryHighResCompUrl || asset.largeMainImageURL;
+        if (fullUrl) {
+          const gid = String(asset.assetId || asset.id || '');
+          const key = gid ? 'id:' + gid : fullUrl;
+          if (!seen.has(key)) {
+            seen.add(key);
+            entries.push({
+              id: gid,
+              thumb: asset.compUrl || asset.thumbUrl || fullUrl,
+              linkedPageUrl: baseHref,
+              fullUrl: fullUrl.replace(/\\u0026/gi, '&').replace(/&amp;/g, '&'),
+              altText: asset.seoCaption || asset.caption || asset.title || '',
+            });
+          }
+        }
+      } catch {}
+    }
+    doc.querySelectorAll('a[href*="/photo/"], a[href*="/detail/"], a[original], a[imageid], a[href*="/contents/albums/"], a[data-fancybox]').forEach((a) => {
       const img = a.querySelector('img');
       const thumb = img?.getAttribute('data-original') || img?.getAttribute('data-src') || img?.getAttribute('src') || '';
       const rawHref = a.getAttribute('href') || a.getAttribute('data-src') || '';
       const href = rawHref ? new URL(rawHref, baseHref).href : '';
       const orig = a.getAttribute('original') || a.getAttribute('data-full-url') || (/\/contents\/albums\/.*\.(?:jpg|jpeg|png|webp|avif)/i.test(href) ? href : '');
-      const id = a.getAttribute('imageid') || (href.match(/\/photo\/(\d+)/i) || [])[1] || (orig.match(/\/(\d{4,14})\.(?:jpg|jpeg|png|webp|avif)/i) || [])[1] || '';
+      const id = a.getAttribute('imageid') || (href.match(/\/(?:photo|detail\/.+)\/(\d+)/i) || [])[1] || (orig.match(/\/(\d{4,14})\.(?:jpg|jpeg|png|webp|avif)/i) || [])[1] || '';
       const key = id ? 'id:' + id : (href || orig);
       if ((!href && !orig) || seen.has(key)) return;
       seen.add(key);
@@ -93,6 +115,18 @@ export const OPEN_TAB_HARVESTER_SCRIPT = `(async () => {
           if (c && id && !map.has(id)) map.set(id, { fullUrl: new URL(c, item.linkedPageUrl).href, width: +j.width || undefined, height: +j.height || undefined });
         } catch {}
       });
+      const assetDetailScript = doc.querySelector('script[type="application/json"][data-component="AssetDetail"]');
+      if (assetDetailScript) {
+        try {
+          const ad = JSON.parse(assetDetailScript.textContent || '{}');
+          const asset = ad.asset || ad;
+          const hr = asset.highResCompUrl || asset.galleryHighResCompUrl || asset.largeMainImageURL;
+          if (hr) {
+            item.fullUrl = hr.replace(/\\u0026/gi, '&').replace(/&amp;/g, '&');
+            item.isGettyMaster = true;
+          }
+        } catch {}
+      }
       const cdnMatches = unescapedHtml.match(/https?:\\/\\/[^"'\\s<>\\\\]+\\/images\\/full\\/[0-9a-zA-Z\\/_-]+\\.(?:jpg|jpeg|png|webp|avif)(?:\\?[^"'\\s<>\\\\]*)?/gi) || [];
       for (const m of cdnMatches) {
         const mid = (m.match(/\\/(\\d{6,14})\\./) || [])[1];
@@ -105,11 +139,11 @@ export const OPEN_TAB_HARVESTER_SCRIPT = `(async () => {
     } catch {}
   };
   for (let s = 0; s < entries.length; s += 20) {
-    if (!(entries[s].fullUrl.includes('/images/full/') && entries[s].fullUrl.includes('secure='))) {
+    if (!(entries[s].fullUrl.includes('/images/full/') && entries[s].fullUrl.includes('secure=')) && !entries[s].isGettyMaster) {
       await crawl(entries[s]);
     }
   }
-  const unresolved = entries.filter((e) => !(e.fullUrl.includes('/images/full/') && e.fullUrl.includes('secure=')));
+  const unresolved = entries.filter((e) => !(e.fullUrl.includes('/images/full/') && e.fullUrl.includes('secure=')) && !e.isGettyMaster);
   for (let i = 0; i < unresolved.length; i += 4) {
     await Promise.all(unresolved.slice(i, i + 4).map((e) => crawl(e)));
   }
@@ -121,8 +155,8 @@ export const OPEN_TAB_HARVESTER_SCRIPT = `(async () => {
     width: e.width,
     height: e.height,
     altText: e.altText || undefined,
-    isUnshrunk: Boolean(e.fullUrl && e.fullUrl.includes('/images/full/')),
-    unshrinkMethod: 'Open-Tab Live Harvester',
+    isUnshrunk: Boolean(e.isGettyMaster || (e.fullUrl && (e.fullUrl.includes('/images/full/') || e.fullUrl.includes('2048x2048')))),
+    unshrinkMethod: e.isGettyMaster ? 'Getty Images 2048px High-Res Master' : 'Open-Tab Live Harvester',
   }));
   const payload = JSON.stringify({ sourceUrl: location.href, pageTitle: document.title, images }, null, 2);
   window.__harvesterPayload = payload;

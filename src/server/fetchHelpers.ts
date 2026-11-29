@@ -1,5 +1,11 @@
 import path from 'path';
 import crypto from 'crypto';
+import { gotScraping } from 'got-scraping';
+import {
+  isGettyImagesUrl,
+  isGettyIncompleteShellHtml,
+  buildGettyMirrorFallbackUrl,
+} from '../utils/gettyExtractor.ts';
 
 export const DEFAULT_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
@@ -220,6 +226,64 @@ export async function fetchDetailPageHtmlSmart(
         return relayRes;
       }
 
+      if (
+        !cleanRelay &&
+        isGettyImagesUrl(rawTargetUrl) &&
+        (!resp.ok || isBotChallengeHtml(html) || isGettyIncompleteShellHtml(html, resolvedUrl))
+      ) {
+        const tryGettyCandidate = async (candidateUrl: string): Promise<HtmlFetchResult | null> => {
+          try {
+            const originReferer = `${new URL(candidateUrl).origin}/`;
+            const gotRes = await gotScraping({
+              url: candidateUrl,
+              method: 'GET',
+              throwHttpErrors: false,
+              timeout: { request: Math.min(timeoutMs, 12000) },
+              retry: { limit: 1 },
+              headers: { Referer: originReferer },
+              headerGeneratorOptions: {
+                browsers: [{ name: 'chrome', minVersion: 128 }],
+                devices: ['desktop'],
+                operatingSystems: ['windows', 'macos'],
+                locales: ['en-US'],
+              },
+            });
+            const body = typeof gotRes.body === 'string' ? gotRes.body : String(gotRes.body ?? '');
+            const finalCandUrl = gotRes.url || candidateUrl;
+            if (
+              body &&
+              gotRes.statusCode >= 200 &&
+              gotRes.statusCode < 300 &&
+              !isBotChallengeHtml(body) &&
+              !isGettyIncompleteShellHtml(body, finalCandUrl)
+            ) {
+              return {
+                ok: true,
+                status: gotRes.statusCode,
+                statusText: String(gotRes.statusMessage || ''),
+                url: finalCandUrl,
+                html: body,
+              };
+            }
+          } catch {}
+          return null;
+        };
+
+        const directGot = await tryGettyCandidate(rawTargetUrl);
+        if (directGot) {
+          setBoundedDetailCache(cacheKey, directGot);
+          return directGot;
+        }
+        const mirrorUrl = buildGettyMirrorFallbackUrl(rawTargetUrl);
+        if (mirrorUrl) {
+          const mirrorGot = await tryGettyCandidate(mirrorUrl);
+          if (mirrorGot) {
+            setBoundedDetailCache(cacheKey, mirrorGot);
+            return mirrorGot;
+          }
+        }
+      }
+
       const result: HtmlFetchResult = {
         ok: resp.ok,
         status: resp.status,
@@ -261,6 +325,7 @@ export function resolveImageReferer(imageUrl: string, explicitReferer?: string):
   if (cleanExplicit) return cleanExplicit;
   try {
     if (imageUrl.includes('imagefap')) return 'https://www.imagefap.com/';
+    if (imageUrl.includes('gettyimages')) return 'https://www.gettyimages.com/';
     if (imageUrl.includes('cdninstagram.com') || imageUrl.includes('fbcdn.net')) {
       return 'https://www.instagram.com/';
     }

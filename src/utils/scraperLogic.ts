@@ -302,7 +302,8 @@ export function isLowResUrl(url?: string): boolean {
   if (
     /\/(thumb|thumbs|mini|frame-thumb|preview)\//i.test(url) ||
     /[_\-\.](150x150|300x200|160x107)\./i.test(url) ||
-    /[?&]w=(160|300|400)(&|$)/i.test(url)
+    /[?&]w=(160|300|400)(&|$)/i.test(url) ||
+    /media\.gettyimages\.com.*[?&]s=(?:170x170|594x594|612x612)(?:&|$)/i.test(url)
   ) {
     return true;
   }

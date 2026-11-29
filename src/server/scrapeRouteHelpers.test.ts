@@ -193,4 +193,62 @@ test('resolveDiscoveredGalleriesIntermediateLinks upgrades /video/<slug>/ items 
   assert.equal(upgraded[0].isIntermediateItem, false);
 });
 
+test('resolveLinkedFullResGallery resolves Getty Images search items via /detail/ pages to 2048px masters', async () => {
+  const searchUrl =
+    'https://www.gettyimages.ae/search/2/image?phrase=Zara%20Larsson&sort=mostpopular&license=rf%2Crm';
+  const searchHtml = `
+    <script type="application/json" data-component="Search">
+      ${JSON.stringify({
+        search: {
+          gallery: {
+            page: 1,
+            lastPage: 1,
+            assets: [
+              {
+                id: '2234197717',
+                assetId: '2234197717',
+                thumbUrl:
+                  'https://media.gettyimages.com/id/2234197717/photo/test.jpg?s=612x612&w=0&k=20&c=t1',
+                landingUrl: '/detail/news-photo/zara-larsson-news-photo/2234197717',
+                maxDimensions: { width: 408, height: 612 },
+              },
+            ],
+          },
+        },
+      })}
+    </script>
+  `;
+
+  const extracted = extractImagesFromHtml(searchHtml, searchUrl);
+  assert.equal(extracted.images.length, 1);
+  assert.equal(extracted.images[0].isUnshrunk, false);
+
+  const expectedMaster =
+    'https://media.gettyimages.com/id/2234197717/photo/celebrity-sightings-in-new-york-city-september-07-2025.jpg?s=2048x2048&w=gi&k=20&c=SAQr4ssp45gabge2tU_f3JRPzVOX0QsgWxItEtow-Uk=';
+
+  const resolved = await resolveLinkedFullResGallery({
+    images: extracted.images,
+    pageUrl: searchUrl,
+    fetchDetailHtml: async (detailUrl) => ({
+      ok: true,
+      url: detailUrl,
+      html: `<script type="application/json" data-component="AssetDetail">${JSON.stringify({
+        asset: {
+          assetId: '2234197717',
+          highResCompUrl: expectedMaster,
+          actualMaxDimensions: { width: 2000, height: 3000 },
+        },
+      })}</script>`,
+    }),
+  });
+
+  assert.equal(resolved.images.length, 1);
+  assert.equal(resolved.images[0].fullUrl, expectedMaster);
+  assert.equal(resolved.images[0].isUnshrunk, true);
+  assert.equal(resolved.images[0].deepScraped, true);
+  assert.equal(resolved.images[0].width, 1365);
+  assert.equal(resolved.images[0].height, 2048);
+  assert.equal(resolved.images[0].resolutionTier, 'hd');
+});
+
 
