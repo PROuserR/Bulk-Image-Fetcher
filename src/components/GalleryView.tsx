@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   Download,
   Maximize2,
@@ -30,6 +30,9 @@ import {
   AlertCircle,
   ScanFace,
   ShieldCheck,
+  ChevronDown,
+  FileJson,
+  X,
 } from 'lucide-react';
 import {
   ScrapedImage,
@@ -461,10 +464,36 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   const [aspectMode, setAspectMode] = useState<'wide' | 'contact'>('contact');
   const [groupByGallery, setGroupByGallery] = useState<boolean>(true);
   const [canPickFolder, setCanPickFolder] = useState<boolean>(false);
+  const [openMenu, setOpenMenu] = useState<'select' | 'studio' | null>(null);
+  const selectMenuRef = useRef<HTMLDivElement>(null);
+  const studioMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setCanPickFolder('showDirectoryPicker' in window && window.self === window.top);
   }, []);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        selectMenuRef.current?.contains(target) ||
+        studioMenuRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOpenMenu(null);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenu]);
 
   useEffect(() => {
     setPreviewMap({});
@@ -846,43 +875,41 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
 
         {/* High-Level Filter Bar */}
         <div className="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <FilterChipsRow
-                filters={filters}
-                facets={facets}
-                onToggle={toggleFilterBool}
-                faceScanStatus={faceScanStatus}
-              />
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterChipsRow
+              filters={filters}
+              facets={facets}
+              onToggle={toggleFilterBool}
+              faceScanStatus={faceScanStatus}
+            />
 
-            <div className="flex items-center gap-2 shrink-0">
+            <span aria-hidden="true" className="hidden sm:inline-block h-4 w-px bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
+
+            <button
+              type="button"
+              onClick={applyCleanMastersStack}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border whitespace-nowrap cursor-pointer ${
+                isCleanStackActive
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:border-blue-500'
+              }`}
+              title="Stack Full Masters + Previewable + Hide Icons/GIFs in one click"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Clean Masters Preset</span>
+              {isCleanStackActive && <Check className="w-3.5 h-3.5" />}
+            </button>
+
+            {activeFilterCount > 0 && (
               <button
                 type="button"
-                onClick={applyCleanMastersStack}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border whitespace-nowrap cursor-pointer ${
-                  isCleanStackActive
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:border-blue-500'
-                }`}
-                title="Stack Full Masters + Previewable + Hide Icons/GIFs in one click"
+                onClick={resetFilters}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors whitespace-nowrap cursor-pointer"
               >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Clean Masters Preset</span>
-                {isCleanStackActive && <Check className="w-3.5 h-3.5" />}
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset ({activeFilterCount})</span>
               </button>
-
-              {activeFilterCount > 0 && (
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset ({activeFilterCount})</span>
-                </button>
-              )}
-            </div>
+            )}
           </div>
 
           {faceScanStatus?.error && (
@@ -941,7 +968,6 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   className="bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-md px-2 py-1 text-zinc-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   <option value="all">All Tiers</option>
-                  <option value="masters">Full Masters Only ({facets.masters})</option>
                   <option value="4k">4K Ultra HD (≥3840px)</option>
                   <option value="hd">Full HD (≥1920px)</option>
                   <option value="medium">Standard (≥800px)</option>
@@ -993,63 +1019,107 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
 
       {/* Batch Action Toolbar */}
       <section className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-colors">
+        {/* Left Group: Selection */}
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={handleSelectFullMasters}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-              isAllMastersSelected
-                ? 'bg-blue-600 text-white'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700'
-            }`}
-            title="Click to select or deselect all verified full-resolution master images matching current filters"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span className="tabular-nums">
-              {isAllMastersSelected
-                ? `Deselect Masters (${filteredMasters.length})`
-                : `Select Full Masters (${filteredMasters.length})`}
-            </span>
-          </button>
-
-          <button
-            type="button"
             onClick={handleSelectAll}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap cursor-pointer"
           >
             {isAllSelected ? (
               <CheckSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             ) : (
               <Square className="w-3.5 h-3.5 text-zinc-400" />
             )}
-            <span>
+            <span className="tabular-nums">
               {isAllSelected
                 ? `Deselect Matching (${filteredImages.length})`
                 : activeFilterCount > 0
                   ? `Select Matching (${filteredImages.length})`
-                  : 'Select All'}
+                  : `Select All (${filteredImages.length})`}
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleInvertSelection}
-            className="px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer"
-          >
-            Invert
-          </button>
+          <div ref={selectMenuRef} className="relative">
+            <button
+              type="button"
+              data-testid="gallery-select-menu-btn"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === 'select'}
+              onClick={() => setOpenMenu((prev) => (prev === 'select' ? null : 'select'))}
+              className="flex items-center gap-1 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <span>Select</span>
+              <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+            </button>
+
+            {openMenu === 'select' && (
+              <div
+                role="menu"
+                aria-label="Selection options"
+                className="absolute left-0 mt-1.5 w-56 rounded-xl bg-white dark:bg-[#131824] border border-[#DCE1EB] dark:border-white/[0.12] shadow-lg py-1.5 z-30 text-xs"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    handleSelectFullMasters();
+                    setOpenMenu(null);
+                  }}
+                  className="w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 font-medium">
+                    <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>{isAllMastersSelected ? 'Deselect Verified Masters' : 'Pick Verified Masters'}</span>
+                  </span>
+                  <span className="font-mono tabular-nums text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {filteredMasters.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    handleInvertSelection();
+                    setOpenMenu(null);
+                  }}
+                  className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-zinc-500" />
+                  <span>Invert Selection</span>
+                </button>
+
+                {selectedIds.size > 0 && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setSelectedIds(new Set());
+                      setOpenMenu(null);
+                    }}
+                    className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Clear Selection</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
           <span className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 pl-2 border-l border-zinc-200 dark:border-zinc-800 flex items-center gap-1">
             <span className="font-semibold text-zinc-900 dark:text-white">{selectedIds.size}</span>
             <span>selected</span>
             {selectedMastersCount > 0 && (
               <span className="ml-1 text-blue-600 dark:text-blue-400 font-semibold">
-                ({selectedMastersCount} master{selectedMastersCount !== 1 ? 's' : ''})
+                · {selectedMastersCount} master{selectedMastersCount !== 1 ? 's' : ''}
               </span>
             )}
           </span>
         </div>
 
+        {/* Right Group: Primary Downloads & Send to Studio Menu */}
         <div className="flex items-center gap-2 flex-wrap">
           {onDownloadIndividually && (() => {
             const directSaveTargets =
@@ -1098,199 +1168,9 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setIsLinksModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-            title="View, copy, and export full-res master links & subpage links"
-          >
-            <Link2 className="w-3.5 h-3.5" />
-            <span className="tabular-nums">
-              Get All Full Links ({activeFilterCount > 0 ? `${filteredImages.length}/${images.length}` : images.length})
-            </span>
-          </button>
-
-          {onStageInTray && (
-            <button
-              type="button"
-              onClick={() => {
-                const targets =
-                  selectedIds.size > 0
-                    ? images.filter((img) => selectedIds.has(img.id))
-                    : filteredImages;
-                if (targets.length > 0) onStageInTray(targets);
-              }}
-              disabled={filteredImages.length === 0 && selectedIds.size === 0}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-              title="Stage selected or filtered images in the persistent cross-studio Working Tray"
-            >
-              <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>+ Tray ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})</span>
-            </button>
-          )}
-
-          {onSendToCropResize && (
-            <button
-              type="button"
-              onClick={() => {
-                const targets =
-                  selectedIds.size > 0
-                    ? images.filter((img) => selectedIds.has(img.id))
-                    : filteredImages;
-                if (targets.length > 0) onSendToCropResize(targets);
-              }}
-              disabled={filteredImages.length === 0 && selectedIds.size === 0}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-              title="Open selected or filtered images inside Crop & Resize Studio"
-            >
-              <Crop className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Crop / Resize ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})</span>
-            </button>
-          )}
-
-          {onSendToFilterStudio && (
-            <button
-              type="button"
-              onClick={() => {
-                const targets =
-                  selectedIds.size > 0
-                    ? images.filter((img) => selectedIds.has(img.id))
-                    : filteredImages;
-                if (targets.length > 0) onSendToFilterStudio(targets);
-              }}
-              disabled={filteredImages.length === 0 && selectedIds.size === 0}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-              title="Apply color adjustments and Snapchat-inspired lenses inside Filter Studio"
-            >
-              <Wand2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Filter &amp; Lens ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})</span>
-            </button>
-          )}
-
-          {onSendToGifMaker && (
-            <button
-              type="button"
-              onClick={() => {
-                const targets =
-                  selectedIds.size > 0
-                    ? images.filter((img) => selectedIds.has(img.id))
-                    : filteredImages;
-                if (targets.length > 0) onSendToGifMaker(targets);
-              }}
-              disabled={filteredImages.length === 0 && selectedIds.size === 0}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-              title="Turn selected or filtered images into an animated GIF"
-            >
-              <Film className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Make GIF ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})</span>
-            </button>
-          )}
-
-          {onSendToHumanClassifier && (
-            <button
-              type="button"
-              onClick={() => {
-                const targets =
-                  selectedIds.size > 0
-                    ? images.filter((img) => selectedIds.has(img.id))
-                    : filteredImages;
-                if (targets.length > 0) onSendToHumanClassifier(targets);
-              }}
-              disabled={filteredImages.length === 0 && selectedIds.size === 0}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-              title="Classify selected or filtered images by human identity with AI"
-            >
-              <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Classify Humans ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})</span>
-            </button>
-          )}
-
-          {onSendToGemmaCaptioner && (
-            <button
-              type="button"
-              onClick={() => {
-                const targets =
-                  selectedIds.size > 0
-                    ? images.filter((img) => selectedIds.has(img.id))
-                    : filteredImages;
-                if (targets.length > 0) onSendToGemmaCaptioner(targets);
-              }}
-              disabled={filteredImages.length === 0 && selectedIds.size === 0}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-              title="Auto-caption selected or filtered images with Online Gemini or local Gemma 4"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Vision AI ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})</span>
-            </button>
-          )}
-
-          {onScanHumanFaces && (
-            <button
-              type="button"
-              data-testid="toolbar-only-person-btn"
-              aria-pressed={filters.onlyHumanFaces}
-              disabled={images.length === 0 || Boolean(faceScanStatus?.isScanning)}
-              onClick={() => toggleFilterBool('onlyHumanFaces')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 ${
-                filters.onlyHumanFaces
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white border border-blue-600'
-                  : 'bg-blue-50/85 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 text-blue-800 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900/55'
-              }`}
-              title="Use AI vision to keep only images containing a person/human face and exclude nature or landscape backgrounds"
-            >
-              {faceScanStatus?.isScanning ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <ScanFace className="w-3.5 h-3.5" />
-              )}
-              <span className="tabular-nums">
-                {faceScanStatus?.isScanning
-                  ? `Scanning People (${faceScanStatus.scanned}/${faceScanStatus.total})...`
-                  : filters.onlyHumanFaces
-                    ? `Only Person · Exclude Landscape (${facets.humanFaces ?? 0})`
-                    : (facets.faceScanned ?? 0) > 0
-                      ? `Only Person · Exclude Landscape (${facets.humanFaces ?? 0})`
-                      : 'Only Person · Exclude Landscape (AI)'}
-              </span>
-              {filters.onlyHumanFaces && !faceScanStatus?.isScanning && (
-                <Check className="w-3.5 h-3.5" />
-              )}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleExportJson}
-            className="px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
-          >
-            Export JSON
-          </button>
-
-          {onOpenChecksumVerifier && (
-            <button
-              type="button"
-              data-testid="gallery-checksum-btn"
-              onClick={() => {
-                const targets =
-                  selectedIds.size > 0
-                    ? images.filter((img) => selectedIds.has(img.id))
-                    : filteredImages;
-                onOpenChecksumVerifier(targets);
-              }}
-              disabled={filteredImages.length === 0 && selectedIds.size === 0}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-              title="Generate SHA-256 download checksums and verify local downloaded files to make sure nothing is missing"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span className="tabular-nums">
-                Checksum ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})
-              </span>
-            </button>
-          )}
-
-          <button
-            type="button"
             onClick={handleBatchDownload}
             disabled={selectedIds.size === 0 || isDownloadingZip}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 ${
               selectedIds.size > 0
                 ? 'bg-blue-600 hover:bg-blue-700 text-white'
                 : 'bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
@@ -1303,9 +1183,175 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                 ? archiveProgress?.isRunning
                   ? `${archiveProgress.percent}% · Packaging .ZIP`
                   : downloadProgress || 'Packaging .ZIP...'
-                : `Download Selected .ZIP (${selectedIds.size})`}
+                : `Download .ZIP (${selectedIds.size})`}
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setIsLinksModalOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            title="View, copy, and export full-res master links & subpage links"
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            <span className="tabular-nums">
+              Links &amp; Export ({activeFilterCount > 0 ? `${filteredImages.length}/${images.length}` : images.length})
+            </span>
+          </button>
+
+          <div ref={studioMenuRef} className="relative">
+            <button
+              type="button"
+              data-testid="gallery-studio-menu-btn"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === 'studio'}
+              disabled={filteredImages.length === 0 && selectedIds.size === 0}
+              onClick={() => setOpenMenu((prev) => (prev === 'studio' ? null : 'studio'))}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0F141F] hover:bg-slate-800 dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-white rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+            >
+              <Wand2 className="w-3.5 h-3.5 text-blue-400" />
+              <span className="tabular-nums">
+                Send to Studio ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
+            </button>
+
+            {openMenu === 'studio' && (() => {
+              const studioTargets =
+                selectedIds.size > 0
+                  ? images.filter((img) => selectedIds.has(img.id))
+                  : filteredImages;
+
+              return (
+                <div
+                  role="menu"
+                  aria-label="Send images to studio or export tools"
+                  className="absolute right-0 mt-1.5 w-60 rounded-xl bg-white dark:bg-[#131824] border border-[#DCE1EB] dark:border-white/[0.12] shadow-lg py-1.5 z-30 text-xs"
+                >
+                  {onStageInTray && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        if (studioTargets.length > 0) onStageInTray(studioTargets);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>+ Add to Working Tray</span>
+                    </button>
+                  )}
+
+                  {onSendToCropResize && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        if (studioTargets.length > 0) onSendToCropResize(studioTargets);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <Crop className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>Crop &amp; Resize Studio</span>
+                    </button>
+                  )}
+
+                  {onSendToFilterStudio && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        if (studioTargets.length > 0) onSendToFilterStudio(studioTargets);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <Wand2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>Filter &amp; Lens Studio</span>
+                    </button>
+                  )}
+
+                  {onSendToGifMaker && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        if (studioTargets.length > 0) onSendToGifMaker(studioTargets);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <Film className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>Animated GIF89a Motion</span>
+                    </button>
+                  )}
+
+                  {onSendToHumanClassifier && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        if (studioTargets.length > 0) onSendToHumanClassifier(studioTargets);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>Face &amp; ID Classifier</span>
+                    </button>
+                  )}
+
+                  {onSendToGemmaCaptioner && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        if (studioTargets.length > 0) onSendToGemmaCaptioner(studioTargets);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>Gemma 4 Vision AI</span>
+                    </button>
+                  )}
+
+                  <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+
+                  {onOpenChecksumVerifier && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="gallery-checksum-btn"
+                      onClick={() => {
+                        if (studioTargets.length > 0) onOpenChecksumVerifier(studioTargets);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>Verify SHA-256 Checksum</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleExportJson();
+                      setOpenMenu(null);
+                    }}
+                    className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  >
+                    <FileJson className="w-3.5 h-3.5 text-zinc-500" />
+                    <span>Export JSON Manifest</span>
+                  </button>
+                </div>
+              );
+            })()}
+          </div>
         </div>
       </section>
 

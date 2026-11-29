@@ -939,6 +939,7 @@ export function buildComfyPromptPayload(options: {
       resolvedSeed,
       uploadedInitFilename: options.uploadedInitFilename,
       bindOptions: options.comfyAutoBind,
+      capabilities: options.comfyCapabilities,
       clientId,
     });
     return {

@@ -31,8 +31,13 @@ export const DEFAULT_COMFY_AUTO_BIND: ComfyAutoBindOptions = {
 export interface ComfyServerCapabilities {
   checkpointModels: string[];
   unetModels: string[];
+  unetLoaderModels?: string[];
+  diffusionModels?: string[];
+  unetWeightDtypes?: string[];
   ggufModels: string[];
   clipModels: string[];
+  ggufClipModels?: string[];
+  clipHasDeviceInput?: boolean;
   vaeModels: string[];
   samplers: string[];
   schedulers: string[];
@@ -81,6 +86,8 @@ export interface QuickEditPreset {
 
 export const SAVED_COMFY_WORKFLOWS_KEY = 'uip_saved_comfy_workflows_v1';
 
+export const COMFY_CAPS_CACHE_KEY = 'uip_comfy_capabilities_cache_v1';
+
 export const COMFY_PROBE_NODE_NAMES = [
   'CheckpointLoaderSimple',
   'KSampler',
@@ -89,6 +96,8 @@ export const COMFY_PROBE_NODE_NAMES = [
   'DiffusionModelLoader',
   'CLIPLoader',
   'DualCLIPLoader',
+  'CLIPLoaderGGUF',
+  'DualCLIPLoaderGGUF',
   'VAELoader',
   'TextEncodeQwenImageEditPlus',
   'TextEncodeQwenImageEdit',
@@ -177,6 +186,13 @@ function extractStringOptions(nodeInfo: any, fieldName: string): string[] {
   return out;
 }
 
+function extractOptionalFieldExists(nodeInfo: any, fieldName: string): boolean | undefined {
+  if (!nodeInfo?.input) return undefined;
+  if (nodeInfo.input.required && fieldName in nodeInfo.input.required) return true;
+  if (nodeInfo.input.optional && fieldName in nodeInfo.input.optional) return true;
+  return false;
+}
+
 export function parseComfyServerCapabilities(objectInfo: unknown): {
   capabilities: ComfyServerCapabilities;
   models: DiscoveredImageGenModel[];
@@ -185,20 +201,32 @@ export function parseComfyServerCapabilities(objectInfo: unknown): {
     objectInfo && typeof objectInfo === 'object' ? (objectInfo as Record<string, any>) : {};
 
   const checkpointModels = extractStringOptions(root.CheckpointLoaderSimple, 'ckpt_name');
-  const unetModels = [
-    ...extractStringOptions(root.UNETLoader, 'unet_name'),
-    ...extractStringOptions(root.DiffusionModelLoader, 'model_name'),
-  ];
+  const unetLoaderModels = extractStringOptions(root.UNETLoader, 'unet_name');
+  const diffusionModels = extractStringOptions(root.DiffusionModelLoader, 'model_name');
+  const unetModels = [...unetLoaderModels, ...diffusionModels].filter(
+    (v, idx, arr) => arr.indexOf(v) === idx
+  );
+  const unetWeightDtypes = extractStringOptions(root.UNETLoader, 'weight_dtype');
   const ggufModels = extractStringOptions(root.UnetLoaderGGUF, 'unet_name');
+  const ggufClipModels = [
+    ...extractStringOptions(root.CLIPLoaderGGUF, 'clip_name'),
+    ...extractStringOptions(root.DualCLIPLoaderGGUF, 'clip_name1'),
+    ...extractStringOptions(root.DualCLIPLoaderGGUF, 'clip_name2'),
+  ].filter((v, idx, arr) => arr.indexOf(v) === idx);
   const clipModels = [
     ...extractStringOptions(root.CLIPLoader, 'clip_name'),
     ...extractStringOptions(root.DualCLIPLoader, 'clip_name1'),
     ...extractStringOptions(root.DualCLIPLoader, 'clip_name2'),
+    ...ggufClipModels,
   ].filter((v, idx, arr) => arr.indexOf(v) === idx);
+  const clipHasDeviceInput = extractOptionalFieldExists(root.CLIPLoader, 'device');
   const vaeModels = extractStringOptions(root.VAELoader, 'vae_name');
   const samplers = extractStringOptions(root.KSampler, 'sampler_name');
   const schedulers = extractStringOptions(root.KSampler, 'scheduler');
-  const supportedClipTypes = extractStringOptions(root.CLIPLoader, 'type');
+  const supportedClipTypes = [
+    ...extractStringOptions(root.CLIPLoader, 'type'),
+    ...extractStringOptions(root.CLIPLoaderGGUF, 'type'),
+  ].filter((v, idx, arr) => arr.indexOf(v) === idx);
 
   const qwenEditNode: ComfyServerCapabilities['qwenEditNode'] =
     root.TextEncodeQwenImageEditPlus
@@ -234,8 +262,13 @@ export function parseComfyServerCapabilities(objectInfo: unknown): {
     capabilities: {
       checkpointModels,
       unetModels,
+      unetLoaderModels,
+      diffusionModels,
+      unetWeightDtypes,
       ggufModels,
       clipModels,
+      ggufClipModels,
+      clipHasDeviceInput,
       vaeModels,
       samplers,
       schedulers,
@@ -250,12 +283,175 @@ export function parseComfyServerCapabilities(objectInfo: unknown): {
   };
 }
 
+function getComfyBasename(value: string): string {
+  const normalized = String(value || '').trim().replace(/\\/g, '/');
+  const parts = normalized.split('/');
+  return (parts[parts.length - 1] || normalized).toLowerCase();
+}
+
+export function matchComfyOption(requested: string, validList?: string[] | null): string | null {
+  if (!Array.isArray(validList) || validList.length === 0) return null;
+  const clean = String(requested || '').trim();
+  if (!clean) return null;
+  if (validList.includes(clean)) return clean;
+
+  const lower = clean.toLowerCase();
+  const caseMatch = validList.find((item) => item.toLowerCase() === lower);
+  if (caseMatch) return caseMatch;
+
+  const normalized = clean.replace(/\\/g, '/').toLowerCase();
+  const slashMatch = validList.find((item) => item.replace(/\\/g, '/').toLowerCase() === normalized);
+  if (slashMatch) return slashMatch;
+
+  const reqBase = getComfyBasename(clean);
+  if (reqBase) {
+    const baseMatch = validList.find((item) => getComfyBasename(item) === reqBase);
+    if (baseMatch) return baseMatch;
+  }
+  return null;
+}
+
+export function resolveValidComfyOption(
+  requested: string,
+  validList?: string[] | null,
+  fallbackPredicates?: Array<(item: string) => boolean>
+): string {
+  const clean = String(requested || '').trim();
+  if (!Array.isArray(validList) || validList.length === 0) {
+    return clean;
+  }
+  const matched = matchComfyOption(clean, validList);
+  if (matched) return matched;
+
+  if (fallbackPredicates) {
+    for (const pred of fallbackPredicates) {
+      const hit = validList.find(pred);
+      if (hit) return hit;
+    }
+  }
+  return validList[0];
+}
+
+export type ComfyModelLoaderType =
+  | 'UNETLoader'
+  | 'UnetLoaderGGUF'
+  | 'DiffusionModelLoader'
+  | 'CheckpointLoaderSimple';
+
+export function resolveComfyModelAndLoader(
+  requestedModel: string,
+  pipeline: Exclude<ComfyPipelinePreset, 'auto' | 'custom-json'> | 'auto',
+  capabilities?: Partial<ComfyServerCapabilities> | null
+): { modelName: string; loaderType: ComfyModelLoaderType } {
+  const clean = String(requestedModel || '').trim();
+  const unetLoaderList = capabilities?.unetLoaderModels ?? capabilities?.unetModels ?? [];
+  const diffusionList = capabilities?.diffusionModels ?? [];
+  const ggufList = capabilities?.ggufModels ?? [];
+  const ckptList = capabilities?.checkpointModels ?? [];
+
+  const hasAnyDiscovered =
+    unetLoaderList.length > 0 ||
+    diffusionList.length > 0 ||
+    ggufList.length > 0 ||
+    ckptList.length > 0;
+
+  if (!hasAnyDiscovered) {
+    if (pipeline === 'checkpoint') {
+      return {
+        modelName: clean || 'v1-5-pruned-emaonly.safetensors',
+        loaderType: 'CheckpointLoaderSimple',
+      };
+    }
+    if (/\.gguf$/i.test(clean)) {
+      return { modelName: clean, loaderType: 'UnetLoaderGGUF' };
+    }
+    return {
+      modelName:
+        clean ||
+        (pipeline === 'qwen-image'
+          ? 'qwen_image_edit_fp8_e4m3fn.safetensors'
+          : 'flux1-dev.safetensors'),
+      loaderType: 'UNETLoader',
+    };
+  }
+
+  // 1. Try matching requestedModel cleanly against each discovered ComfyUI loader list
+  if (clean) {
+    if (pipeline === 'checkpoint') {
+      const ckptHit = matchComfyOption(clean, ckptList);
+      if (ckptHit) return { modelName: ckptHit, loaderType: 'CheckpointLoaderSimple' };
+    }
+
+    if (/\.gguf$/i.test(clean)) {
+      const ggufHit = matchComfyOption(clean, ggufList);
+      if (ggufHit) return { modelName: ggufHit, loaderType: 'UnetLoaderGGUF' };
+    }
+
+    const unetHit = matchComfyOption(clean, unetLoaderList);
+    if (unetHit) return { modelName: unetHit, loaderType: 'UNETLoader' };
+
+    const diffHit = matchComfyOption(clean, diffusionList);
+    if (diffHit) return { modelName: diffHit, loaderType: 'DiffusionModelLoader' };
+
+    const ggufHit = matchComfyOption(clean, ggufList);
+    if (ggufHit) return { modelName: ggufHit, loaderType: 'UnetLoaderGGUF' };
+
+    const ckptHit = matchComfyOption(clean, ckptList);
+    if (ckptHit) return { modelName: ckptHit, loaderType: 'CheckpointLoaderSimple' };
+  }
+
+  // 2. Requested model was empty or missing from server: pick best valid model from server
+  const pickMatchingFromBuckets = (pattern: RegExp) => {
+    const u = unetLoaderList.find((m) => pattern.test(m));
+    if (u) return { modelName: u, loaderType: 'UNETLoader' as const };
+    const g = ggufList.find((m) => pattern.test(m));
+    if (g) return { modelName: g, loaderType: 'UnetLoaderGGUF' as const };
+    const d = diffusionList.find((m) => pattern.test(m));
+    if (d) return { modelName: d, loaderType: 'DiffusionModelLoader' as const };
+    const c = ckptList.find((m) => pattern.test(m));
+    if (c) return { modelName: c, loaderType: 'CheckpointLoaderSimple' as const };
+    return null;
+  };
+
+  if (pipeline === 'qwen-image') {
+    const qwenHit = pickMatchingFromBuckets(/qwen/i);
+    if (qwenHit) return qwenHit;
+  } else if (pipeline === 'flux-unet') {
+    const fluxHit = pickMatchingFromBuckets(/flux/i);
+    if (fluxHit) return fluxHit;
+  } else if (pipeline === 'checkpoint' && ckptList.length > 0) {
+    return { modelName: ckptList[0], loaderType: 'CheckpointLoaderSimple' };
+  }
+
+  if (unetLoaderList.length > 0) {
+    return { modelName: unetLoaderList[0], loaderType: 'UNETLoader' };
+  }
+  if (ggufList.length > 0) {
+    return { modelName: ggufList[0], loaderType: 'UnetLoaderGGUF' };
+  }
+  if (diffusionList.length > 0) {
+    return { modelName: diffusionList[0], loaderType: 'DiffusionModelLoader' };
+  }
+  return { modelName: ckptList[0], loaderType: 'CheckpointLoaderSimple' };
+}
+
 export function detectComfyPipelineFromModel(
   modelName: string,
   capabilities?: Partial<ComfyServerCapabilities> | null
 ): Exclude<ComfyPipelinePreset, 'auto' | 'custom-json'> {
   const clean = String(modelName || '').trim();
   const lower = clean.toLowerCase();
+
+  const inUnetOrGguf =
+    Boolean(matchComfyOption(clean, capabilities?.unetLoaderModels)) ||
+    Boolean(matchComfyOption(clean, capabilities?.unetModels)) ||
+    Boolean(matchComfyOption(clean, capabilities?.diffusionModels)) ||
+    Boolean(matchComfyOption(clean, capabilities?.ggufModels));
+  const inCheckpoint = Boolean(matchComfyOption(clean, capabilities?.checkpointModels));
+
+  if (inCheckpoint && !inUnetOrGguf) {
+    return 'checkpoint';
+  }
 
   if (lower.includes('qwen')) {
     return 'qwen-image';
@@ -264,19 +460,19 @@ export function detectComfyPipelineFromModel(
     return 'flux-unet';
   }
 
-  if (capabilities?.unetModels?.includes(clean) || capabilities?.ggufModels?.includes(clean)) {
-    if (lower.includes('qwen')) return 'qwen-image';
+  if (inUnetOrGguf) {
     return 'flux-unet';
   }
 
-  if (capabilities?.checkpointModels?.includes(clean)) {
+  if (inCheckpoint) {
     return 'checkpoint';
   }
 
   if (
     !clean &&
     capabilities &&
-    capabilities.unetModels?.some((m) => /qwen/i.test(m)) &&
+    (capabilities.unetModels?.some((m) => /qwen/i.test(m)) ||
+      capabilities.ggufModels?.some((m) => /qwen/i.test(m))) &&
     (capabilities.checkpointModels?.length ?? 0) === 0
   ) {
     return 'qwen-image';
@@ -291,8 +487,10 @@ export function pickBestClipForPipeline(
   currentClip?: string
 ): string {
   const cleanCurrent = (currentClip || '').trim();
-  if (cleanCurrent && (clipModels.length === 0 || clipModels.includes(cleanCurrent))) {
-    return cleanCurrent;
+  if (cleanCurrent) {
+    if (clipModels.length === 0) return cleanCurrent;
+    const matched = matchComfyOption(cleanCurrent, clipModels);
+    if (matched) return matched;
   }
   if (pipeline === 'qwen-image') {
     const match =
@@ -314,8 +512,10 @@ export function pickBestVaeForPipeline(
   currentVae?: string
 ): string {
   const cleanCurrent = (currentVae || '').trim();
-  if (cleanCurrent && (vaeModels.length === 0 || vaeModels.includes(cleanCurrent))) {
-    return cleanCurrent;
+  if (cleanCurrent) {
+    if (vaeModels.length === 0) return cleanCurrent;
+    const matched = matchComfyOption(cleanCurrent, vaeModels);
+    if (matched) return matched;
   }
   if (pipeline === 'qwen-image') {
     const match =
@@ -335,6 +535,79 @@ function clampDimForPipeline(value: number, fallback = 1024): number {
   if (!Number.isFinite(value) || value < 64) return fallback;
   const clamped = Math.min(4096, Math.max(64, Math.round(value)));
   return Math.max(64, Math.round(clamped / 8) * 8);
+}
+
+function buildComfyModelLoaderNode(
+  loaderType: ComfyModelLoaderType,
+  modelName: string,
+  capabilities?: Partial<ComfyServerCapabilities> | null
+): Record<string, unknown> {
+  if (loaderType === 'UnetLoaderGGUF') {
+    return {
+      class_type: 'UnetLoaderGGUF',
+      inputs: {
+        unet_name: modelName,
+      },
+    };
+  }
+  if (loaderType === 'DiffusionModelLoader') {
+    return {
+      class_type: 'DiffusionModelLoader',
+      inputs: {
+        model_name: modelName,
+      },
+    };
+  }
+  if (loaderType === 'CheckpointLoaderSimple') {
+    return {
+      class_type: 'CheckpointLoaderSimple',
+      inputs: {
+        ckpt_name: modelName,
+      },
+    };
+  }
+  const weightDtype =
+    resolveValidComfyOption('default', capabilities?.unetWeightDtypes, [
+      (d) => d === 'default',
+    ]) || 'default';
+  return {
+    class_type: 'UNETLoader',
+    inputs: {
+      unet_name: modelName,
+      weight_dtype: weightDtype,
+    },
+  };
+}
+
+function buildComfyClipLoaderNode(
+  clipName: string,
+  clipType: string,
+  capabilities?: Partial<ComfyServerCapabilities> | null
+): Record<string, unknown> {
+  const isGgufClip =
+    /\.gguf$/i.test(clipName) &&
+    (Boolean(matchComfyOption(clipName, capabilities?.ggufClipModels)) ||
+      (capabilities?.ggufClipModels?.length ?? 0) > 0);
+  if (isGgufClip) {
+    return {
+      class_type: 'CLIPLoaderGGUF',
+      inputs: {
+        clip_name: clipName,
+        type: clipType,
+      },
+    };
+  }
+  const inputs: Record<string, unknown> = {
+    clip_name: clipName,
+    type: clipType,
+  };
+  if (capabilities?.clipHasDeviceInput !== false) {
+    inputs.device = 'default';
+  }
+  return {
+    class_type: 'CLIPLoader',
+    inputs,
+  };
 }
 
 export function buildSmartComfyGraph(options: {
@@ -363,22 +636,30 @@ export function buildSmartComfyGraph(options: {
   const steps = Math.max(1, Math.min(150, Math.round(params.steps || 20)));
   const cfg = Math.max(1, Math.min(30, Number(params.cfgScale ?? 4)));
   const batchSize = Math.max(1, Math.min(4, Math.round(params.batchCount || 1)));
-  const samplerName = params.sampler || 'euler';
+  const samplerName =
+    resolveValidComfyOption(params.sampler || 'euler', capabilities?.samplers, [
+      (s) => s === 'euler',
+    ]) || 'euler';
+  const schedulerName =
+    resolveValidComfyOption('simple', capabilities?.schedulers, [
+      (s) => s === 'simple',
+      (s) => s === 'normal',
+    ]) || 'normal';
   const isImg2Img = params.mode === 'img2img' && Boolean(uploadedInitFilename);
   const denoise = isImg2Img
     ? Math.max(0.01, Math.min(1, Number(params.denoisingStrength ?? 0.75)))
     : 1.0;
 
   if (pipeline === 'qwen-image') {
-    const cleanModel =
-      model.trim() ||
-      capabilities?.unetModels?.find((m) => /qwen/i.test(m)) ||
-      capabilities?.ggufModels?.find((m) => /qwen/i.test(m)) ||
-      'qwen_image_edit_fp8_e4m3fn.safetensors';
-    const isGguf =
-      /\.gguf$/i.test(cleanModel) &&
-      (capabilities?.ggufModels?.includes(cleanModel) ||
-        !capabilities?.unetModels?.includes(cleanModel));
+    const resolvedLoader = resolveComfyModelAndLoader(model, 'qwen-image', capabilities);
+    const usesAioCheckpoint = resolvedLoader.loaderType === 'CheckpointLoaderSimple';
+    const hasDedicatedQwenClip = Boolean(
+      capabilities?.clipModels?.some((c) => /qwen/i.test(c))
+    );
+    const hasDedicatedQwenVae = Boolean(
+      capabilities?.vaeModels?.some((v) => /qwen|wan/i.test(v))
+    );
+
     const chosenClip = pickBestClipForPipeline(
       'qwen-image',
       capabilities?.clipModels || [],
@@ -397,38 +678,33 @@ export function buildSmartComfyGraph(options: {
           ? 'sd3'
           : capabilities.supportedClipTypes[0];
 
+    const useExternalClip = !usesAioCheckpoint || hasDedicatedQwenClip;
+    const useExternalVae = !usesAioCheckpoint || hasDedicatedQwenVae;
+    const clipRef: [string, number] = useExternalClip ? ['2', 0] : ['1', 1];
+    const vaeRef: [string, number] = useExternalVae ? ['3', 0] : ['1', 2];
+
     const useAuraFlow = capabilities?.hasAuraFlow !== false;
     const modelSourceRef: [string, number] = useAuraFlow ? ['4', 0] : ['1', 0];
 
     const graph: Record<string, unknown> = {
-      '1': isGguf
+      '1': buildComfyModelLoaderNode(
+        resolvedLoader.loaderType,
+        resolvedLoader.modelName,
+        capabilities
+      ),
+      ...(useExternalClip
+        ? { '2': buildComfyClipLoaderNode(chosenClip, clipType, capabilities) }
+        : {}),
+      ...(useExternalVae
         ? {
-            class_type: 'UnetLoaderGGUF',
-            inputs: {
-              unet_name: cleanModel,
+            '3': {
+              class_type: 'VAELoader',
+              inputs: {
+                vae_name: chosenVae,
+              },
             },
           }
-        : {
-            class_type: 'UNETLoader',
-            inputs: {
-              unet_name: cleanModel,
-              weight_dtype: 'default',
-            },
-          },
-      '2': {
-        class_type: 'CLIPLoader',
-        inputs: {
-          clip_name: chosenClip,
-          type: clipType,
-          device: 'default',
-        },
-      },
-      '3': {
-        class_type: 'VAELoader',
-        inputs: {
-          vae_name: chosenVae,
-        },
-      },
+        : {}),
       ...(useAuraFlow
         ? {
             '4': {
@@ -455,7 +731,7 @@ export function buildSmartComfyGraph(options: {
         class_type: 'VAEEncode',
         inputs: {
           pixels: ['5', 0],
-          vae: ['3', 0],
+          vae: vaeRef,
         },
       };
 
@@ -463,8 +739,8 @@ export function buildSmartComfyGraph(options: {
         graph['7'] = {
           class_type: 'TextEncodeQwenImageEditPlus',
           inputs: {
-            clip: ['2', 0],
-            vae: ['3', 0],
+            clip: clipRef,
+            vae: vaeRef,
             image1: ['5', 0],
             prompt: params.prompt,
           },
@@ -472,8 +748,8 @@ export function buildSmartComfyGraph(options: {
         graph['8'] = {
           class_type: 'TextEncodeQwenImageEditPlus',
           inputs: {
-            clip: ['2', 0],
-            vae: ['3', 0],
+            clip: clipRef,
+            vae: vaeRef,
             image1: ['5', 0],
             prompt: params.negativePrompt,
           },
@@ -482,8 +758,8 @@ export function buildSmartComfyGraph(options: {
         graph['7'] = {
           class_type: 'TextEncodeQwenImageEdit',
           inputs: {
-            clip: ['2', 0],
-            vae: ['3', 0],
+            clip: clipRef,
+            vae: vaeRef,
             image: ['5', 0],
             prompt: params.prompt,
           },
@@ -491,8 +767,8 @@ export function buildSmartComfyGraph(options: {
         graph['8'] = {
           class_type: 'TextEncodeQwenImageEdit',
           inputs: {
-            clip: ['2', 0],
-            vae: ['3', 0],
+            clip: clipRef,
+            vae: vaeRef,
             image: ['5', 0],
             prompt: params.negativePrompt,
           },
@@ -502,14 +778,14 @@ export function buildSmartComfyGraph(options: {
           class_type: 'CLIPTextEncode',
           inputs: {
             text: params.prompt,
-            clip: ['2', 0],
+            clip: clipRef,
           },
         };
         graph['8'] = {
           class_type: 'CLIPTextEncode',
           inputs: {
             text: params.negativePrompt,
-            clip: ['2', 0],
+            clip: clipRef,
           },
         };
       }
@@ -533,7 +809,7 @@ export function buildSmartComfyGraph(options: {
           steps,
           cfg,
           sampler_name: samplerName,
-          scheduler: capabilities?.schedulers?.includes('simple') ? 'simple' : 'normal',
+          scheduler: schedulerName,
           denoise: qwenEditClass ? 1.0 : denoise,
           model: modelSourceRef,
           positive: positiveRef,
@@ -556,14 +832,14 @@ export function buildSmartComfyGraph(options: {
         class_type: 'CLIPTextEncode',
         inputs: {
           text: params.prompt,
-          clip: ['2', 0],
+          clip: clipRef,
         },
       };
       graph['8'] = {
         class_type: 'CLIPTextEncode',
         inputs: {
           text: params.negativePrompt,
-          clip: ['2', 0],
+          clip: clipRef,
         },
       };
       graph['10'] = {
@@ -573,7 +849,7 @@ export function buildSmartComfyGraph(options: {
           steps,
           cfg,
           sampler_name: samplerName,
-          scheduler: capabilities?.schedulers?.includes('simple') ? 'simple' : 'normal',
+          scheduler: schedulerName,
           denoise: 1.0,
           model: modelSourceRef,
           positive: ['7', 0],
@@ -587,7 +863,7 @@ export function buildSmartComfyGraph(options: {
       class_type: 'VAEDecode',
       inputs: {
         samples: ['10', 0],
-        vae: ['3', 0],
+        vae: vaeRef,
       },
     };
     graph['12'] = {
@@ -602,8 +878,15 @@ export function buildSmartComfyGraph(options: {
   }
 
   if (pipeline === 'flux-unet') {
-    const cleanModel =
-      model.trim() || capabilities?.unetModels?.[0] || 'flux1-dev.safetensors';
+    const resolvedLoader = resolveComfyModelAndLoader(model, 'flux-unet', capabilities);
+    const usesAioCheckpoint = resolvedLoader.loaderType === 'CheckpointLoaderSimple';
+    const hasDedicatedFluxClip = Boolean(
+      capabilities?.clipModels?.some((c) => /t5xxl|clip_l|flux/i.test(c))
+    );
+    const hasDedicatedFluxVae = Boolean(
+      capabilities?.vaeModels?.some((v) => /(^|\/|_)ae\.safetensors|flux/i.test(v))
+    );
+
     const chosenClip = pickBestClipForPipeline(
       'flux-unet',
       capabilities?.clipModels || [],
@@ -619,40 +902,42 @@ export function buildSmartComfyGraph(options: {
       : capabilities?.supportedClipTypes?.[0] || 'flux';
     const useGuidance = capabilities?.hasFluxGuidance !== false;
 
+    const useExternalClip = !usesAioCheckpoint || hasDedicatedFluxClip;
+    const useExternalVae = !usesAioCheckpoint || hasDedicatedFluxVae;
+    const clipRef: [string, number] = useExternalClip ? ['2', 0] : ['1', 1];
+    const vaeRef: [string, number] = useExternalVae ? ['3', 0] : ['1', 2];
+
     const graph: Record<string, unknown> = {
-      '1': {
-        class_type: 'UNETLoader',
-        inputs: {
-          unet_name: cleanModel,
-          weight_dtype: 'default',
-        },
-      },
-      '2': {
-        class_type: 'CLIPLoader',
-        inputs: {
-          clip_name: chosenClip,
-          type: clipType,
-          device: 'default',
-        },
-      },
-      '3': {
-        class_type: 'VAELoader',
-        inputs: {
-          vae_name: chosenVae,
-        },
-      },
+      '1': buildComfyModelLoaderNode(
+        resolvedLoader.loaderType,
+        resolvedLoader.modelName,
+        capabilities
+      ),
+      ...(useExternalClip
+        ? { '2': buildComfyClipLoaderNode(chosenClip, clipType, capabilities) }
+        : {}),
+      ...(useExternalVae
+        ? {
+            '3': {
+              class_type: 'VAELoader',
+              inputs: {
+                vae_name: chosenVae,
+              },
+            },
+          }
+        : {}),
       '4': {
         class_type: 'CLIPTextEncode',
         inputs: {
           text: params.prompt,
-          clip: ['2', 0],
+          clip: clipRef,
         },
       },
       '5': {
         class_type: 'CLIPTextEncode',
         inputs: {
           text: params.negativePrompt,
-          clip: ['2', 0],
+          clip: clipRef,
         },
       },
     };
@@ -678,7 +963,7 @@ export function buildSmartComfyGraph(options: {
         class_type: 'VAEEncode',
         inputs: {
           pixels: ['7', 0],
-          vae: ['3', 0],
+          vae: vaeRef,
         },
       };
     } else {
@@ -700,7 +985,7 @@ export function buildSmartComfyGraph(options: {
         steps,
         cfg: 1.0,
         sampler_name: samplerName,
-        scheduler: capabilities?.schedulers?.includes('simple') ? 'simple' : 'normal',
+        scheduler: schedulerName,
         denoise,
         model: ['1', 0],
         positive: useGuidance ? ['6', 0] : ['4', 0],
@@ -712,7 +997,7 @@ export function buildSmartComfyGraph(options: {
       class_type: 'VAEDecode',
       inputs: {
         samples: ['9', 0],
-        vae: ['3', 0],
+        vae: vaeRef,
       },
     };
     graph['11'] = {
@@ -727,16 +1012,17 @@ export function buildSmartComfyGraph(options: {
   }
 
   // Standard SD / SDXL checkpoint fallback
-  const ckptName =
-    model.trim() || capabilities?.checkpointModels?.[0] || 'v1-5-pruned-emaonly.safetensors';
+  const resolvedLoader = resolveComfyModelAndLoader(model, 'checkpoint', capabilities);
+  const ckptScheduler =
+    resolveValidComfyOption('normal', capabilities?.schedulers, [(s) => s === 'normal']) ||
+    'normal';
 
   return {
-    '1': {
-      class_type: 'CheckpointLoaderSimple',
-      inputs: {
-        ckpt_name: ckptName,
-      },
-    },
+    '1': buildComfyModelLoaderNode(
+      resolvedLoader.loaderType,
+      resolvedLoader.modelName,
+      capabilities
+    ),
     '2': {
       class_type: 'CLIPTextEncode',
       inputs: {
@@ -784,7 +1070,7 @@ export function buildSmartComfyGraph(options: {
         steps,
         cfg,
         sampler_name: samplerName,
-        scheduler: 'normal',
+        scheduler: ckptScheduler,
         denoise,
         model: ['1', 0],
         positive: ['2', 0],
@@ -808,6 +1094,8 @@ export function buildSmartComfyGraph(options: {
     },
   };
 }
+
+// (Rest of buildSmartComfyGraph replaced above)
 
 function getLinkedNodeId(linkVal: unknown): string | null {
   if (Array.isArray(linkVal) && linkVal.length >= 1) {
@@ -1130,6 +1418,7 @@ export function injectUiControlsIntoComfyGraph(options: {
   resolvedSeed: number;
   uploadedInitFilename?: string;
   bindOptions?: Partial<ComfyAutoBindOptions>;
+  capabilities?: Partial<ComfyServerCapabilities> | null;
   clientId?: string;
 }): {
   prompt: Record<string, unknown>;
@@ -1153,12 +1442,15 @@ export function injectUiControlsIntoComfyGraph(options: {
     ...(options.bindOptions || {}),
   };
 
+  const caps = options.capabilities;
   const width = clampDimForPipeline(options.params.width);
   const height = clampDimForPipeline(options.params.height);
   const steps = Math.max(1, Math.round(options.params.steps || 24));
   const cfg = Number(options.params.cfgScale ?? 7);
   const batchSize = Math.max(1, Math.min(4, Math.round(options.params.batchCount || 1)));
-  const sampler = options.params.sampler || 'euler';
+  const rawSampler = options.params.sampler || 'euler';
+  const sampler =
+    resolveValidComfyOption(rawSampler, caps?.samplers, [(s) => s === 'euler']) || rawSampler;
   const denoise =
     options.params.mode === 'img2img'
       ? Math.max(0.01, Math.min(1, Number(options.params.denoisingStrength ?? 0.65)))
@@ -1227,6 +1519,13 @@ export function injectUiControlsIntoComfyGraph(options: {
         if ('sampler_name' in node.inputs && sampler) {
           node.inputs.sampler_name = sampler;
         }
+        if ('scheduler' in node.inputs && caps?.schedulers?.length) {
+          node.inputs.scheduler = resolveValidComfyOption(
+            String(node.inputs.scheduler || 'normal'),
+            caps.schedulers,
+            [(s) => s === 'simple', (s) => s === 'normal']
+          );
+        }
         if ('denoise' in node.inputs && options.params.mode === 'img2img') {
           node.inputs.denoise = denoise;
         }
@@ -1243,11 +1542,120 @@ export function injectUiControlsIntoComfyGraph(options: {
       }
     }
 
-    if (bind.bindModel && options.model.trim()) {
-      for (const ref of analysis.modelNodes) {
-        const node = hydrated[ref.nodeId];
-        if (node?.inputs && ref.field in node.inputs) {
-          node.inputs[ref.field] = options.model.trim();
+    // Bind model AND reconcile model/clip/vae nodes against live ComfyUI capabilities
+    for (const ref of analysis.modelNodes) {
+      const node = hydrated[ref.nodeId];
+      if (!node?.inputs || !(ref.field in node.inputs)) continue;
+      const requestedModel = bind.bindModel && options.model.trim()
+        ? options.model.trim()
+        : String(node.inputs[ref.field] || '');
+
+      if (caps) {
+        if (ref.classType === 'CheckpointLoaderSimple') {
+          const matched = resolveValidComfyOption(requestedModel, caps.checkpointModels);
+          if (matched) node.inputs.ckpt_name = matched;
+        } else {
+          // Single-output model loaders (UNETLoader / UnetLoaderGGUF / DiffusionModelLoader)
+          const resolved = resolveComfyModelAndLoader(requestedModel, 'auto', caps);
+          if (
+            resolved.loaderType === 'UNETLoader' ||
+            resolved.loaderType === 'UnetLoaderGGUF' ||
+            resolved.loaderType === 'DiffusionModelLoader'
+          ) {
+            hydrated[ref.nodeId] = {
+              ...(node._meta ? { _meta: node._meta } : {}),
+              ...buildComfyModelLoaderNode(resolved.loaderType, resolved.modelName, caps),
+            };
+          } else {
+            // Best effort inside existing UNET loader class if resolved fell back to checkpoint
+            const list =
+              ref.classType === 'UnetLoaderGGUF'
+                ? caps.ggufModels
+                : ref.classType === 'DiffusionModelLoader'
+                  ? caps.diffusionModels
+                  : caps.unetLoaderModels ?? caps.unetModels;
+            const matched = resolveValidComfyOption(requestedModel, list);
+            if (matched) node.inputs[ref.field] = matched;
+          }
+        }
+      } else if (bind.bindModel && options.model.trim()) {
+        node.inputs[ref.field] = options.model.trim();
+        if (
+          ref.classType === 'UNETLoader' &&
+          /\.gguf$/i.test(options.model.trim())
+        ) {
+          hydrated[ref.nodeId] = {
+            ...(node._meta ? { _meta: node._meta } : {}),
+            class_type: 'UnetLoaderGGUF',
+            inputs: { unet_name: options.model.trim() },
+          };
+        }
+      }
+    }
+
+    if (caps) {
+      for (const [nodeId, rawNode] of Object.entries(hydrated)) {
+        if (!rawNode || typeof rawNode !== 'object') continue;
+        const ct = String(rawNode.class_type || '');
+        const inputs = rawNode.inputs && typeof rawNode.inputs === 'object' ? rawNode.inputs : null;
+        if (!inputs) continue;
+
+        if (ct === 'UNETLoader' && 'weight_dtype' in inputs && caps.unetWeightDtypes?.length) {
+          inputs.weight_dtype = resolveValidComfyOption(
+            String(inputs.weight_dtype || 'default'),
+            caps.unetWeightDtypes,
+            [(d) => d === 'default']
+          );
+        }
+        if ((ct === 'CLIPLoader' || ct === 'CLIPLoaderGGUF') && 'clip_name' in inputs) {
+          const allClips = caps.clipModels || [];
+          if (allClips.length > 0 && !matchComfyOption(String(inputs.clip_name || ''), allClips)) {
+            const isQwenNodeGraph = analysis.positiveNodes.some((n) =>
+              /Qwen/i.test(n.classType)
+            );
+            inputs.clip_name = pickBestClipForPipeline(
+              isQwenNodeGraph ? 'qwen-image' : 'flux-unet',
+              allClips
+            );
+          } else if (allClips.length > 0) {
+            const exact = matchComfyOption(String(inputs.clip_name || ''), allClips);
+            if (exact) inputs.clip_name = exact;
+          }
+          if ('type' in inputs && caps.supportedClipTypes?.length) {
+            inputs.type = resolveValidComfyOption(
+              String(inputs.type || 'qwen_image'),
+              caps.supportedClipTypes,
+              [(t) => t === 'qwen_image', (t) => t === 'flux', (t) => t === 'sd3']
+            );
+          }
+          if (
+            ct === 'CLIPLoader' &&
+            /\.gguf$/i.test(String(inputs.clip_name || '')) &&
+            caps.ggufClipModels?.length
+          ) {
+            hydrated[nodeId] = {
+              ...(rawNode._meta ? { _meta: rawNode._meta } : {}),
+              class_type: 'CLIPLoaderGGUF',
+              inputs: {
+                clip_name: inputs.clip_name,
+                type: inputs.type || 'qwen_image',
+              },
+            };
+          }
+        }
+        if (ct === 'VAELoader' && 'vae_name' in inputs && caps.vaeModels?.length) {
+          if (!matchComfyOption(String(inputs.vae_name || ''), caps.vaeModels)) {
+            const isQwenNodeGraph = analysis.positiveNodes.some((n) =>
+              /Qwen/i.test(n.classType)
+            );
+            inputs.vae_name = pickBestVaeForPipeline(
+              isQwenNodeGraph ? 'qwen-image' : 'flux-unet',
+              caps.vaeModels
+            );
+          } else {
+            const exact = matchComfyOption(String(inputs.vae_name || ''), caps.vaeModels);
+            if (exact) inputs.vae_name = exact;
+          }
         }
       }
     }
@@ -1259,6 +1667,84 @@ export function injectUiControlsIntoComfyGraph(options: {
     resolvedSeed: options.resolvedSeed,
     analysis,
   };
+}
+
+export function formatComfyErrorResponse(
+  status: number,
+  rawBody: string,
+  statusText?: string
+): string {
+  const trimmed = String(rawBody || '').trim();
+  if (!trimmed) {
+    return `ComfyUI rejected workflow (HTTP ${status}${statusText ? `: ${statusText}` : ''})`;
+  }
+  try {
+    const parsed = JSON.parse(trimmed) as Record<string, any>;
+    const topMsg = String(parsed?.error?.message || '').trim();
+    const topDetails = String(parsed?.error?.details || '').trim();
+    const nodeErrorsObj =
+      parsed?.node_errors && typeof parsed.node_errors === 'object'
+        ? (parsed.node_errors as Record<string, any>)
+        : null;
+
+    const nodeMessages: string[] = [];
+    if (nodeErrorsObj) {
+      for (const [nodeId, nodeInfo] of Object.entries(nodeErrorsObj)) {
+        const classType = String(nodeInfo?.class_type || 'Node');
+        const errs = Array.isArray(nodeInfo?.errors) ? nodeInfo.errors : [];
+        for (const e of errs) {
+          const msg = String(e?.message || e?.type || 'validation error').trim();
+          let details = String(e?.details || '').trim();
+          // Trim huge array dumps in ComfyUI value_not_in_list details while preserving the field/value
+          if (details.length > 260) {
+            details = `${details.slice(0, 260)}...`;
+          }
+          nodeMessages.push(
+            `Node #${nodeId} (${classType}): ${msg}${details ? ` — ${details}` : ''}`
+          );
+        }
+      }
+    }
+
+    if (nodeMessages.length > 0) {
+      return `ComfyUI rejected workflow (HTTP ${status}): ${nodeMessages.slice(0, 3).join(' | ')}`;
+    }
+    if (topMsg) {
+      return `ComfyUI rejected workflow (HTTP ${status}): ${topMsg}${topDetails ? ` — ${topDetails.slice(0, 220)}` : ''}`;
+    }
+  } catch {
+    // Not JSON — fall back to clean raw text
+  }
+  return `ComfyUI rejected workflow (HTTP ${status}): ${trimmed.slice(0, 480)}`;
+}
+
+export function loadCachedComfyCapabilities(baseUrl: string): ComfyServerCapabilities | null {
+  if (typeof window === 'undefined' || !window.localStorage || !baseUrl) return null;
+  try {
+    const raw = window.localStorage.getItem(COMFY_CAPS_CACHE_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, ComfyServerCapabilities>;
+    const key = baseUrl.trim().replace(/\/+$/, '');
+    return map?.[key] || null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedComfyCapabilities(
+  baseUrl: string,
+  capabilities: ComfyServerCapabilities
+): void {
+  if (typeof window === 'undefined' || !window.localStorage || !baseUrl) return;
+  try {
+    const raw = window.localStorage.getItem(COMFY_CAPS_CACHE_KEY);
+    const map: Record<string, ComfyServerCapabilities> = raw ? JSON.parse(raw) : {};
+    const key = baseUrl.trim().replace(/\/+$/, '');
+    map[key] = capabilities;
+    window.localStorage.setItem(COMFY_CAPS_CACHE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function computeMatchedAspectDimensions(

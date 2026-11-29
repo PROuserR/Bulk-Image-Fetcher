@@ -18,7 +18,10 @@ import {
   stripDataUrlPrefix,
   validateImageGenEndpointUrl,
 } from '@/utils/localImageGenConfig';
-import { COMFY_PROBE_NODE_NAMES } from '@/utils/comfyWorkflowUtils';
+import {
+  COMFY_PROBE_NODE_NAMES,
+  formatComfyErrorResponse,
+} from '@/utils/comfyWorkflowUtils';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -361,7 +364,7 @@ export async function POST(req: NextRequest) {
         const errText = await resp.text().catch(() => '');
         return NextResponse.json(
           {
-            error: `ComfyUI queue error (HTTP ${resp.status}): ${errText.slice(0, 300) || resp.statusText}`,
+            error: formatComfyErrorResponse(resp.status, errText, resp.statusText),
           },
           { status: resp.status >= 400 && resp.status < 600 ? resp.status : 502 }
         );

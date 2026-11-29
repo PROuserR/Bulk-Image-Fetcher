@@ -117,14 +117,14 @@ export const FilterChipsRow: React.FC<FilterChipsRowProps> = ({
             : filters.onlyHumanFaces
               ? compact
                 ? `Only Person (${humanFacesCount})`
-                : `Include Only Person (${humanFacesCount}${noFaceExcludedCount > 0 ? ` · ${noFaceExcludedCount} excluded` : ''})`
+                : `Only Person · No Landscape (${humanFacesCount}${noFaceExcludedCount > 0 ? ` · ${noFaceExcludedCount} excluded` : ''})`
               : faceScannedCount > 0
                 ? compact
                   ? `Only Person (${humanFacesCount})`
-                  : `Include Only Person (${humanFacesCount})`
+                  : `Only Person · No Landscape (${humanFacesCount})`
                 : compact
                   ? 'Only Person (AI)'
-                  : 'Include Only Person (AI)'}
+                  : 'Only Person · No Landscape (AI)'}
         </span>
         {filters.onlyHumanFaces && !isScanningFaces && <Check className={iconCls} />}
       </button>

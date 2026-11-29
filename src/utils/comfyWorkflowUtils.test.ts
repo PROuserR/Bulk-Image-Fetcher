@@ -5,12 +5,14 @@ import {
   computeMatchedAspectDimensions,
   deleteComfyWorkflowPreset,
   detectComfyPipelineFromModel,
+  formatComfyErrorResponse,
   injectUiControlsIntoComfyGraph,
   inspectComfyWorkflow,
   loadSavedComfyWorkflows,
   parseComfyServerCapabilities,
   pickBestClipForPipeline,
   pickBestVaeForPipeline,
+  resolveComfyModelAndLoader,
   SAVED_COMFY_WORKFLOWS_KEY,
   saveComfyWorkflowPreset,
 } from './comfyWorkflowUtils';
@@ -330,4 +332,146 @@ test('saveComfyWorkflowPreset, loadSavedComfyWorkflows, and deleteComfyWorkflowP
       (globalThis as any).window = prevWindow;
     }
   }
+});
+
+test('resolveComfyModelAndLoader handles DiffusionModelLoader, UNET weight_dtype, GGUF swap, and AIO checkpoints', () => {
+  const { capabilities } = parseComfyServerCapabilities({
+    CheckpointLoaderSimple: {
+      input: { required: { ckpt_name: [['qwen_image_aio.safetensors']] } },
+    },
+    UNETLoader: {
+      input: {
+        required: {
+          unet_name: [['Qwen\\qwen_image_2.1.safetensors']],
+          weight_dtype: [['fp8_e4m3fn', 'default']],
+        },
+      },
+    },
+    DiffusionModelLoader: {
+      input: {
+        required: {
+          model_name: [['qwen_diffusion_bf16.safetensors']],
+        },
+      },
+    },
+    UnetLoaderGGUF: {
+      input: { required: { unet_name: [['qwen_image_edit_Q4.gguf']] } },
+    },
+    CLIPLoaderGGUF: {
+      input: {
+        required: {
+          clip_name: [['qwen2.5-vl-7b-Q4_K_M.gguf']],
+          type: [['qwen_image']],
+        },
+      },
+    },
+  });
+
+  // Exact basename match preserves server's backslash path
+  const byBasename = resolveComfyModelAndLoader('qwen_image_2.1.safetensors', 'qwen-image', capabilities);
+  assert.equal(byBasename.loaderType, 'UNETLoader');
+  assert.equal(byBasename.modelName, 'Qwen\\qwen_image_2.1.safetensors');
+
+  // DiffusionModelLoader model resolves to DiffusionModelLoader
+  const byDiff = resolveComfyModelAndLoader('qwen_diffusion_bf16.safetensors', 'qwen-image', capabilities);
+  assert.equal(byDiff.loaderType, 'DiffusionModelLoader');
+
+  // Checkpoint inside checkpointModels resolves to checkpoint pipeline even if name contains qwen
+  assert.equal(detectComfyPipelineFromModel('qwen_image_aio.safetensors', capabilities), 'checkpoint');
+
+  // buildSmartComfyGraph emits valid weight_dtype and swaps to CLIPLoaderGGUF when .gguf CLIP is picked
+  const graph = buildSmartComfyGraph({
+    pipeline: 'qwen-image',
+    params: BASE_PARAMS,
+    model: 'qwen_image_2.1.safetensors',
+    resolvedSeed: 123,
+    capabilities,
+  }) as Record<string, any>;
+  assert.equal(graph['1'].class_type, 'UNETLoader');
+  assert.equal(graph['1'].inputs.unet_name, 'Qwen\\qwen_image_2.1.safetensors');
+  assert.equal(graph['1'].inputs.weight_dtype, 'default');
+  assert.equal(graph['2'].class_type, 'CLIPLoaderGGUF');
+});
+
+test('injectUiControlsIntoComfyGraph reconciles stale sample filenames and swaps loader against live capabilities', () => {
+  const sampleWorkflow = JSON.stringify({
+    '1': {
+      class_type: 'UNETLoader',
+      inputs: { unet_name: 'qwen_image_edit_fp8_e4m3fn.safetensors', weight_dtype: 'fp8_e8m0fnu' },
+    },
+    '2': {
+      class_type: 'CLIPLoader',
+      inputs: { clip_name: 'missing_clip.safetensors', type: 'qwen_image' },
+    },
+    '3': {
+      class_type: 'VAELoader',
+      inputs: { vae_name: 'missing_vae.safetensors' },
+    },
+    '5': { class_type: 'LoadImage', inputs: { image: 'placeholder.png' } },
+    '7': { class_type: 'TextEncodeQwenImageEditPlus', inputs: { prompt: 'old', clip: ['2', 0], vae: ['3', 0], image1: ['5', 0] } },
+    '8': { class_type: 'TextEncodeQwenImageEditPlus', inputs: { prompt: 'neg', clip: ['2', 0], vae: ['3', 0], image1: ['5', 0] } },
+    '10': {
+      class_type: 'KSampler',
+      inputs: { seed: 1, steps: 20, cfg: 4, sampler_name: 'bogus_sampler', scheduler: 'bogus_sched', denoise: 1, positive: ['7', 0], negative: ['8', 0] },
+    },
+  });
+
+  const caps = {
+    unetLoaderModels: [],
+    unetModels: [],
+    diffusionModels: [],
+    ggufModels: ['qwen-image-edit-Q4_K_M.gguf'],
+    checkpointModels: [],
+    clipModels: ['qwen2.5-vl-Q4_K_M.gguf'],
+    ggufClipModels: ['qwen2.5-vl-Q4_K_M.gguf'],
+    vaeModels: ['qwen_image_vae_fp16.safetensors'],
+    supportedClipTypes: ['qwen_image'],
+    samplers: ['euler'],
+    schedulers: ['simple', 'normal'],
+  };
+
+  const out = injectUiControlsIntoComfyGraph({
+    rawJson: sampleWorkflow,
+    params: { ...BASE_PARAMS, mode: 'img2img', prompt: 'Clean studio light' },
+    model: 'qwen-image-edit-Q4_K_M.gguf',
+    resolvedSeed: 55,
+    uploadedInitFilename: 'photo.png',
+    capabilities: caps,
+  });
+
+  const g = out.prompt as Record<string, any>;
+  assert.equal(g['1'].class_type, 'UnetLoaderGGUF');
+  assert.equal(g['1'].inputs.unet_name, 'qwen-image-edit-Q4_K_M.gguf');
+  assert.equal(g['2'].class_type, 'CLIPLoaderGGUF');
+  assert.equal(g['2'].inputs.clip_name, 'qwen2.5-vl-Q4_K_M.gguf');
+  assert.equal(g['3'].inputs.vae_name, 'qwen_image_vae_fp16.safetensors');
+  assert.equal(g['10'].inputs.sampler_name, 'euler');
+  assert.equal(g['10'].inputs.scheduler, 'simple');
+});
+
+test('formatComfyErrorResponse extracts complete node_errors without dropping details', () => {
+  const payload = JSON.stringify({
+    error: {
+      type: 'prompt_outputs_failed_validation',
+      message: 'Prompt outputs failed validation',
+      details: '',
+    },
+    node_errors: {
+      '1': {
+        class_type: 'UNETLoader',
+        errors: [
+          {
+            type: 'value_not_in_list',
+            message: 'Value not in list',
+            details: "unet_name: 'qwen_missing.safetensors' not in ['qwen_real.safetensors']",
+          },
+        ],
+      },
+    },
+  });
+
+  const formatted = formatComfyErrorResponse(400, payload);
+  assert.match(formatted, /HTTP 400/);
+  assert.match(formatted, /Node #1 \(UNETLoader\): Value not in list/);
+  assert.match(formatted, /qwen_missing\.safetensors/);
 });

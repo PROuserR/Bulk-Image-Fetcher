@@ -36,7 +36,6 @@ interface BentoShowcaseProps {
  */
 export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
   onSelectTab,
-  onRunNatureSample,
   onOpenInstagramMode,
   onOpenHarvesterMode,
 }) => {
@@ -76,17 +75,6 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
             <Images className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>Open Folder Gallery</span>
           </button>
-
-          {onRunNatureSample && (
-            <button
-              type="button"
-              onClick={onRunNatureSample}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap cursor-pointer"
-            >
-              <span>Try Extraction Demo</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
-          )}
         </div>
       </div>
 

@@ -79,10 +79,12 @@ import {
   deleteComfyWorkflowPreset,
   detectComfyPipelineFromModel,
   inspectComfyWorkflow,
+  loadCachedComfyCapabilities,
   loadSavedComfyWorkflows,
   pickBestClipForPipeline,
   pickBestVaeForPipeline,
   QUICK_EDIT_PRESETS,
+  resolveComfyModelAndLoader,
   saveComfyWorkflowPreset,
   type SavedComfyWorkflowPreset,
 } from '../utils/comfyWorkflowUtils';
@@ -185,7 +187,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [showComfyWorkflowEditor, setShowComfyWorkflowEditor] = useState<boolean>(false);
 
   const [discoveredModels, setDiscoveredModels] = useState<DiscoveredImageGenModel[]>([]);
-  const [comfyCapabilities, setComfyCapabilities] = useState<ComfyServerCapabilities | null>(null);
+  const [comfyCapabilities, setComfyCapabilities] = useState<ComfyServerCapabilities | null>(() => {
+    const initial = loadImageGenSettings();
+    return initial.backend === 'comfyui'
+      ? loadCachedComfyCapabilities(initial.baseUrl)
+      : null;
+  });
   const [savedWorkflows, setSavedWorkflows] = useState<SavedComfyWorkflowPreset[]>(() =>
     loadSavedComfyWorkflows()
   );
@@ -1205,6 +1212,17 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               aria-checked={isSelected}
                               title={opt.hint}
                               onClick={() => {
+                                const nextModel =
+                                  comfyCapabilities &&
+                                  (opt.id === 'qwen-image' ||
+                                    opt.id === 'flux-unet' ||
+                                    opt.id === 'checkpoint')
+                                    ? resolveComfyModelAndLoader(
+                                        settings.model,
+                                        opt.id,
+                                        comfyCapabilities
+                                      ).modelName
+                                    : settings.model;
                                 const nextClip =
                                   opt.id === 'qwen-image' || opt.id === 'flux-unet'
                                     ? pickBestClipForPipeline(
@@ -1223,6 +1241,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                     : settings.comfyVaeModel;
                                 updateSettings({
                                   ...settings,
+                                  model: nextModel,
                                   comfyPipeline: opt.id,
                                   comfyClipModel: nextClip,
                                   comfyVaeModel: nextVae,

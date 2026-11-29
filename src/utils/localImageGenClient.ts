@@ -33,7 +33,10 @@ import {
 import {
   COMFY_PROBE_NODE_NAMES,
   type ComfyServerCapabilities,
+  formatComfyErrorResponse,
+  loadCachedComfyCapabilities,
   parseComfyServerCapabilities,
+  saveCachedComfyCapabilities,
 } from './comfyWorkflowUtils';
 
 export interface ImageGenDiscoveryResult {
@@ -163,6 +166,7 @@ async function discoverModelsDirectBrowser(
       }
 
       const { capabilities, models } = parseComfyServerCapabilities(mergedInfo);
+      saveCachedComfyCapabilities(baseUrl, capabilities);
       return {
         ok: true,
         models,
@@ -312,6 +316,7 @@ export async function discoverImageGenModels(
 
     if (settings.backend === 'comfyui') {
       const { capabilities, models } = parseComfyServerCapabilities(data?.objectInfo || data);
+      saveCachedComfyCapabilities(baseUrl, capabilities);
       return {
         ok: true,
         models,
@@ -660,6 +665,17 @@ export async function generateImagesWithLocalBackend(
 
   // ---------------- ComfyUI API ----------------
   if (settings.backend === 'comfyui') {
+    let resolvedComfyCapabilities: ComfyServerCapabilities | null =
+      callbacks.comfyCapabilities ?? loadCachedComfyCapabilities(baseUrl);
+
+    if (!resolvedComfyCapabilities) {
+      callbacks.onStatus?.('Inspecting ComfyUI server nodes & model folders...');
+      const probed = await discoverImageGenModels(settings, callbacks.signal).catch(() => null);
+      if (probed?.ok && probed.comfyCapabilities) {
+        resolvedComfyCapabilities = probed.comfyCapabilities;
+      }
+    }
+
     let uploadedInitFilename: string | undefined;
     if (effectiveParams.mode === 'img2img' && effectiveParams.initImageDataUrl) {
       callbacks.onStatus?.('Uploading reference image to ComfyUI...');
@@ -714,7 +730,7 @@ export async function generateImagesWithLocalBackend(
         comfyPipeline: settings.comfyPipeline,
         comfyClipModel: settings.comfyClipModel,
         comfyVaeModel: settings.comfyVaeModel,
-        comfyCapabilities: callbacks.comfyCapabilities,
+        comfyCapabilities: resolvedComfyCapabilities,
         comfyAutoBind: settings.comfyAutoBind,
       });
       resolvedSeed = comfyPayload.resolvedSeed;
@@ -736,9 +752,7 @@ export async function generateImagesWithLocalBackend(
       }
       if (!queueResp.ok) {
         const errTxt = await queueResp.text().catch(() => '');
-        throw new Error(
-          `ComfyUI rejected workflow (HTTP ${queueResp.status})${errTxt ? `: ${errTxt.slice(0, 220)}` : ''}`
-        );
+        throw new Error(formatComfyErrorResponse(queueResp.status, errTxt, queueResp.statusText));
       }
       const qJson = await queueResp.json();
       promptId = String(qJson?.prompt_id || '').trim();
@@ -756,7 +770,7 @@ export async function generateImagesWithLocalBackend(
           comfyClipModel: settings.comfyClipModel,
           comfyVaeModel: settings.comfyVaeModel,
           comfyAutoBind: settings.comfyAutoBind,
-          comfyCapabilities: callbacks.comfyCapabilities,
+          comfyCapabilities: resolvedComfyCapabilities,
           uploadedInitFilename,
           params: effectiveParams,
         }),

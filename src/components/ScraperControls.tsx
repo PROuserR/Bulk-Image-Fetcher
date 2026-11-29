@@ -24,7 +24,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   FolderTree,
-  Wand2,
 } from 'lucide-react';
 import ultimateHeroImg from '../assets/images/hero_optical_bench_1795633734818.jpg';
 import { SAMPLE_PRESETS, NESTED_HUB_PRESET } from '../utils/samplePages';
@@ -95,7 +94,6 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
   requestedMode = null,
   onModeHandled,
   compactHeader = false,
-  onSelectTab,
 }) => {
   const [mode, setMode] = useState<ExtractorMode>('url');
   const [url, setUrl] = useState(currentUrl);
@@ -870,62 +868,11 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
               )}
-              {onSelectTab && (
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('filters')}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#0F141F]/65 hover:bg-[#0F141F]/85 backdrop-blur-sm border border-white/20 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Wand2 className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Filter Studio</span>
-                </button>
-              )}
             </div>
           </div>
         </aside>
       )}
     </section>
-
-    {/* 4-Column Architectural Capability Strip */}
-    {!compactHeader && (
-      <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#DCE1EB] dark:divide-white/[0.08] overflow-hidden shadow-[0_1px_2px_rgba(15,20,31,0.04)]">
-        {[
-          {
-            idx: '01',
-            title: 'Un-Shrunk Masters',
-            desc: 'CDN resolution recovery & carousels',
-          },
-          {
-            idx: '02',
-            title: 'AI Portrait Isolation',
-            desc: 'Only Person · Exclude Landscape (AI)',
-          },
-          {
-            idx: '03',
-            title: 'Color & AR Grading',
-            desc: '8 presets, 14 controls & face lenses',
-          },
-          {
-            idx: '04',
-            title: 'Batch & Motion Export',
-            desc: 'Cached .ZIP, GIF89a & REST API',
-          },
-        ].map((item) => (
-          <div key={item.idx} className="px-5 py-4 flex flex-col gap-1">
-            <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-wider text-blue-600 dark:text-blue-400">
-              <span>{item.idx}</span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-white/20">·</span>
-              <span className="text-[#0F141F] dark:text-[#F3F6FA] font-display text-xs tracking-normal font-bold">
-                {item.title}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">
-              {item.desc}
-            </p>
-          </div>
-        ))}
-      </div>
-    )}
     </div>
   );
 };
