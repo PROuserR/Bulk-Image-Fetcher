@@ -114,10 +114,20 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
     if (isOnlineLlmProvider(llmSettings.provider)) {
       void fetchOnlineGeminiVisionStatus().then((st) => setLlmOnlineConfigured(st.configured));
     }
-    if (isOnlineImageGenBackend(imgSettings.backend)) {
-      void discoverImageGenModels(imgSettings).then((st) => setImgOnlineConfigured(st.ok));
+    if (
+      isOnlineImageGenBackend(imgSettings.backend) ||
+      imgSettings.backend === 'python-builtin'
+    ) {
+      void discoverImageGenModels(imgSettings).then((res) => {
+        if (imgSettings.backend === 'gemini') {
+          setImgOnlineConfigured(res.ok);
+        } else if (res.ok) {
+          setImgModels(res.models);
+        }
+      });
     }
-  }, [isOpen, llmSettings.provider, imgSettings]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, llmSettings.provider, imgSettings.backend]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -245,14 +255,29 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
     }
     setImgModels(res.models);
     if (res.models[0]?.id && !res.models.some((m) => m.id === normalized.model)) {
-      updateImg({ ...normalized, model: res.models[0].id });
+      const firstId = res.models[0].id;
+      const pair = res.pythonScan?.recommendedPair;
+      updateImg({
+        ...normalized,
+        model: firstId,
+        ...(pair && pair.modelPath === firstId
+          ? {
+              pythonTextEncoderPath: normalized.pythonTextEncoderPath || pair.textEncoderPath,
+              pythonVaePath: normalized.pythonVaePath || pair.vaePath,
+            }
+          : {}),
+      });
     }
     const text =
-      res.models.length > 0
-        ? `${res.models.length} checkpoint${res.models.length === 1 ? '' : 's'} loaded`
-        : 'Endpoint reachable';
+      imgSettings.backend === 'python-builtin'
+        ? res.models.length > 0
+          ? `${res.models.length} local model${res.models.length === 1 ? '' : 's'} found`
+          : 'Folder ready (drop .gguf files)'
+        : res.models.length > 0
+          ? `${res.models.length} checkpoint${res.models.length === 1 ? '' : 's'} loaded`
+          : 'Endpoint reachable';
     setImgStatus({ type: 'ok', text });
-    onNotify?.(`Image endpoint connected (${text})`);
+    onNotify?.(`Image engine updated (${text})`);
   };
 
   const hasCustomOrOnline =
@@ -487,11 +512,17 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08]">
+            <div
+              role="radiogroup"
+              aria-label="Image Generation Engine"
+              className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08]"
+            >
               {IMAGE_GEN_BACKEND_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
+                  role="radio"
+                  aria-checked={imgSettings.backend === preset.backend}
                   onClick={() => handleImgBackendSwitch(preset.backend)}
                   className={`py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     imgSettings.backend === preset.backend
@@ -501,13 +532,15 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                 >
                   {preset.backend === 'gemini'
                     ? 'Online Gemini'
-                    : preset.backend === 'a1111'
-                      ? 'SD WebUI'
-                      : preset.backend === 'comfyui'
-                        ? 'ComfyUI'
-                        : preset.backend === 'openai-images'
-                          ? 'OpenAI API'
-                          : 'MOSS / REST'}
+                    : preset.backend === 'python-builtin'
+                      ? 'Python GGUF'
+                      : preset.backend === 'a1111'
+                        ? 'SD WebUI'
+                        : preset.backend === 'comfyui'
+                          ? 'ComfyUI'
+                          : preset.backend === 'openai-images'
+                            ? 'OpenAI API'
+                            : 'MOSS / REST'}
                 </button>
               ))}
             </div>
@@ -538,6 +571,83 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                       : 'Online Gemini AI image synthesis active (uses billing-enabled key).'}
                   </span>
                 </div>
+              </div>
+            ) : imgSettings.backend === 'python-builtin' ? (
+              <div className="space-y-2">
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    aria-label="Local GGUF / Safetensors Models Directory"
+                    value={imgSettings.pythonModelsDir || './models/image-gen'}
+                    onChange={(e) => updateImg({ ...imgSettings, pythonModelsDir: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleTestImg();
+                      }
+                    }}
+                    placeholder="./models/image-gen"
+                    className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleTestImg()}
+                    disabled={imgTesting}
+                    className="h-8 px-2.5 rounded-lg bg-[#0F141F] dark:bg-blue-600 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
+                  >
+                    {imgTesting ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3 h-3" />
+                    )}
+                    <span>Scan</span>
+                  </button>
+                </div>
+
+                {imgModels.length > 0 ? (
+                  <select
+                    aria-label="Discovered local Python model"
+                    value={
+                      imgModels.some((m) => m.id === imgSettings.model) ? imgSettings.model : ''
+                    }
+                    onChange={(e) => {
+                      if (e.target.value) updateImg({ ...imgSettings, model: e.target.value });
+                    }}
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    {imgModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    aria-label="Local model file path"
+                    value={imgSettings.model}
+                    onChange={(e) => updateImg({ ...imgSettings, model: e.target.value })}
+                    placeholder="MOSS-Image-Base-UD-Q5_K_XL.gguf or full path"
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                )}
+
+                {imgStatus.type !== 'idle' && (
+                  <div
+                    className={`flex items-center gap-1.5 text-[11px] ${
+                      imgStatus.type === 'ok'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-red-600 dark:text-red-400'
+                    }`}
+                  >
+                    {imgStatus.type === 'ok' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span className="truncate">{imgStatus.text}</span>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-2">
@@ -622,7 +732,9 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
           <div className="pt-1 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
             <WifiOff className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>
-              Online Gemini uses server-side cloud AI; local &amp; LAN URLs connect directly offline.
+              {imgSettings.backend === 'python-builtin'
+                ? 'Built-in Python server loads local GGUF & Safetensors models directly in .venv without ComfyUI.'
+                : 'Online Gemini uses server-side cloud AI; local & LAN URLs connect directly offline.'}
             </span>
           </div>
           </motion.div>

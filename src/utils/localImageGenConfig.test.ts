@@ -12,12 +12,14 @@ import {
   extractImagesFromOpenAiResponse,
   generatedArtifactToScrapedImage,
   IMAGE_GEN_BACKEND_PRESETS,
+  inspectModelFilename,
   isOnlineImageGenBackend,
   loadImageGenSettings,
   LOCAL_IMAGE_GEN_SETTINGS_EVENT,
   mapDimensionsToGeminiAspectRatio,
   normalizeImageGenBaseUrl,
   ONLINE_GEMINI_IMAGE_MODELS,
+  pairCompanionModelFiles,
   parseA1111Models,
   parseA1111Samplers,
   parseComfyModels,
@@ -476,4 +478,89 @@ test('buildComfyPromptPayload routes Qwen 2.1 auto pipeline without JSON and raw
   assert.equal(sanitizedComfy.comfyAutoBind?.bindPrompts, true);
 });
 
+test('python-builtin preset, GGUF/Turbo filename heuristics, and companion pairing work cleanly', () => {
+  const pyPreset = IMAGE_GEN_BACKEND_PRESETS.find((p) => p.backend === 'python-builtin');
+  assert.ok(pyPreset);
+  assert.equal(pyPreset.label, 'Built-in Python (GGUF)');
+
+  const sanitizedPy = sanitizeImageGenSettings({
+    backend: 'python-builtin',
+    baseUrl: 'http://127.0.0.1:9999',
+    model: '/models/MOSS-Image-Base-UD-Q5_K_XL.gguf',
+    pythonModelsDir: './models/image-gen',
+    pythonDevice: 'cuda',
+    pythonClipOnCpu: false,
+  });
+  assert.equal(sanitizedPy.backend, 'python-builtin');
+  assert.equal(sanitizedPy.baseUrl, '');
+  assert.equal(sanitizedPy.pythonDevice, 'cuda');
+  assert.equal(sanitizedPy.pythonClipOnCpu, false);
+
+  const moss = inspectModelFilename('MOSS-Image-Base-UD-Q5_K_XL.gguf');
+  assert.equal(moss.family, 'moss-image');
+  assert.equal(moss.quantTag, 'UD-Q5_K_XL');
+  assert.equal(moss.role, 'diffusion');
+  assert.equal(moss.isTurbo, false);
+  assert.equal(moss.needsCompanionTextEncoder, true);
+  assert.equal(moss.needsCompanionVae, true);
+
+  const qwenTurbo = inspectModelFilename('qwen_image_2.1_turbo_Q4_K_M.gguf');
+  assert.equal(qwenTurbo.family, 'qwen-image-turbo');
+  assert.equal(qwenTurbo.quantTag, 'Q4_K_M');
+  assert.equal(qwenTurbo.isTurbo, true);
+  assert.equal(qwenTurbo.recommendedSteps, 8);
+  assert.equal(qwenTurbo.recommendedCfg, 1.5);
+  assert.equal(qwenTurbo.recommendedSampler, 'euler');
+
+  const discovered = [
+    {
+      id: '/m/Qwen3.5-9B-Q8_0.gguf',
+      path: '/m/Qwen3.5-9B-Q8_0.gguf',
+      relativePath: 'Qwen3.5-9B-Q8_0.gguf',
+      filename: 'Qwen3.5-9B-Q8_0.gguf',
+      label: 'Qwen3.5-9B-Q8_0.gguf',
+      sizeBytes: 100,
+      role: 'text_encoder' as const,
+      preset: inspectModelFilename('Qwen3.5-9B-Q8_0.gguf'),
+    },
+    {
+      id: '/m/qwen_2.5_vl_7b_fp8_scaled.safetensors',
+      path: '/m/qwen_2.5_vl_7b_fp8_scaled.safetensors',
+      relativePath: 'qwen_2.5_vl_7b_fp8_scaled.safetensors',
+      filename: 'qwen_2.5_vl_7b_fp8_scaled.safetensors',
+      label: 'qwen_2.5_vl_7b_fp8_scaled.safetensors',
+      sizeBytes: 100,
+      role: 'text_encoder' as const,
+      preset: inspectModelFilename('qwen_2.5_vl_7b_fp8_scaled.safetensors'),
+    },
+    {
+      id: '/m/qwen_image_vae.safetensors',
+      path: '/m/qwen_image_vae.safetensors',
+      relativePath: 'qwen_image_vae.safetensors',
+      filename: 'qwen_image_vae.safetensors',
+      label: 'qwen_image_vae.safetensors',
+      sizeBytes: 100,
+      role: 'vae' as const,
+      preset: inspectModelFilename('qwen_image_vae.safetensors'),
+    },
+    {
+      id: '/m/ae.safetensors',
+      path: '/m/ae.safetensors',
+      relativePath: 'ae.safetensors',
+      filename: 'ae.safetensors',
+      label: 'ae.safetensors',
+      sizeBytes: 100,
+      role: 'vae' as const,
+      preset: inspectModelFilename('ae.safetensors'),
+    },
+  ];
+
+  const qwenPair = pairCompanionModelFiles('/m/qwen_image_2.1_turbo_Q4_K_M.gguf', discovered);
+  assert.equal(qwenPair.textEncoderPath, '/m/qwen_2.5_vl_7b_fp8_scaled.safetensors');
+  assert.equal(qwenPair.vaePath, '/m/qwen_image_vae.safetensors');
+
+  const mossPair = pairCompanionModelFiles('/m/MOSS-Image-Base-UD-Q5_K_XL.gguf', discovered);
+  assert.equal(mossPair.textEncoderPath, '/m/Qwen3.5-9B-Q8_0.gguf');
+  assert.equal(mossPair.vaePath, '/m/ae.safetensors');
+});
 

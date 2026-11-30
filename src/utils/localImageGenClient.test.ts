@@ -258,3 +258,104 @@ test('discoverImageGenModels falls back to browser-direct in Auto mode when remo
     globalThis.fetch = originalFetch;
   }
 });
+
+test('discoverImageGenModels and generateImagesWithLocalBackend support python-builtin GGUF models', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/ai/local-image-gen/python/models' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            scannedDir: '/app/applet/models/image-gen',
+            defaultDirCreated: false,
+            primaryModels: [
+              {
+                id: '/models/qwen_image_2.1_turbo_Q4_K_M.gguf',
+                path: '/models/qwen_image_2.1_turbo_Q4_K_M.gguf',
+                relativePath: 'qwen_image_2.1_turbo_Q4_K_M.gguf',
+                filename: 'qwen_image_2.1_turbo_Q4_K_M.gguf',
+                label: 'qwen_image_2.1_turbo_Q4_K_M.gguf (Qwen-Image Turbo · Q4_K_M · 4.10 GB)',
+                sizeBytes: 4_400_000_000,
+                role: 'diffusion',
+                preset: {
+                  family: 'qwen-image-turbo',
+                  familyLabel: 'Qwen-Image Turbo',
+                  role: 'diffusion',
+                  quantTag: 'Q4_K_M',
+                  format: 'gguf',
+                  isTurbo: true,
+                  recommendedSteps: 8,
+                  recommendedCfg: 1.5,
+                  recommendedSampler: 'euler',
+                  recommendedShift: 3.0,
+                  needsCompanionTextEncoder: true,
+                  needsCompanionVae: true,
+                  textEncoderHint: '',
+                  vaeHint: '',
+                },
+              },
+            ],
+            textEncoders: [],
+            vaes: [],
+            recommendedPair: {
+              modelPath: '/models/qwen_image_2.1_turbo_Q4_K_M.gguf',
+              textEncoderPath: '/models/qwen_2.5_vl_7b.gguf',
+              vaePath: '/models/qwen_image_vae.safetensors',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/ai/local-image-gen/python/generate' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body || '{}'));
+        assert.equal(body.modelPath, '/models/qwen_image_2.1_turbo_Q4_K_M.gguf');
+        assert.equal(body.textEncoderPath, '/models/qwen_2.5_vl_7b.gguf');
+        assert.equal(body.vaePath, '/models/qwen_image_vae.safetensors');
+        return new Response(
+          JSON.stringify({
+            images: ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAE='],
+            seed: 424242,
+            durationMs: 920,
+            engineUsed: 'stable-diffusion-cpp-python',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    }) as typeof fetch;
+
+    const pySettings: ImageGenEndpointSettings = {
+      backend: 'python-builtin',
+      baseUrl: '',
+      customEndpointPath: '',
+      model: '/models/qwen_image_2.1_turbo_Q4_K_M.gguf',
+      transport: 'auto',
+      comfyWorkflowTemplate: '',
+      pythonModelsDir: './models/image-gen',
+      pythonTextEncoderPath: '/models/qwen_2.5_vl_7b.gguf',
+      pythonVaePath: '/models/qwen_image_vae.safetensors',
+      pythonDevice: 'auto',
+      pythonClipOnCpu: true,
+    };
+
+    const disc = await discoverImageGenModels(pySettings);
+    assert.equal(disc.ok, true);
+    assert.equal(disc.models[0].id, '/models/qwen_image_2.1_turbo_Q4_K_M.gguf');
+    assert.equal(disc.pythonScan?.recommendedPair?.vaePath, '/models/qwen_image_vae.safetensors');
+
+    const artifacts = await generateImagesWithLocalBackend(pySettings, {
+      ...BASE_PARAMS,
+      steps: 8,
+      cfgScale: 1.5,
+    });
+    assert.equal(artifacts.length, 1);
+    assert.equal(artifacts[0].backend, 'python-builtin');
+    assert.equal(artifacts[0].model, 'qwen_image_2.1_turbo_Q4_K_M.gguf');
+    assert.equal(artifacts[0].seed, 424242);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+

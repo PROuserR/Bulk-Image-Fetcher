@@ -39,6 +39,50 @@ import {
   saveCachedComfyCapabilities,
 } from './comfyWorkflowUtils';
 
+import type {
+  DiscoveredPythonModelFile,
+} from './localImageGenConfig';
+
+export interface PythonEngineRuntimeClientStatus {
+  ok: boolean;
+  ready: boolean;
+  serverRunning: boolean;
+  serverUrl: string;
+  pythonExecutable: string | null;
+  pythonVersion: string | null;
+  isVenv: boolean;
+  defaultModelsDir: string;
+  engines: {
+    stableDiffusionCppPython: boolean;
+    sdCliBinary: string | null;
+    diffusers: boolean;
+    torch: boolean;
+    gguf: boolean;
+    pillow: boolean;
+  };
+  acceleration: {
+    cuda: boolean;
+    mps: boolean;
+  };
+  error?: string | null;
+}
+
+export interface PythonModelsScanResponse {
+  ok: boolean;
+  scannedDir: string;
+  defaultDirCreated: boolean;
+  primaryModels: DiscoveredPythonModelFile[];
+  textEncoders: DiscoveredPythonModelFile[];
+  vaes: DiscoveredPythonModelFile[];
+  recommendedPair: {
+    modelPath: string;
+    textEncoderPath: string;
+    vaePath: string;
+  } | null;
+  runtime?: PythonEngineRuntimeClientStatus;
+  error?: string;
+}
+
 export interface ImageGenDiscoveryResult {
   ok: boolean;
   models: DiscoveredImageGenModel[];
@@ -46,6 +90,7 @@ export interface ImageGenDiscoveryResult {
   resolvedTransport: 'browser-direct' | 'server-proxy';
   normalizedBaseUrl?: string;
   comfyCapabilities?: ComfyServerCapabilities;
+  pythonScan?: PythonModelsScanResponse;
   error?: string;
 }
 
@@ -250,6 +295,48 @@ export async function discoverImageGenModels(
         samplers: DEFAULT_SAMPLERS_BY_BACKEND.gemini,
         resolvedTransport: 'server-proxy',
         error: err?.message || 'Unable to verify Online Gemini Image status.',
+      };
+    }
+  }
+
+  if (settings.backend === 'python-builtin') {
+    try {
+      const resp = await fetch('/api/ai/local-image-gen/python/models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modelsDir: settings.pythonModelsDir || '' }),
+        signal: signal ?? AbortSignal.timeout(12_000),
+      });
+      const data = (await resp.json().catch(() => ({}))) as PythonModelsScanResponse;
+      if (!resp.ok || !data?.ok) {
+        return {
+          ok: false,
+          models: [],
+          samplers: DEFAULT_SAMPLERS_BY_BACKEND['python-builtin'],
+          resolvedTransport: 'server-proxy',
+          pythonScan: data,
+          error: data?.error || `HTTP ${resp.status} scanning local models.`,
+        };
+      }
+      const models: DiscoveredImageGenModel[] = (data.primaryModels || []).map((m) => ({
+        id: m.path,
+        label: m.label,
+        metadata: m,
+      }));
+      return {
+        ok: true,
+        models,
+        samplers: DEFAULT_SAMPLERS_BY_BACKEND['python-builtin'],
+        resolvedTransport: 'server-proxy',
+        pythonScan: data,
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        models: [],
+        samplers: DEFAULT_SAMPLERS_BY_BACKEND['python-builtin'],
+        resolvedTransport: 'server-proxy',
+        error: err?.message || 'Unable to scan local Python model folder.',
       };
     }
   }
@@ -504,6 +591,92 @@ export async function generateImagesWithLocalBackend(
       steps: 1,
       cfgScale: 1,
       sampler: 'auto',
+      mode: params.mode,
+      durationMs: elapsed,
+      createdAt: Date.now(),
+      ...(isImg2Img && params.initImageDataUrl
+        ? { sourceInitDataUrl: params.initImageDataUrl }
+        : {}),
+    }));
+  }
+
+  // ---------------- Built-in Python Local Server (GGUF / Safetensors) ----------------
+  if (settings.backend === 'python-builtin') {
+    const modelPath = (settings.model || '').trim();
+    if (!modelPath) {
+      throw new Error(
+        'Select or enter a local model file path (e.g. MOSS-Image-Base-UD-Q5_K_XL.gguf or qwen_image_2.1_turbo_Q4_K_M.gguf).'
+      );
+    }
+
+    const isImg2Img = params.mode === 'img2img' && Boolean(params.initImageDataUrl);
+    callbacks.onStatus?.(
+      isImg2Img
+        ? 'Running Img2Img via built-in Python engine...'
+        : 'Generating locally via built-in Python server...'
+    );
+    callbacks.onProgress?.(0.15);
+
+    const resp = await fetch('/api/ai/local-image-gen/python/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        modelPath,
+        textEncoderPath: settings.pythonTextEncoderPath || '',
+        vaePath: settings.pythonVaePath || '',
+        device: settings.pythonDevice || 'auto',
+        clipOnCpu: settings.pythonClipOnCpu !== false,
+        params: {
+          mode: params.mode,
+          prompt: promptTrimmed,
+          negativePrompt: params.negativePrompt,
+          width: clampDimension(params.width),
+          height: clampDimension(params.height),
+          steps: params.steps,
+          cfgScale: params.cfgScale,
+          sampler: params.sampler,
+          seed: concreteSeed,
+          batchCount: params.batchCount,
+          denoisingStrength: params.denoisingStrength,
+          initImageDataUrl: isImg2Img ? params.initImageDataUrl : undefined,
+        },
+      }),
+      signal: callbacks.signal,
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(
+        data?.error || `Built-in Python image generation failed (HTTP ${resp.status}).`
+      );
+    }
+
+    const rawImages: string[] = Array.isArray(data?.images) ? data.images : [];
+    const dataUrls = await Promise.all(
+      rawImages.filter(Boolean).map((u) => ensureDisplayableDataUrl(u))
+    );
+    if (dataUrls.length === 0) {
+      throw new Error('Built-in Python server completed without returning any image output.');
+    }
+
+    callbacks.onProgress?.(1);
+    const elapsed = Math.max(1, Number(data?.durationMs) || Date.now() - startedAt);
+    const resolvedSeed = typeof data?.seed === 'number' ? data.seed : concreteSeed;
+    const modelBase = modelPath.split(/[/\\]/).pop() || modelPath;
+
+    return dataUrls.map((dataUrl, idx) => ({
+      id: `gen-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      dataUrl,
+      width: clampDimension(params.width),
+      height: clampDimension(params.height),
+      seed: resolvedSeed + idx,
+      prompt: promptTrimmed,
+      negativePrompt: params.negativePrompt,
+      model: modelBase,
+      backend: 'python-builtin',
+      steps: params.steps,
+      cfgScale: params.cfgScale,
+      sampler: params.sampler,
       mode: params.mode,
       durationMs: elapsed,
       createdAt: Date.now(),

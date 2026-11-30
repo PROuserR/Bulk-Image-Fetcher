@@ -102,7 +102,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     id: 'generate',
     label: 'AI Image Gen',
     compactLabel: 'Generate',
-    subtitle: 'Gemini AI, SD & ComfyUI',
+    subtitle: 'Built-in GGUF, Gemini & SD',
     group: 'Processing & Vision',
     shortcut: '8',
     icon: ImagePlus,

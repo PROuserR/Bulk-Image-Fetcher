@@ -17,12 +17,14 @@ import {
   ClipboardPaste,
   Cloud,
   Code2,
+  Cpu,
   Crop,
   Dices,
   Download,
   FileArchive,
   FileJson,
   Film,
+  FolderOpen,
   Globe,
   ImagePlus,
   Images,
@@ -39,14 +41,17 @@ import {
   Upload,
   Wand2,
   WifiOff,
+  Wrench,
   X,
 } from 'lucide-react';
 import {
   clampDimension,
   DEFAULT_IMAGE_GEN_SETTINGS,
   DEFAULT_ONLINE_GEMINI_IMAGE_MODEL,
+  DEFAULT_PYTHON_MODELS_DIR,
   DEFAULT_SAMPLERS_BY_BACKEND,
   DiscoveredImageGenModel,
+  formatModelFileSize,
   GeminiImageSize,
   GeneratedImageArtifact,
   generatedArtifactToScrapedImage,
@@ -58,12 +63,15 @@ import {
   ImageGenGenerationMode,
   ImageGenRequestParams,
   ImageGenTransportMode,
+  inspectModelFilename,
   isOnlineImageGenBackend,
   LOCAL_IMAGE_GEN_SETTINGS_EVENT,
   loadImageGenSettings,
   mapDimensionsToGeminiAspectRatio,
   normalizeImageGenBaseUrl,
   ONLINE_GEMINI_IMAGE_MODELS,
+  pairCompanionModelFiles,
+  type PythonComputeDevice,
   resolveImageGenTransport,
   sanitizeCustomEndpointPath,
   saveImageGenSettings,
@@ -91,6 +99,8 @@ import {
 import {
   discoverImageGenModels,
   generateImagesWithLocalBackend,
+  type PythonEngineRuntimeClientStatus,
+  type PythonModelsScanResponse,
 } from '../utils/localImageGenClient';
 import { triggerBlobDownload } from '../utils/downloader';
 import { ensureImageDataUrlInBrowser } from '../utils/customLlmClient';
@@ -203,6 +213,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   );
   const [isProbing, setIsProbing] = useState<boolean>(false);
   const [onlineConfigured, setOnlineConfigured] = useState<boolean | null>(null);
+  const [pythonRuntimeStatus, setPythonRuntimeStatus] =
+    useState<PythonEngineRuntimeClientStatus | null>(null);
+  const [pythonScan, setPythonScan] = useState<PythonModelsScanResponse | null>(null);
+  const [isSettingUpPythonEngine, setIsSettingUpPythonEngine] = useState<boolean>(false);
+  const [pythonSetupStage, setPythonSetupStage] = useState<string>('');
   const [connectionState, setConnectionState] = useState<{
     status: 'idle' | 'ok' | 'error';
     message: string;
@@ -277,6 +292,26 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   }, [settings.backend]);
 
   useEffect(() => {
+    if (settings.backend !== 'python-builtin') return;
+    let cancelled = false;
+    void discoverImageGenModels(settings).then((res) => {
+      if (cancelled) return;
+      if (res.pythonScan) {
+        setPythonScan(res.pythonScan);
+        if (res.pythonScan.runtime) {
+          setPythonRuntimeStatus(res.pythonScan.runtime);
+        }
+      }
+      if (res.ok) {
+        setDiscoveredModels(res.models);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.backend]);
+
+  useEffect(() => {
     if (!activeArtifact?.sourceInitDataUrl) {
       setCompareMode(false);
     }
@@ -343,6 +378,104 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     setSettings(saved);
   }, []);
 
+  const applyRecommendedPresetForModel = useCallback(
+    (modelPath: string, ggufArchHint?: string) => {
+      if (!modelPath.trim()) return;
+      const preset = inspectModelFilename(modelPath, ggufArchHint);
+      setSteps(preset.recommendedSteps);
+      setCfgScale(preset.recommendedCfg);
+      setSampler(preset.recommendedSampler);
+    },
+    []
+  );
+
+  const handleSelectPythonModel = useCallback(
+    (modelPath: string, currentSettings: ImageGenEndpointSettings) => {
+      const allDiscovered = [
+        ...(pythonScan?.primaryModels || []),
+        ...(pythonScan?.textEncoders || []),
+        ...(pythonScan?.vaes || []),
+      ];
+      const matchedEntry = allDiscovered.find((m) => m.path === modelPath);
+      const paired = pairCompanionModelFiles(modelPath, allDiscovered);
+      updateSettings({
+        ...currentSettings,
+        model: modelPath,
+        pythonTextEncoderPath: paired.textEncoderPath || currentSettings.pythonTextEncoderPath || '',
+        pythonVaePath: paired.vaePath || currentSettings.pythonVaePath || '',
+      });
+      applyRecommendedPresetForModel(modelPath, matchedEntry?.ggufArchitecture);
+    },
+    [pythonScan, updateSettings, applyRecommendedPresetForModel]
+  );
+
+  const handleSetupPythonEngine = async (includeDiffusers = false) => {
+    if (isSettingUpPythonEngine) return;
+    setIsSettingUpPythonEngine(true);
+    setPythonSetupStage('Initializing .venv and checking Python packages...');
+    setGenError(null);
+    try {
+      const resp = await fetch('/api/ai/local-image-gen/python/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ includeDiffusers }),
+      });
+      if (!resp.body) {
+        throw new Error(`Setup endpoint returned HTTP ${resp.status}`);
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let finalStatus: PythonEngineRuntimeClientStatus | null = null;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line) continue;
+          try {
+            const parsed = JSON.parse(line);
+            if (parsed.type === 'progress' && parsed.message) {
+              setPythonSetupStage(String(parsed.message));
+            } else if (parsed.type === 'complete' && parsed.status) {
+              finalStatus = parsed.status as PythonEngineRuntimeClientStatus;
+            } else if (parsed.type === 'error') {
+              throw new Error(String(parsed.error || 'Setup failed'));
+            }
+          } catch (innerErr: any) {
+            if (innerErr?.message && !innerErr.message.includes('JSON')) {
+              throw innerErr;
+            }
+          }
+        }
+      }
+      if (finalStatus) {
+        setPythonRuntimeStatus(finalStatus);
+        setConnectionState({
+          status: finalStatus.ready ? 'ok' : 'error',
+          message: finalStatus.ready
+            ? 'Built-in Python GGUF engine ready.'
+            : finalStatus.error || 'Setup finished, engine still needs configuration.',
+          transport: 'server-proxy',
+        });
+        if (finalStatus.ready) {
+          onNotify?.('Built-in Python image engine is ready.');
+        }
+      }
+    } catch (err: any) {
+      setConnectionState({
+        status: 'error',
+        message: err?.message || 'Python engine setup failed.',
+      });
+    } finally {
+      setIsSettingUpPythonEngine(false);
+      setPythonSetupStage('');
+    }
+  };
+
   const handleSelectBackend = (backend: ImageGenBackendType) => {
     const preset = IMAGE_GEN_BACKEND_PRESETS.find((p) => p.backend === backend);
     const defaultUrl = getDefaultBaseUrlForBackend(backend);
@@ -354,7 +487,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       ...settings,
       backend,
       baseUrl:
-        backend === 'gemini'
+        backend === 'gemini' || backend === 'python-builtin'
           ? ''
           : prevWasDefault || !settings.baseUrl
             ? defaultUrl
@@ -366,8 +499,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
           ? ONLINE_GEMINI_IMAGE_MODELS.some((m) => m.id === settings.model)
             ? settings.model
             : DEFAULT_ONLINE_GEMINI_IMAGE_MODEL
-          : preset?.suggestedModel ?? settings.model,
+          : backend === 'python-builtin'
+            ? settings.backend === 'python-builtin'
+              ? settings.model
+              : ''
+            : preset?.suggestedModel ?? settings.model,
       geminiImageSize: settings.geminiImageSize || '1K',
+      pythonModelsDir: settings.pythonModelsDir || DEFAULT_PYTHON_MODELS_DIR,
     };
 
     updateSettings(nextSettings);
@@ -408,6 +546,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     setIsProbing(false);
 
     if (!res.ok) {
+      if (res.pythonScan) {
+        setPythonScan(res.pythonScan);
+        if (res.pythonScan.runtime) setPythonRuntimeStatus(res.pythonScan.runtime);
+      }
       setConnectionState({
         status: 'error',
         message: res.error || 'Could not reach the image generation endpoint.',
@@ -417,6 +559,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     }
 
     setDiscoveredModels(res.models);
+    if (res.pythonScan) {
+      setPythonScan(res.pythonScan);
+      if (res.pythonScan.runtime) {
+        setPythonRuntimeStatus(res.pythonScan.runtime);
+      }
+    }
     if (res.comfyCapabilities) {
       setComfyCapabilities(res.comfyCapabilities);
     }
@@ -434,6 +582,40 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         !res.models.some((m) => m.id === normalizedSettings.model))
         ? firstModelId
         : normalizedSettings.model;
+
+    if (settings.backend === 'python-builtin' && res.pythonScan) {
+      const allFiles = [
+        ...(res.pythonScan.primaryModels || []),
+        ...(res.pythonScan.textEncoders || []),
+        ...(res.pythonScan.vaes || []),
+      ];
+      const paired = nextModel
+        ? pairCompanionModelFiles(nextModel, allFiles)
+        : { textEncoderPath: '', vaePath: '' };
+      const updated = {
+        ...normalizedSettings,
+        model: nextModel,
+        pythonTextEncoderPath:
+          normalizedSettings.pythonTextEncoderPath || paired.textEncoderPath || '',
+        pythonVaePath: normalizedSettings.pythonVaePath || paired.vaePath || '',
+      };
+      updateSettings(updated);
+      if (nextModel) {
+        const meta = allFiles.find((f) => f.path === nextModel);
+        applyRecommendedPresetForModel(nextModel, meta?.ggufArchitecture);
+      }
+      const msg =
+        res.models.length > 0
+          ? `Found ${res.models.length} local model${res.models.length === 1 ? '' : 's'} in ${res.pythonScan.scannedDir}`
+          : `Folder ready (${res.pythonScan.scannedDir}) — drop .gguf or .safetensors model files to generate`;
+      setConnectionState({
+        status: 'ok',
+        message: msg,
+        transport: 'server-proxy',
+      });
+      onNotify?.(msg);
+      return;
+    }
 
     if (settings.backend === 'comfyui' && res.comfyCapabilities) {
       const caps = res.comfyCapabilities;
@@ -486,6 +668,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const handleResetEndpointDefaults = () => {
     setDiscoveredModels([]);
     setComfyCapabilities(null);
+    setPythonScan(null);
     setConnectionState({ status: 'idle', message: '' });
     setAvailableSamplers(DEFAULT_SAMPLERS_BY_BACKEND[DEFAULT_IMAGE_GEN_SETTINGS.backend]);
     updateSettings({ ...DEFAULT_IMAGE_GEN_SETTINGS });
@@ -729,7 +912,15 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxArtifact]);
 
+  const isPythonBuiltin = settings.backend === 'python-builtin';
+  const activePythonModelName = settings.model
+    ? settings.model.split(/[/\\]/).pop() || settings.model
+    : '';
+  const activePythonPreset =
+    isPythonBuiltin && settings.model ? inspectModelFilename(settings.model) : null;
+
   const supportsSampler =
+    settings.backend === 'python-builtin' ||
     settings.backend === 'a1111' ||
     settings.backend === 'comfyui' ||
     settings.backend === 'custom-rest';
@@ -773,6 +964,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             <span className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
               {isOnlineBackend ? (
                 <Cloud className="w-4 h-4" />
+              ) : isPythonBuiltin ? (
+                <Cpu className="w-4 h-4" />
               ) : (
                 <Sparkles className="w-4 h-4" />
               )}
@@ -798,6 +991,25 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   <span className="inline-flex items-center gap-1">
                     <Cloud className="w-3 h-3 text-blue-600 dark:text-blue-400 inline" />
                     <span>Online Gemini</span>
+                  </span>
+                </p>
+              ) : isPythonBuiltin ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  <span className="font-mono text-slate-700 dark:text-slate-300">
+                    Built-in Python Server
+                  </span>
+                  {' · '}
+                  <span>{activePythonModelName || 'Select local GGUF / Safetensors file'}</span>
+                  {activePythonPreset?.quantTag && (
+                    <>
+                      {' · '}
+                      <span className="font-mono">{activePythonPreset.quantTag}</span>
+                    </>
+                  )}
+                  {' · '}
+                  <span className="inline-flex items-center gap-1">
+                    <WifiOff className="w-3 h-3 text-emerald-600 dark:text-emerald-400 inline" />
+                    <span>Local Hardware</span>
                   </span>
                 </p>
               ) : (
@@ -828,10 +1040,17 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             {((isOnlineBackend && onlineConfigured === true) ||
-              (!isOnlineBackend && connectionState.status === 'ok')) && (
+              (isPythonBuiltin && pythonRuntimeStatus?.ready === true) ||
+              (!isOnlineBackend && !isPythonBuiltin && connectionState.status === 'ok')) && (
               <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{isOnlineBackend ? 'Online Ready' : 'Connected'}</span>
+                <span>
+                  {isOnlineBackend
+                    ? 'Online Ready'
+                    : isPythonBuiltin
+                      ? 'Engine Ready'
+                      : 'Connected'}
+                </span>
               </span>
             )}
             <button
@@ -844,10 +1063,14 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 {isConnectorOpen
                   ? isOnlineBackend
                     ? 'Hide Provider'
-                    : 'Hide Endpoint'
+                    : isPythonBuiltin
+                      ? 'Hide Models'
+                      : 'Hide Endpoint'
                   : isOnlineBackend
                     ? 'Configure Online AI'
-                    : 'Configure API'}
+                    : isPythonBuiltin
+                      ? 'Configure Local Models'
+                      : 'Configure API'}
               </span>
               {isConnectorOpen ? (
                 <ChevronUp className="w-3.5 h-3.5" />
@@ -1005,6 +1228,362 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     <span>
                       Online Gemini AI runs server-side without local GPU hardware (requires a billing-enabled GEMINI_API_KEY in Settings &gt; Secrets).
                     </span>
+                  </div>
+                )}
+              </div>
+            ) : isPythonBuiltin ? (
+              <div className="space-y-3">
+                {/* Models Directory + Scan + Engine Setup */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                  <div className="md:col-span-6">
+                    <label
+                      htmlFor="python-models-dir"
+                      className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                    >
+                      Local Models Folder (or Direct File Path)
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        id="python-models-dir"
+                        type="text"
+                        value={settings.pythonModelsDir || DEFAULT_PYTHON_MODELS_DIR}
+                        onChange={(e) =>
+                          updateSettings({ ...settings, pythonModelsDir: e.target.value })
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleConnectAndLoadModels();
+                          }
+                        }}
+                        placeholder="./models/image-gen"
+                        className="flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleConnectAndLoadModels()}
+                        disabled={isProbing}
+                        className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                      >
+                        {isProbing ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <FolderOpen className="w-3.5 h-3.5" />
+                        )}
+                        <span>Scan Models</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-6">
+                    <label
+                      htmlFor="python-model-file-input"
+                      className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                    >
+                      Model File (.gguf / .safetensors / .ckpt)
+                    </label>
+                    {pythonScan && pythonScan.primaryModels.length > 0 ? (
+                      <select
+                        id="python-model-file-select"
+                        aria-label="Discovered local Python models"
+                        value={
+                          pythonScan.primaryModels.some((m) => m.path === settings.model)
+                            ? settings.model
+                            : ''
+                        }
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            handleSelectPythonModel(e.target.value, settings);
+                          }
+                        }}
+                        className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      >
+                        {!pythonScan.primaryModels.some((m) => m.path === settings.model) && (
+                          <option value="">
+                            Custom ({activePythonModelName || 'select or paste path below'})
+                          </option>
+                        )}
+                        {pythonScan.primaryModels.map((m) => (
+                          <option key={m.path} value={m.path}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id="python-model-file-input"
+                        type="text"
+                        value={settings.model}
+                        onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
+                        placeholder="MOSS-Image-Base-UD-Q5_K_XL.gguf or qwen_image_2.1_turbo_Q4_K_M.gguf"
+                        className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Direct path override + detected GGUF / Turbo preset bar */}
+                {pythonScan && pythonScan.primaryModels.length > 0 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 text-xs">
+                    <label
+                      htmlFor="python-model-file-input"
+                      className="text-slate-500 dark:text-slate-400 shrink-0"
+                    >
+                      Model path:
+                    </label>
+                    <input
+                      id="python-model-file-input"
+                      type="text"
+                      value={settings.model}
+                      onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
+                      aria-label="Override local model path"
+                      className="w-full sm:flex-1 min-w-0 h-8 sm:h-7 px-2.5 rounded-md bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+                )}
+
+                {activePythonPreset && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] text-xs">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                      <span className="font-sans font-semibold text-[#0F141F] dark:text-white">
+                        {activePythonPreset.familyLabel}
+                      </span>
+                      {activePythonPreset.quantTag && (
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {activePythonPreset.quantTag}
+                        </span>
+                      )}
+                      {activePythonPreset.isTurbo && (
+                        <span className="text-blue-600 dark:text-blue-400 font-sans font-medium">
+                          Turbo Distilled
+                        </span>
+                      )}
+                      <span>
+                        Recommended: {activePythonPreset.recommendedSteps} steps · CFG{' '}
+                        {activePythonPreset.recommendedCfg} · {activePythonPreset.recommendedSampler}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        applyRecommendedPresetForModel(settings.model);
+                        onNotify?.(
+                          `Applied ${activePythonPreset.familyLabel} sampling defaults (${activePythonPreset.recommendedSteps} steps, CFG ${activePythonPreset.recommendedCfg}).`
+                        );
+                      }}
+                      className="px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] hover:border-blue-500/40 text-[11px] font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Apply Recommended
+                    </button>
+                  </div>
+                )}
+
+                {/* Companion Encoders (LLM / Qwen-VL / T5 + VAE) & Device Settings */}
+                <div className="p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-[#0F141F] dark:text-white">
+                      Companion Encoders &amp; Device (Required for GGUF DiT Models)
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={settings.pythonClipOnCpu !== false}
+                        onChange={(e) =>
+                          updateSettings({ ...settings, pythonClipOnCpu: e.target.checked })
+                        }
+                        className="rounded accent-blue-600"
+                      />
+                      <span>Keep LLM/CLIP on CPU (save VRAM)</span>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                    <div className="md:col-span-5">
+                      <label
+                        htmlFor="python-text-encoder-input"
+                        className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                      >
+                        Text Encoder / LLM (.gguf or .safetensors)
+                      </label>
+                      {pythonScan && pythonScan.textEncoders.length > 0 && (
+                        <select
+                          aria-label="Discovered companion text encoder"
+                          value={
+                            pythonScan.textEncoders.some(
+                              (m) => m.path === settings.pythonTextEncoderPath
+                            )
+                              ? settings.pythonTextEncoderPath
+                              : ''
+                          }
+                          onChange={(e) =>
+                            updateSettings({
+                              ...settings,
+                              pythonTextEncoderPath: e.target.value,
+                            })
+                          }
+                          className="w-full h-8 px-2 mb-1.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        >
+                          <option value="">Auto / Custom Path</option>
+                          {pythonScan.textEncoders.map((te) => (
+                            <option key={te.path} value={te.path}>
+                              {te.filename} ({formatModelFileSize(te.sizeBytes)})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <input
+                        id="python-text-encoder-input"
+                        type="text"
+                        value={settings.pythonTextEncoderPath || ''}
+                        onChange={(e) =>
+                          updateSettings({ ...settings, pythonTextEncoderPath: e.target.value })
+                        }
+                        placeholder={
+                          activePythonPreset?.textEncoderHint ||
+                          'Qwen3.5-9B-Q8_0.gguf or qwen_2.5_vl_7b'
+                        }
+                        className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+
+                    <div className="md:col-span-5">
+                      <label
+                        htmlFor="python-vae-input"
+                        className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                      >
+                        VAE Model (.safetensors or .gguf)
+                      </label>
+                      {pythonScan && pythonScan.vaes.length > 0 && (
+                        <select
+                          aria-label="Discovered companion VAE"
+                          value={
+                            pythonScan.vaes.some((m) => m.path === settings.pythonVaePath)
+                              ? settings.pythonVaePath
+                              : ''
+                          }
+                          onChange={(e) =>
+                            updateSettings({ ...settings, pythonVaePath: e.target.value })
+                          }
+                          className="w-full h-8 px-2 mb-1.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        >
+                          <option value="">Auto / Custom Path</option>
+                          {pythonScan.vaes.map((v) => (
+                            <option key={v.path} value={v.path}>
+                              {v.filename} ({formatModelFileSize(v.sizeBytes)})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <input
+                        id="python-vae-input"
+                        type="text"
+                        value={settings.pythonVaePath || ''}
+                        onChange={(e) =>
+                          updateSettings({ ...settings, pythonVaePath: e.target.value })
+                        }
+                        placeholder={
+                          activePythonPreset?.vaeHint || 'qwen_image_vae.safetensors or ae.safetensors'
+                        }
+                        className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label
+                        htmlFor="python-device-select"
+                        className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                      >
+                        Compute
+                      </label>
+                      <select
+                        id="python-device-select"
+                        value={settings.pythonDevice || 'auto'}
+                        onChange={(e) =>
+                          updateSettings({
+                            ...settings,
+                            pythonDevice: e.target.value as PythonComputeDevice,
+                          })
+                        }
+                        className="w-full h-8 px-2 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      >
+                        <option value="auto">Auto</option>
+                        <option value="cuda">CUDA</option>
+                        <option value="mps">Apple MPS</option>
+                        <option value="vulkan">Vulkan</option>
+                        <option value="cpu">CPU</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Built-in Python Engine Runtime Status & 1-Click Installer */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border border-[#DCE1EB] dark:border-white/[0.08] bg-[#F4F6F9] dark:bg-[#0B0D13] text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {pythonRuntimeStatus?.ready ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-medium text-[#0F141F] dark:text-white truncate">
+                        {isSettingUpPythonEngine
+                          ? pythonSetupStage || 'Setting up Python GGUF engine...'
+                          : pythonRuntimeStatus?.ready
+                            ? `Built-in Engine Ready (${
+                                pythonRuntimeStatus.engines.stableDiffusionCppPython
+                                  ? 'stable-diffusion-cpp-python'
+                                  : pythonRuntimeStatus.engines.sdCliBinary
+                                    ? 'sd-cli'
+                                    : 'diffusers'
+                              }${pythonRuntimeStatus.acceleration.cuda ? ' · CUDA' : pythonRuntimeStatus.acceleration.mps ? ' · MPS' : ''})`
+                            : 'Python GGUF inference engine not installed yet in .venv'}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {pythonScan && pythonScan.primaryModels.length === 0
+                          ? `Place .gguf or .safetensors files inside ${pythonScan.scannedDir} and click Scan Models.`
+                          : pythonRuntimeStatus?.pythonVersion
+                            ? `Python ${pythonRuntimeStatus.pythonVersion}${pythonRuntimeStatus.isVenv ? ' (.venv)' : ''}`
+                            : 'Installs gguf + stable-diffusion-cpp-python (or sd-cli binary fallback)'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleSetupPythonEngine(false)}
+                    disabled={isSettingUpPythonEngine}
+                    className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                  >
+                    {isSettingUpPythonEngine ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Wrench className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {isSettingUpPythonEngine
+                        ? 'Installing...'
+                        : pythonRuntimeStatus?.ready
+                          ? 'Verify / Update Engine'
+                          : 'Install Built-in Engine'}
+                    </span>
+                  </button>
+                </div>
+
+                {connectionState.status !== 'idle' && (
+                  <div
+                    role="status"
+                    className={`flex items-start gap-2 px-3 py-2 rounded-lg text-xs border ${
+                      connectionState.status === 'ok'
+                        ? 'bg-emerald-500/8 border-emerald-500/25 text-emerald-800 dark:text-emerald-300'
+                        : 'bg-red-500/8 border-red-500/25 text-red-700 dark:text-red-300'
+                    }`}
+                  >
+                    {connectionState.status === 'ok' ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    )}
+                    <span>{connectionState.message}</span>
                   </div>
                 )}
               </div>
@@ -2352,7 +2931,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     Ready for Online or Local AI Image Synthesis
                   </h2>
                   <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Generate or edit images online with Gemini AI (Gemini Flash Image &amp; Nano Banana 2.1), or connect SD WebUI, ComfyUI, OpenAI Images API, or MOSS-Image locally.
+                    Run quantized GGUF &amp; Turbo models locally with the Built-in Python Server (MOSS-Image, Qwen-Image 2.1 Turbo, FLUX, SDXL), generate online with Gemini AI, or connect SD WebUI / ComfyUI.
                   </p>
                 </div>
 
