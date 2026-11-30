@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import JSZip from 'jszip';
 import {
   parseGgufHeaderFromBuffer,
   resolveValidatedModelPath,
   scanLocalImageGenModels,
 } from './pythonImageGenManager';
+import { addDirectoryToZip } from './scrapeRouteHelpers';
 
 function buildSyntheticGgufHeader(options: {
   architecture: string;
@@ -128,6 +130,39 @@ test('resolveValidatedModelPath rejects missing files, unsupported extensions, a
     assert.throws(() => resolveValidatedModelPath(badExt, { required: true }), /Unsupported/i);
     assert.throws(() => resolveValidatedModelPath('/nonexistent/model.gguf', { required: true }), /not found/i);
     assert.throws(() => resolveValidatedModelPath('bad\0path.gguf', { required: true }), /Invalid/i);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('addDirectoryToZip preserves src/app/api/ai/local-image-gen/python/models while excluding root models weights', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fv-zip-test-'));
+  try {
+
+    fs.mkdirSync(path.join(tmpDir, 'models', 'image-gen'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'models', 'image-gen', 'huge.gguf'), 'GGUF');
+    fs.mkdirSync(path.join(tmpDir, 'python', 'models', 'insightface'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'python', 'models', 'insightface', 'w.onnx'), 'onnx');
+    fs.mkdirSync(path.join(tmpDir, 'src', 'app', 'api', 'ai', 'local-image-gen', 'python', 'models'), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(tmpDir, 'src', 'app', 'api', 'ai', 'local-image-gen', 'python', 'models', 'route.ts'),
+      'export const runtime = "nodejs";'
+    );
+
+    const zip = new JSZip();
+    addDirectoryToZip(
+      tmpDir,
+      zip,
+      new Set(['node_modules', '.next', '__pycache__']),
+      new Set(['models', 'python/models'])
+    );
+
+    const keys = Object.keys(zip.files);
+    assert.ok(keys.includes('src/app/api/ai/local-image-gen/python/models/route.ts'));
+    assert.equal(keys.some((k) => k.startsWith('models/')), false);
+    assert.equal(keys.some((k) => k.startsWith('python/models/')), false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

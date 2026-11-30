@@ -634,18 +634,23 @@ export async function resolveDiscoveredGalleriesIntermediateLinks(
 export function addDirectoryToZip(
   currentDir: string,
   zipFolder: JSZip,
-  excluded?: Set<string>
+  excluded?: Set<string>,
+  excludedRelPaths?: Set<string>,
+  relPrefix = ''
 ): void {
   const items = fs.readdirSync(currentDir);
   for (const item of items) {
     if (excluded && (excluded.has(item) || item.startsWith('.playwright'))) continue;
+    const relPath = relPrefix ? `${relPrefix}/${item}` : item;
+    if (excludedRelPaths && excludedRelPaths.has(relPath)) continue;
     const fullPath = path.join(currentDir, item);
     const stat = fs.statSync(fullPath);
     if (stat.isDirectory()) {
       const nextFolder = zipFolder.folder(item);
-      if (nextFolder) addDirectoryToZip(fullPath, nextFolder, excluded);
+      if (nextFolder) addDirectoryToZip(fullPath, nextFolder, excluded, excludedRelPaths, relPath);
     } else {
       zipFolder.file(item, fs.readFileSync(fullPath));
     }
   }
 }
+
