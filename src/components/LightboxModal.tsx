@@ -179,7 +179,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
         {/* Modal Body: Darkroom Viewport + Inspector Sidebar */}
         <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
           {/* Main Visual Viewport */}
-          <div className="relative flex-1 bg-[#090A0F] flex items-center justify-center overflow-auto p-4 select-none group min-h-[350px]">
+          <div className="relative flex-1 min-w-0 min-h-0 bg-[#090A0F] flex items-center justify-center overflow-auto p-4 pb-16 select-none group min-h-[350px]">
             {isImageLoading && (
               <div className="absolute inset-0 flex items-center justify-center bg-[#090A0F]/70 z-20">
                 <div className="w-7 h-7 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
@@ -209,7 +209,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                   }
                 }}
                 onError={advanceFallback}
-                className="max-w-full max-h-[60vh] lg:max-h-[70vh] object-contain rounded shadow-lg pointer-events-none"
+                className="max-w-full max-h-[56vh] lg:max-h-[66vh] w-auto h-auto object-contain rounded shadow-lg pointer-events-none"
               />
             </div>
 

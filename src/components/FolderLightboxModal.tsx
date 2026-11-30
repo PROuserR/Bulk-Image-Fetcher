@@ -77,11 +77,32 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [showInfo, setShowInfo] = useState<boolean>(false);
   const [isSlideshow, setIsSlideshow] = useState<boolean>(false);
+  const [stageBounds, setStageBounds] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
 
   const currentIndex = item ? items.findIndex((i) => i.id === item.id) : -1;
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const updateBounds = () => {
+      const style = window.getComputedStyle(el);
+      const padX =
+        parseFloat(style.paddingLeft || '0') + parseFloat(style.paddingRight || '0');
+      const padY =
+        parseFloat(style.paddingTop || '0') + parseFloat(style.paddingBottom || '0');
+      setStageBounds({
+        w: Math.max(0, el.clientWidth - padX),
+        h: Math.max(0, el.clientHeight - padY),
+      });
+    };
+    updateBounds();
+    const ro = new ResizeObserver(updateBounds);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [item?.id, showInfo]);
 
   const navigateBy = (delta: number) => {
     if (!item || items.length === 0) return;
@@ -394,7 +415,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onDoubleClick={handleDoubleClick}
-          className={`relative flex-1 flex items-center justify-center overflow-hidden p-4 sm:p-8 ${
+          className={`relative flex-1 min-w-0 min-h-0 flex items-center justify-center overflow-hidden p-4 sm:p-6 pb-20 sm:pb-20 ${
             zoom > 1.01 ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
           }`}
         >
@@ -405,21 +426,35 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.985 }}
               transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-              className="max-w-full max-h-full flex items-center justify-center pointer-events-none"
+              className="w-full h-full min-w-0 min-h-0 flex items-center justify-center pointer-events-none"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={item.previewUrl}
-                alt={item.filename}
-                referrerPolicy="no-referrer"
-                draggable={false}
-                style={{
-                  transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom}) rotate(${item.rotationDeg}deg)`,
-                }}
-                className={`max-w-full max-h-full object-contain rounded shadow-2xl pointer-events-none ${
-                  isDragging ? '' : 'transition-transform duration-150 ease-out'
-                }`}
-              />
+              {(() => {
+                const isQuarterTurn = Math.abs(item.rotationDeg) % 180 !== 0;
+                const hasBounds = stageBounds.w > 0 && stageBounds.h > 0;
+                return (
+                  <img
+                    src={item.previewUrl}
+                    alt={item.filename}
+                    referrerPolicy="no-referrer"
+                    draggable={false}
+                    style={{
+                      transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom}) rotate(${item.rotationDeg}deg)`,
+                      ...(hasBounds
+                        ? {
+                            maxWidth: isQuarterTurn ? stageBounds.h : stageBounds.w,
+                            maxHeight: isQuarterTurn ? stageBounds.w : stageBounds.h,
+                          }
+                        : {}),
+                    }}
+                    className={`${
+                      hasBounds ? '' : 'max-w-full max-h-full '
+                    }w-auto h-auto object-contain rounded shadow-2xl pointer-events-none ${
+                      isDragging ? '' : 'transition-transform duration-150 ease-out'
+                    }`}
+                  />
+                );
+              })()}
             </motion.div>
           </AnimatePresence>
 
