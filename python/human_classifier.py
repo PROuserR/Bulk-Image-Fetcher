@@ -20,10 +20,21 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import sys
+import urllib.request
 import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+# Ensure UTF-8 stdio across Windows (cp1252) and POSIX shells
+for _stream_name in ("stdin", "stdout", "stderr"):
+    _stream = getattr(sys, _stream_name, None)
+    if _stream is not None and hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 
 import cv2
 import mediapipe as mp
@@ -40,18 +51,29 @@ ROOT_DIR = Path(__file__).resolve().parent
 MODELS_DIR = ROOT_DIR / "models"
 INSIGHTFACE_ROOT = MODELS_DIR / "insightface"
 POSE_MODEL_PATH = MODELS_DIR / "mediapipe" / "pose_landmarker_full.task"
+POSE_MODEL_DOWNLOAD_URL = (
+    "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
+    "pose_landmarker_full/float16/latest/pose_landmarker_full.task"
+)
 
 _FACE_APP: Optional[FaceAnalysis] = None
 _POSE_LANDMARKER: Optional[mp_vision.PoseLandmarker] = None
+_POSE_UNAVAILABLE_REASON: Optional[str] = None
+
+
+def ensure_pose_model_file() -> None:
+    if POSE_MODEL_PATH.exists():
+        return
+    POSE_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = POSE_MODEL_PATH.with_suffix(".task.tmp")
+    urllib.request.urlretrieve(POSE_MODEL_DOWNLOAD_URL, str(tmp_path))
+    os.replace(str(tmp_path), str(POSE_MODEL_PATH))
 
 
 def get_face_analyzer() -> FaceAnalysis:
     global _FACE_APP
     if _FACE_APP is None:
-        if not (INSIGHTFACE_ROOT / "models" / "buffalo_l").exists():
-            raise RuntimeError(
-                f"Offline InsightFace models missing at {INSIGHTFACE_ROOT / 'models' / 'buffalo_l'}"
-            )
+        INSIGHTFACE_ROOT.mkdir(parents=True, exist_ok=True)
         app = FaceAnalysis(
             name="buffalo_l",
             root=str(INSIGHTFACE_ROOT),
@@ -63,11 +85,15 @@ def get_face_analyzer() -> FaceAnalysis:
     return _FACE_APP
 
 
-def get_pose_landmarker() -> mp_vision.PoseLandmarker:
-    global _POSE_LANDMARKER
-    if _POSE_LANDMARKER is None:
+def get_pose_landmarker() -> Optional[mp_vision.PoseLandmarker]:
+    global _POSE_LANDMARKER, _POSE_UNAVAILABLE_REASON
+    if _POSE_LANDMARKER is not None:
+        return _POSE_LANDMARKER
+    if _POSE_UNAVAILABLE_REASON is not None:
+        return None
+    try:
         if not POSE_MODEL_PATH.exists():
-            raise RuntimeError(f"Offline MediaPipe pose model missing at {POSE_MODEL_PATH}")
+            ensure_pose_model_file()
         base_options = mp_python.BaseOptions(model_asset_path=str(POSE_MODEL_PATH))
         options = mp_vision.PoseLandmarkerOptions(
             base_options=base_options,
@@ -78,7 +104,10 @@ def get_pose_landmarker() -> mp_vision.PoseLandmarker:
             min_tracking_confidence=0.4,
         )
         _POSE_LANDMARKER = mp_vision.PoseLandmarker.create_from_options(options)
-    return _POSE_LANDMARKER
+        return _POSE_LANDMARKER
+    except Exception as exc:  # noqa: BLE001
+        _POSE_UNAVAILABLE_REASON = str(exc)
+        return None
 
 
 def decode_image_bgr(item: Dict[str, Any]) -> Tuple[np.ndarray, np.ndarray]:
@@ -283,6 +312,24 @@ def extract_body_proportions(
     in true pixel coordinates (eliminating aspect-ratio skew) and pelvic calibration.
     """
     landmarker = get_pose_landmarker()
+    if landmarker is None:
+        visibility = "upper_portrait" if has_face else "no_human"
+        return (
+            False,
+            visibility,
+            {
+                "somatotype": "upper_portrait_only" if has_face else "obscured",
+                "shoulderToHipRatio": "cropped_above_torso" if has_face else "obscured",
+                "statureAndLimbRatio": "head_and_neck_framing" if has_face else "obscured",
+                "buildSummary": (
+                    "Facial biometric match active (skeletal pose skipped on headless host)"
+                    if has_face
+                    else "No human subject detected"
+                ),
+            },
+            [0.5, 0.5, 0.5, 0.5],
+        )
+
     mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
     result = landmarker.detect(mp_image)
 
@@ -666,8 +713,24 @@ def handle_command(cmd: str, payload: Dict[str, Any]) -> Dict[str, Any]:
         return {"clusters": cluster_profiles_offline(profiles)}
     if cmd == "ping":
         get_face_analyzer()
-        get_pose_landmarker()
-        return {"status": "ready"}
+        pose = get_pose_landmarker()
+        return {
+            "status": "ready",
+            "poseAvailable": pose is not None,
+            "poseReason": _POSE_UNAVAILABLE_REASON,
+        }
+    if cmd == "--setup":
+        get_face_analyzer()
+        try:
+            ensure_pose_model_file()
+        except Exception:
+            pass
+        pose = get_pose_landmarker()
+        return {
+            "status": "ready",
+            "poseAvailable": pose is not None,
+            "poseReason": _POSE_UNAVAILABLE_REASON,
+        }
     raise ValueError(f"Unknown command: {cmd}")
 
 
@@ -695,12 +758,15 @@ def run_worker_loop() -> None:
 
 def main() -> None:
     if len(sys.argv) < 2:
-        print(json.dumps({"error": "Missing command: analyze-batch | cluster | --worker"}))
+        print(json.dumps({"error": "Missing command: analyze-batch | cluster | ping | --setup | --worker"}))
         sys.exit(1)
 
     cmd = sys.argv[1]
     if cmd == "--worker":
         run_worker_loop()
+        return
+    if cmd == "--setup":
+        print(json.dumps(handle_command("--setup", {})))
         return
 
     raw_input = sys.stdin.read()

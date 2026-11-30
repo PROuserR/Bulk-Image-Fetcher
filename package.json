@@ -9,7 +9,8 @@
     "start": "next start -H 0.0.0.0",
     "clean": "rm -rf .next dist",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/**/*.test.ts"
+    "test": "tsx --test src/**/*.test.ts",
+    "setup:python": "node scripts/setup-python.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.3.0",

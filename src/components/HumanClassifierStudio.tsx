@@ -21,6 +21,7 @@ import {
   Merge,
   UserCheck,
   UserX,
+  Wrench,
 } from 'lucide-react';
 import {
   buildClassificationManifest,
@@ -59,6 +60,19 @@ interface HumanClassifierStudioProps {
 }
 
 type IntakeMode = 'browser' | 'disk';
+
+interface PythonRuntimeStatusClient {
+  ready: boolean;
+  platform: string;
+  pythonExecutable: string | null;
+  pythonVersion: string | null;
+  isVenv: boolean;
+  missingModules: string[];
+  modelsReady: boolean;
+  missingModels: string[];
+  basePythonAvailable: boolean;
+  error: string | null;
+}
 
 const SAMPLE_PORTRAIT_FILES = [
   'random_001.jpg',
@@ -148,6 +162,8 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [runtimeStatus, setRuntimeStatus] = useState<PythonRuntimeStatusClient | null>(null);
+  const [isSettingUpPython, setIsSettingUpPython] = useState<boolean>(false);
 
   // Folder editing state
   const [editingClusterId, setEditingClusterId] = useState<string | null>(null);
@@ -164,12 +180,26 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
     onClearSeededRef.current = onClearSeeded;
   }, [onClearSeeded]);
 
+  const refreshPythonStatus = async (): Promise<PythonRuntimeStatusClient | null> => {
+    try {
+      const { ok, data } = await fetchApiJson('/api/ai/classify-humans/status');
+      if (ok && data) {
+        setRuntimeStatus(data as PythonRuntimeStatusClient);
+        return data as PythonRuntimeStatusClient;
+      }
+    } catch {
+      // Ignore background probe errors
+    }
+    return null;
+  };
+
   useEffect(() => {
     setCanDirectSaveToFolder(
       typeof window !== 'undefined' &&
         'showDirectoryPicker' in window &&
         window.self === window.top
     );
+    void refreshPythonStatus();
   }, []);
 
   useEffect(() => {
@@ -336,8 +366,68 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
     }
   };
 
+  const runPythonSetupStream = async (
+    forceReinstall = false,
+    signal?: AbortSignal
+  ): Promise<boolean> => {
+    setIsSettingUpPython(true);
+    setErrorMsg(null);
+    setProgressStage('Checking Python interpreter & .venv environment...');
+
+    try {
+      const res = await fetch('/api/ai/classify-humans/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ forceReinstall }),
+        signal,
+      });
+
+      if (!res.ok || !res.body) {
+        throw new Error('Failed to start Python .venv setup.');
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const evt = JSON.parse(line);
+          if (evt.type === 'progress' && evt.stage) {
+            setProgressStage(String(evt.stage));
+          } else if (evt.type === 'error') {
+            throw new Error(evt.error || 'Python .venv setup failed.');
+          } else if (evt.type === 'done' && evt.status) {
+            setRuntimeStatus(evt.status as PythonRuntimeStatusClient);
+            if (forceReinstall) {
+              setStatusMsg('Python .venv and offline AI models verified and ready.');
+            }
+            return true;
+          }
+        }
+      }
+
+      const checked = await refreshPythonStatus();
+      return Boolean(checked?.ready);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        setErrorMsg(err?.message || 'Automatic Python .venv setup failed.');
+      }
+      return false;
+    } finally {
+      setIsSettingUpPython(false);
+    }
+  };
+
   const handleRunBrowserClassification = async () => {
-    if (items.length === 0 || isClassifying) return;
+    if (items.length === 0 || isClassifying || isSettingUpPython) return;
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -345,10 +435,20 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
     setErrorMsg(null);
     setStatusMsg(null);
     setDiskWriteSummary(null);
-    setProgressStage('Encoding thumbnails & analyzing facial structure and body proportions...');
     setProgressCounts({ done: 0, total: items.length });
 
     try {
+      if (!runtimeStatus?.ready) {
+        setProgressStage('Preparing Python .venv & offline AI weights (first run only)...');
+        const readyOk = await runPythonSetupStream(false, controller.signal);
+        if (!readyOk) {
+          throw new Error(
+            'Python .venv setup did not complete. Click "Setup / Repair .venv" or run `npm run setup:python`.'
+          );
+        }
+      }
+
+      setProgressStage('Encoding thumbnails & analyzing facial structure and body proportions...');
       const batches = chunkItemsForAnalysis(items, 8);
       const collectedProfiles: HumanImageBiometricProfile[] = [];
       let completedCount = 0;
@@ -433,7 +533,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
 
   const handleRunDiskClassification = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!diskPathInput.trim() || isClassifying) return;
+    if (!diskPathInput.trim() || isClassifying || isSettingUpPython) return;
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -441,10 +541,20 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
     setErrorMsg(null);
     setStatusMsg(null);
     setDiskWriteSummary(null);
-    setProgressStage('Scanning directory...');
     setProgressCounts({ done: 0, total: 0 });
 
     try {
+      if (!runtimeStatus?.ready) {
+        setProgressStage('Preparing Python .venv & offline AI weights (first run only)...');
+        const readyOk = await runPythonSetupStream(false, controller.signal);
+        if (!readyOk) {
+          throw new Error(
+            'Python .venv setup did not complete. Click "Setup / Repair .venv" or run `npm run setup:python`.'
+          );
+        }
+      }
+
+      setProgressStage('Scanning directory...');
       const res = await fetch('/api/ai/classify-humans/disk-classify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1059,6 +1169,47 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
         )}
       </section>
 
+      {/* Actionable Python .venv Setup Prompt (shown only when setup is needed) */}
+      {runtimeStatus && !runtimeStatus.ready && !isClassifying && (
+        <section className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-950 dark:text-amber-100">
+              <Wrench className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+              <span>Python .venv Environment Setup Needed</span>
+            </div>
+            <p className="text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
+              {isSettingUpPython
+                ? progressStage || 'Creating .venv and installing dependencies...'
+                : runtimeStatus.error ||
+                  'Offline Python dependencies need to be installed into .venv before running Face & ID Sort.'}{' '}
+              {!isSettingUpPython && (
+                <span className="font-mono text-[11px] opacity-80">
+                  (or run: npm run setup:python)
+                </span>
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void runPythonSetupStream(false)}
+            disabled={isSettingUpPython}
+            className="flex items-center justify-center gap-2 px-4 py-2 bg-amber-900 hover:bg-amber-950 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-zinc-950 disabled:opacity-50 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {isSettingUpPython ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Setting up .venv...</span>
+              </>
+            ) : (
+              <>
+                <Wrench className="w-3.5 h-3.5" />
+                <span>Setup Python .venv</span>
+              </>
+            )}
+          </button>
+        </section>
+      )}
+
       {/* Live Progress Bar */}
       {isClassifying && (
         <section className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-3">
@@ -1093,10 +1244,19 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
       {errorMsg && (
         <div
           role="alert"
-          className="px-4 py-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-900 dark:text-rose-200 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2.5"
+          className="px-4 py-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-900 dark:text-rose-200 text-xs sm:text-sm font-medium rounded-xl flex flex-wrap items-center gap-2.5"
         >
           <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-          <span className="flex-1">{errorMsg}</span>
+          <span className="flex-1 min-w-[200px]">{errorMsg}</span>
+          <button
+            type="button"
+            onClick={() => void runPythonSetupStream(true)}
+            disabled={isSettingUpPython || isClassifying}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            <Wrench className="w-3 h-3" />
+            <span>{isSettingUpPython ? 'Repairing...' : 'Repair Python .venv'}</span>
+          </button>
           <button
             type="button"
             onClick={() => setErrorMsg(null)}

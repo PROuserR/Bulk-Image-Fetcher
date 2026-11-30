@@ -16,6 +16,16 @@ import {
   writeClassifiedDiskFolders,
 } from './humanClassifierService.ts';
 import {
+  checkOfflineModelsPresence,
+  getPreferredVenvPythonPath,
+  getPythonRuntimeStatus,
+  getSystemPythonCandidates,
+  getVenvCandidatePaths,
+  isWindowsStoreStubPath,
+  stripOptionalQuotes,
+} from './pythonEnvSetup.ts';
+import { resolvePythonExecutable } from './pythonClassifierWorker.ts';
+import {
   HumanImageBiometricProfile,
   normalizeClusterAssignments,
 } from '../utils/humanClassifierLogic.ts';
@@ -176,3 +186,104 @@ test('writeClassifiedDiskFolders and buildClassifiedDiskZip organize each human 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('cross-platform Python discovery helpers resolve Windows, macOS, and Linux layouts accurately', () => {
+  assert.equal(stripOptionalQuotes('"C:\\Python311\\python.exe"'), 'C:\\Python311\\python.exe');
+  assert.equal(stripOptionalQuotes("'/opt/venv/bin/python3'"), '/opt/venv/bin/python3');
+
+  assert.equal(
+    isWindowsStoreStubPath('C:\\Users\\Alice\\AppData\\Local\\Microsoft\\WindowsApps\\python3.exe'),
+    true
+  );
+  assert.equal(
+    isWindowsStoreStubPath('C:\\Users\\Alice\\AppData\\Local\\Programs\\Python\\Python311\\python.exe'),
+    false
+  );
+
+  // Preferred venv layout per OS
+  assert.match(getPreferredVenvPythonPath('/app/.venv', 'win32', () => false), /Scripts[\\/]python\.exe$/);
+  assert.match(getPreferredVenvPythonPath('/app/.venv', 'linux', () => false), /bin[\\/]python$/);
+  assert.match(getPreferredVenvPythonPath('/app/.venv', 'darwin', () => false), /bin[\\/]python$/);
+
+  // Candidate paths honor HUMAN_CLASSIFIER_PYTHON, VIRTUAL_ENV, and .venv across platforms
+  const winExisting = new Set([
+    path.resolve('/custom/py.exe'),
+    path.resolve('/my-venv', 'Scripts', 'python.exe'),
+    path.resolve('/proj', '.venv', 'Scripts', 'python.exe'),
+  ]);
+  const winVenvs = getVenvCandidatePaths({
+    rootDir: '/proj',
+    platform: 'win32',
+    env: {
+      HUMAN_CLASSIFIER_PYTHON: ` "${path.resolve('/custom/py.exe')}" `,
+      VIRTUAL_ENV: path.resolve('/my-venv'),
+    },
+    existsFn: (p) => winExisting.has(path.resolve(p)),
+  });
+  assert.deepEqual(
+    winVenvs.map((c) => c.label),
+    ['HUMAN_CLASSIFIER_PYTHON', 'VIRTUAL_ENV', '.venv']
+  );
+
+  const linuxExisting = new Set([
+    path.resolve('/proj', '.venv', 'bin', 'python3'),
+    path.resolve('/proj', 'venv', 'bin', 'python'),
+  ]);
+  const linuxVenvs = getVenvCandidatePaths({
+    rootDir: '/proj',
+    platform: 'linux',
+    env: {},
+    existsFn: (p) => linuxExisting.has(path.resolve(p)),
+  });
+  assert.equal(linuxVenvs.length, 2);
+  assert.equal(linuxVenvs[0].command, path.resolve('/proj', '.venv', 'bin', 'python3'));
+
+  // System Python candidates per OS
+  const winSys = getSystemPythonCandidates({ platform: 'win32', env: {}, existsFn: () => false });
+  assert.equal(winSys[0].command, 'py');
+  assert.equal(winSys.some((c) => c.command === 'python'), true);
+  assert.equal(winSys.some((c) => c.command === 'python.exe'), true);
+
+  const macSys = getSystemPythonCandidates({ platform: 'darwin', env: {}, existsFn: () => false });
+  assert.equal(macSys[0].command, 'python3');
+  assert.equal(macSys.some((c) => c.command === '/opt/homebrew/bin/python3'), true);
+
+  const linuxSys = getSystemPythonCandidates({ platform: 'linux', env: {}, existsFn: () => false });
+  assert.equal(linuxSys[0].command, 'python3');
+  assert.equal(linuxSys.some((c) => c.command === 'python'), true);
+});
+
+test('checkOfflineModelsPresence detects missing vs complete python/models weights', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fullres-models-'));
+  try {
+    const emptyCheck = checkOfflineModelsPresence(tmpDir);
+    assert.equal(emptyCheck.modelsReady, false);
+    assert.equal(emptyCheck.missingModels.length, 3);
+
+    const buffaloDir = path.join(tmpDir, 'python', 'models', 'insightface', 'models', 'buffalo_l');
+    const mpDir = path.join(tmpDir, 'python', 'models', 'mediapipe');
+    fs.mkdirSync(buffaloDir, { recursive: true });
+    fs.mkdirSync(mpDir, { recursive: true });
+    fs.writeFileSync(path.join(buffaloDir, 'det_10g.onnx'), 'stub');
+    fs.writeFileSync(path.join(buffaloDir, 'w600k_r50.onnx'), 'stub');
+    fs.writeFileSync(path.join(mpDir, 'pose_landmarker_full.task'), 'stub');
+
+    const readyCheck = checkOfflineModelsPresence(tmpDir);
+    assert.equal(readyCheck.modelsReady, true);
+    assert.equal(readyCheck.missingModels.length, 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('active workspace resolves .venv Python with all required modules ready', () => {
+  const status = getPythonRuntimeStatus(process.cwd());
+  assert.equal(status.ready, true, `Expected ready .venv status, got error: ${status.error}`);
+  assert.equal(status.isVenv, true);
+  assert.deepEqual(status.missingModules, []);
+  assert.equal(status.modelsReady, true);
+
+  const resolvedExe = resolvePythonExecutable(process.cwd());
+  assert.match(resolvedExe, /\.venv/);
+});
+
