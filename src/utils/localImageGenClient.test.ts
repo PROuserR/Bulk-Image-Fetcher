@@ -388,3 +388,36 @@ test('discoverImageGenModels handles HTTP 500 or partial pythonScan payloads wit
   }
 });
 
+test('discoverImageGenModels and generateImagesWithLocalBackend explain 404 API endpoint not found for outdated local exports', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ error: 'API endpoint not found.' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      })) as typeof fetch;
+
+    const pySettings: ImageGenEndpointSettings = {
+      backend: 'python-builtin',
+      baseUrl: '',
+      customEndpointPath: '',
+      model: './models/image-gen/MOSS-Image-Base-UD-Q5_K_XL.gguf',
+      transport: 'auto',
+      comfyWorkflowTemplate: '',
+      pythonModelsDir: './models/image-gen',
+    };
+
+    const disc = await discoverImageGenModels(pySettings);
+    assert.equal(disc.ok, false);
+    assert.match(disc.error || '', /Export Project \(\.ZIP\)/i);
+    assert.match(disc.error || '', /restart your Next\.js server/i);
+
+    await assert.rejects(
+      () => generateImagesWithLocalBackend(pySettings, BASE_PARAMS),
+      /Export Project \(\.ZIP\)/i
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+

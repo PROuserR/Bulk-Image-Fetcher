@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
 import {
+  autoPairCompanionsForModel,
+  hasSdCliBinaryOnDisk,
   parseGgufHeaderFromBuffer,
   resolveValidatedModelPath,
   scanLocalImageGenModels,
@@ -163,6 +165,43 @@ test('addDirectoryToZip preserves src/app/api/ai/local-image-gen/python/models w
     assert.ok(keys.includes('src/app/api/ai/local-image-gen/python/models/route.ts'));
     assert.equal(keys.some((k) => k.startsWith('models/')), false);
     assert.equal(keys.some((k) => k.startsWith('python/models/')), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('autoPairCompanionsForModel auto-binds companion LLM and VAE for manual model paths', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fv-py-autopair-'));
+  try {
+    const modelsDir = path.join(tmpDir, 'models', 'image-gen');
+    fs.mkdirSync(path.join(modelsDir, 'llm'), { recursive: true });
+    fs.mkdirSync(path.join(modelsDir, 'vae'), { recursive: true });
+
+    const qwenModel = path.join(modelsDir, 'qwen_image_2.1_turbo_Q4_K_M.gguf');
+    const qwenTe = path.join(modelsDir, 'llm', 'qwen_2.5_vl_7b_fp8.safetensors');
+    const qwenVae = path.join(modelsDir, 'vae', 'qwen_image_vae.safetensors');
+    fs.writeFileSync(qwenModel, 'GGUF');
+    fs.writeFileSync(qwenTe, 'TE');
+    fs.writeFileSync(qwenVae, 'VAE');
+
+    const paired = autoPairCompanionsForModel(qwenModel, { rootDir: tmpDir });
+    assert.equal(paired.textEncoderPath, qwenTe);
+    assert.equal(paired.vaePath, qwenVae);
+
+    const customTe = path.join(tmpDir, 'custom-te.gguf');
+    fs.writeFileSync(customTe, 'TE2');
+    const preserved = autoPairCompanionsForModel(qwenModel, {
+      rootDir: tmpDir,
+      textEncoderPath: customTe,
+    });
+    assert.equal(preserved.textEncoderPath, customTe);
+    assert.equal(preserved.vaePath, qwenVae);
+
+    assert.equal(hasSdCliBinaryOnDisk(tmpDir), false);
+    const binName = process.platform === 'win32' ? 'sd-cli.exe' : 'sd-cli';
+    fs.mkdirSync(path.join(tmpDir, 'python', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'python', 'bin', binName), 'bin');
+    assert.equal(hasSdCliBinaryOnDisk(tmpDir), true);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

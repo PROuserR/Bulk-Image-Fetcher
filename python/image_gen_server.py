@@ -276,8 +276,9 @@ class EngineCache:
         vae_path = cfg.get("vaePath") or ""
         clip_on_cpu = bool(cfg.get("clipOnCpu", True))
         device = cfg.get("device") or "auto"
+        needs_encode = cfg.get("mode") == "img2img" and bool(cfg.get("initImageDataUrl"))
 
-        key = (model_path, text_encoder, vae_path, clip_on_cpu, device)
+        key = (model_path, text_encoder, vae_path, clip_on_cpu, device, needs_encode)
         if self._sdcpp_instance is not None and self._sdcpp_key == key:
             return self._sdcpp_instance
 
@@ -336,7 +337,17 @@ class EngineCache:
         if "vae_tiling" in sig_params:
             kwargs["vae_tiling"] = True
 
+        if needs_encode and "vae_decode_only" in sig_params:
+            kwargs["vae_decode_only"] = False
+
         instance = StableDiffusion(**kwargs)
+        # Verify the underlying C pointer was actually allocated
+        for attr in ("sd_ctx", "ctx", "_ctx"):
+            if hasattr(instance, attr) and not getattr(instance, attr):
+                raise RuntimeError(
+                    "stable-diffusion.cpp failed to initialize model context (NULL sd_ctx). "
+                    "Verify companion LLM/Text Encoder and VAE files match this GGUF model."
+                )
         self._sdcpp_instance = instance
         self._sdcpp_key = key
         return instance
@@ -412,14 +423,22 @@ def _run_with_sdcpp(req: Dict[str, Any]) -> Dict[str, Any]:
 
     is_img2img = req.get("mode") == "img2img" and bool(req.get("initImageDataUrl"))
     gen_fn = None
-    if is_img2img and hasattr(sd, "img2img"):
+    if is_img2img and hasattr(sd, "img_to_img"):
+        gen_fn = sd.img_to_img
+    elif is_img2img and hasattr(sd, "img2img"):
         gen_fn = sd.img2img
+    elif hasattr(sd, "txt_to_img") and not is_img2img:
+        gen_fn = sd.txt_to_img
     elif hasattr(sd, "generate_image"):
         gen_fn = sd.generate_image
     elif hasattr(sd, "txt2img"):
         gen_fn = sd.txt2img
+    elif hasattr(sd, "txt_to_img"):
+        gen_fn = sd.txt_to_img
     else:
-        raise RuntimeError("Installed stable-diffusion-cpp-python has no txt2img/generate_image method.")
+        raise RuntimeError(
+            "Installed stable-diffusion-cpp-python has no txt_to_img/generate_image method."
+        )
 
     sig_params = inspect.signature(gen_fn).parameters
     kwargs: Dict[str, Any] = {
@@ -609,6 +628,36 @@ def _run_with_diffusers(req: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _validate_companion_requirements(req: Dict[str, Any]) -> None:
+    model_path = str(req.get("modelPath") or "").strip()
+    text_encoder = str(req.get("textEncoderPath") or "").strip()
+    vae_path = str(req.get("vaePath") or "").strip()
+
+    gguf_arch = ""
+    if model_path.lower().endswith(".gguf"):
+        gguf_arch = str(
+            inspect_gguf_header(model_path).get("metadata", {}).get("general.architecture", "")
+        )
+    role, family = _infer_model_role_and_family(model_path, gguf_arch)
+    if role == "diffusion" and family in ("moss-image", "qwen-image", "flux"):
+        missing = []
+        if not text_encoder:
+            hint = (
+                "Qwen3.5 / Qwen2.5-VL LLM GGUF"
+                if family in ("moss-image", "qwen-image")
+                else "t5xxl / clip_l encoder"
+            )
+            missing.append(f"Text Encoder / LLM ({hint})")
+        if not vae_path:
+            hint = "qwen_image_vae.safetensors" if family == "qwen-image" else "matching VAE (.safetensors)"
+            missing.append(f"VAE ({hint})")
+        if missing:
+            raise ValueError(
+                f"{os.path.basename(model_path)} is a standalone diffusion weight file that requires: "
+                f"{' and '.join(missing)}. Set them in Companion Encoders or place them in the same folder."
+            )
+
+
 def run_generation(req: Dict[str, Any]) -> Dict[str, Any]:
     model_path = str(req.get("modelPath") or "").strip()
     if not model_path:
@@ -616,13 +665,29 @@ def run_generation(req: Dict[str, Any]) -> Dict[str, Any]:
     if not os.path.exists(model_path):
         raise FileNotFoundError(f"Model file not found on disk: {model_path}")
 
+    _validate_companion_requirements(req)
+
     started = time.time()
     caps = detect_engines()
     engines = caps["engines"]
 
     with ENGINE_CACHE.get_lock():
         if engines["stableDiffusionCppPython"]:
-            out = _run_with_sdcpp(req)
+            try:
+                out = _run_with_sdcpp(req)
+            except Exception as sdcpp_err:
+                if engines["sdCliBinary"]:
+                    out = _run_with_sd_cli(engines["sdCliBinary"], req)
+                else:
+                    msg = str(sdcpp_err)
+                    if "null pointer" in msg.lower():
+                        raise RuntimeError(
+                            "stable-diffusion-cpp-python C++ context failed (NULL pointer access). "
+                            "Your PyPI wheel may be older than this GGUF model (such as MOSS-Image or Qwen-Image 2.1 Turbo) "
+                            "or memory/VRAM allocation failed. Click 'Install Built-in Engine' to install the latest prebuilt "
+                            "sd-cli binary, and confirm Companion Text Encoder / LLM and VAE files are selected."
+                        ) from sdcpp_err
+                    raise
         elif engines["sdCliBinary"]:
             out = _run_with_sd_cli(engines["sdCliBinary"], req)
         elif engines["diffusers"] and not model_path.lower().endswith(".gguf"):

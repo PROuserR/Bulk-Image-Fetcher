@@ -1547,10 +1547,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                         {pythonScan?.scannedDir && scannedPrimaryModels.length === 0
-                          ? `Place .gguf or .safetensors files inside ${pythonScan.scannedDir} and click Scan Models.`
-                          : pythonRuntimeStatus?.pythonVersion
-                            ? `Python ${pythonRuntimeStatus.pythonVersion}${pythonRuntimeStatus.isVenv ? ' (.venv)' : ''}`
-                            : 'Installs gguf + stable-diffusion-cpp-python (or sd-cli binary fallback)'}
+                          ? `Place .gguf files inside ${pythonScan.scannedDir} and click Scan Models · Auto-starts on Generate`
+                          : pythonRuntimeStatus?.ready && pythonRuntimeStatus?.pythonVersion
+                            ? `Auto-starts on Generate (no manual launch needed) · Python ${pythonRuntimeStatus.pythonVersion}${pythonRuntimeStatus.isVenv ? ' (.venv)' : ''}`
+                            : pythonRuntimeStatus?.pythonVersion
+                              ? `Click Install Built-in Engine once (auto-starts on Generate) · Python ${pythonRuntimeStatus.pythonVersion}`
+                              : 'Click Install Built-in Engine once — server auto-starts automatically on Generate'}
                       </div>
                     </div>
                   </div>

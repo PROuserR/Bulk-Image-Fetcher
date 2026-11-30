@@ -342,15 +342,18 @@ function normalizePythonScanResponse(raw: unknown): PythonModelsScanResponse | u
       const rawData = await resp.json().catch(() => ({}));
       const normalizedScan = normalizePythonScanResponse(rawData);
       if (!resp.ok || !rawData?.ok) {
+        const rawError = typeof rawData?.error === 'string' ? rawData.error : '';
+        const isNotFound =
+          resp.status === 404 || /api endpoint not found/i.test(rawError);
         return {
           ok: false,
           models: [],
           samplers: DEFAULT_SAMPLERS_BY_BACKEND['python-builtin'],
           resolvedTransport: 'server-proxy',
           ...(normalizedScan ? { pythonScan: normalizedScan } : {}),
-          error:
-            (typeof rawData?.error === 'string' && rawData.error) ||
-            `HTTP ${resp.status} scanning local models.`,
+          error: isNotFound
+            ? 'API endpoint not found (/api/ai/local-image-gen/python/models). If running locally from an older exported ZIP, re-download Export Project (.ZIP), extract/update your folder, and restart your Next.js server (npm run dev or npm run build && npm run start).'
+            : rawError || `HTTP ${resp.status} scanning local models.`,
         };
       }
       const primaryModels = normalizedScan?.primaryModels || [];
@@ -682,8 +685,14 @@ export async function generateImagesWithLocalBackend(
 
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
+      const rawError = typeof data?.error === 'string' ? data.error : '';
+      if (resp.status === 404 || /api endpoint not found/i.test(rawError)) {
+        throw new Error(
+          'API endpoint not found (/api/ai/local-image-gen/python/generate). Re-download Export Project (.ZIP) and restart your Next.js server.'
+        );
+      }
       throw new Error(
-        data?.error || `Built-in Python image generation failed (HTTP ${resp.status}).`
+        rawError || `Built-in Python image generation failed (HTTP ${resp.status}).`
       );
     }
 

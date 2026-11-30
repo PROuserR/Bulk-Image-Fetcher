@@ -697,6 +697,67 @@ async function downloadPrebuiltSdCliBinary(
   }
 }
 
+export function hasSdCliBinaryOnDisk(rootDir = process.cwd()): boolean {
+  const exeNames = process.platform === 'win32' ? ['sd-cli.exe', 'sd.exe'] : ['sd-cli', 'sd'];
+  const searchDirs = [
+    path.resolve(/*turbopackIgnore: true*/ rootDir, 'python', 'bin'),
+    path.resolve(/*turbopackIgnore: true*/ rootDir, 'models', 'bin'),
+    path.resolve(/*turbopackIgnore: true*/ rootDir, 'models', 'image-gen', 'bin'),
+  ];
+  for (const dir of searchDirs) {
+    for (const name of exeNames) {
+      if (fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, name))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function autoPairCompanionsForModel(
+  resolvedModelPath: string,
+  options?: {
+    rootDir?: string;
+    textEncoderPath?: string;
+    vaePath?: string;
+  }
+): {
+  textEncoderPath: string;
+  vaePath: string;
+} {
+  const rootDir = options?.rootDir || process.cwd();
+  let textEncoderPath = (options?.textEncoderPath || '').trim();
+  let vaePath = (options?.vaePath || '').trim();
+  if (textEncoderPath && vaePath) {
+    return { textEncoderPath, vaePath };
+  }
+
+  const modelDir = path.dirname(resolvedModelPath);
+  const localScan = scanLocalImageGenModels(modelDir, rootDir);
+  const candidateFiles: DiscoveredPythonModelFile[] = [
+    ...localScan.textEncoders,
+    ...localScan.vaes,
+  ];
+
+  const defaultDir = getDefaultImageGenModelsDir(rootDir);
+  if (path.resolve(/*turbopackIgnore: true*/ modelDir) !== defaultDir && fs.existsSync(/*turbopackIgnore: true*/ defaultDir)) {
+    const defaultScan = scanLocalImageGenModels(defaultDir, rootDir);
+    candidateFiles.push(...defaultScan.textEncoders, ...defaultScan.vaes);
+  }
+
+  if (candidateFiles.length > 0) {
+    const paired = pairCompanionModelFiles(resolvedModelPath, candidateFiles);
+    if (!textEncoderPath && paired.textEncoderPath) {
+      textEncoderPath = paired.textEncoderPath;
+    }
+    if (!vaePath && paired.vaePath) {
+      vaePath = paired.vaePath;
+    }
+  }
+
+  return { textEncoderPath, vaePath };
+}
+
 class PythonImageGenManager {
   private proc: ChildProcessWithoutNullStreams | null = null;
   private startPromise: Promise<string> | null = null;
@@ -902,6 +963,11 @@ class PythonImageGenManager {
           500
         );
       }
+    } else if (!hasSdCliBinaryOnDisk(rootDir)) {
+      onProgress?.(
+        'Fetching latest prebuilt sd-cli binary as companion fallback for newer GGUF models...'
+      );
+      await downloadPrebuiltSdCliBinary(rootDir, onProgress).catch(() => null);
     }
 
     if (options?.includeDiffusers) {
@@ -1062,16 +1128,24 @@ class PythonImageGenManager {
       required: true,
       label: 'Model file',
     });
-    const resolvedTextEncoder = resolveValidatedModelPath(options.textEncoderPath || '', {
+    const explicitTextEncoder = resolveValidatedModelPath(options.textEncoderPath || '', {
       rootDir,
       required: false,
       label: 'Text Encoder / LLM file',
     });
-    const resolvedVae = resolveValidatedModelPath(options.vaePath || '', {
+    const explicitVae = resolveValidatedModelPath(options.vaePath || '', {
       rootDir,
       required: false,
       label: 'VAE file',
     });
+
+    const autoPaired = autoPairCompanionsForModel(resolvedModelPath, {
+      rootDir,
+      textEncoderPath: explicitTextEncoder,
+      vaePath: explicitVae,
+    });
+    const resolvedTextEncoder = autoPaired.textEncoderPath;
+    const resolvedVae = autoPaired.vaePath;
 
     const preset = inspectModelFilename(resolvedModelPath);
     const serverUrl = await this.ensureServerRunning(rootDir);
