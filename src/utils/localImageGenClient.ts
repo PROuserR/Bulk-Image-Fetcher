@@ -299,6 +299,38 @@ export async function discoverImageGenModels(
     }
   }
 
+function normalizePythonScanResponse(raw: unknown): PythonModelsScanResponse | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const hasScanFields =
+    typeof obj.scannedDir === 'string' ||
+    Array.isArray(obj.primaryModels) ||
+    Array.isArray(obj.textEncoders) ||
+    Array.isArray(obj.vaes) ||
+    Boolean(obj.runtime);
+  if (!hasScanFields) return undefined;
+  return {
+    ok: Boolean(obj.ok),
+    scannedDir: typeof obj.scannedDir === 'string' ? obj.scannedDir : '',
+    defaultDirCreated: Boolean(obj.defaultDirCreated),
+    primaryModels: Array.isArray(obj.primaryModels)
+      ? (obj.primaryModels as DiscoveredPythonModelFile[])
+      : [],
+    textEncoders: Array.isArray(obj.textEncoders)
+      ? (obj.textEncoders as DiscoveredPythonModelFile[])
+      : [],
+    vaes: Array.isArray(obj.vaes) ? (obj.vaes as DiscoveredPythonModelFile[]) : [],
+    recommendedPair:
+      obj.recommendedPair && typeof obj.recommendedPair === 'object'
+        ? (obj.recommendedPair as PythonModelsScanResponse['recommendedPair'])
+        : null,
+    ...(obj.runtime && typeof obj.runtime === 'object'
+      ? { runtime: obj.runtime as PythonEngineRuntimeClientStatus }
+      : {}),
+    ...(typeof obj.error === 'string' ? { error: obj.error } : {}),
+  };
+}
+
   if (settings.backend === 'python-builtin') {
     try {
       const resp = await fetch('/api/ai/local-image-gen/python/models', {
@@ -307,18 +339,22 @@ export async function discoverImageGenModels(
         body: JSON.stringify({ modelsDir: settings.pythonModelsDir || '' }),
         signal: signal ?? AbortSignal.timeout(12_000),
       });
-      const data = (await resp.json().catch(() => ({}))) as PythonModelsScanResponse;
-      if (!resp.ok || !data?.ok) {
+      const rawData = await resp.json().catch(() => ({}));
+      const normalizedScan = normalizePythonScanResponse(rawData);
+      if (!resp.ok || !rawData?.ok) {
         return {
           ok: false,
           models: [],
           samplers: DEFAULT_SAMPLERS_BY_BACKEND['python-builtin'],
           resolvedTransport: 'server-proxy',
-          pythonScan: data,
-          error: data?.error || `HTTP ${resp.status} scanning local models.`,
+          ...(normalizedScan ? { pythonScan: normalizedScan } : {}),
+          error:
+            (typeof rawData?.error === 'string' && rawData.error) ||
+            `HTTP ${resp.status} scanning local models.`,
         };
       }
-      const models: DiscoveredImageGenModel[] = (data.primaryModels || []).map((m) => ({
+      const primaryModels = normalizedScan?.primaryModels || [];
+      const models: DiscoveredImageGenModel[] = primaryModels.map((m) => ({
         id: m.path,
         label: m.label,
         metadata: m,
@@ -328,7 +364,7 @@ export async function discoverImageGenModels(
         models,
         samplers: DEFAULT_SAMPLERS_BY_BACKEND['python-builtin'],
         resolvedTransport: 'server-proxy',
-        pythonScan: data,
+        ...(normalizedScan ? { pythonScan: normalizedScan } : {}),
       };
     } catch (err: any) {
       return {

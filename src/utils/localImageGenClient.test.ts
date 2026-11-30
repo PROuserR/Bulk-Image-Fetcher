@@ -359,3 +359,32 @@ test('discoverImageGenModels and generateImagesWithLocalBackend support python-b
   }
 });
 
+test('discoverImageGenModels handles HTTP 500 or partial pythonScan payloads without undefined arrays', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ ok: false, error: 'Server scan error' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json' },
+      })) as typeof fetch;
+
+    const pySettings: ImageGenEndpointSettings = {
+      backend: 'python-builtin',
+      baseUrl: '',
+      customEndpointPath: '',
+      model: '',
+      transport: 'auto',
+      comfyWorkflowTemplate: '',
+      pythonModelsDir: './models/image-gen',
+    };
+
+    const disc = await discoverImageGenModels(pySettings);
+    assert.equal(disc.ok, false);
+    assert.equal(disc.error, 'Server scan error');
+    assert.equal(disc.pythonScan, undefined);
+    assert.deepEqual(disc.models, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+

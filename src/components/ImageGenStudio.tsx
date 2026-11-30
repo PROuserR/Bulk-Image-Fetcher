@@ -913,6 +913,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   }, [lightboxArtifact]);
 
   const isPythonBuiltin = settings.backend === 'python-builtin';
+  const scannedPrimaryModels = Array.isArray(pythonScan?.primaryModels)
+    ? pythonScan.primaryModels
+    : [];
+  const scannedTextEncoders = Array.isArray(pythonScan?.textEncoders)
+    ? pythonScan.textEncoders
+    : [];
+  const scannedVaes = Array.isArray(pythonScan?.vaes) ? pythonScan.vaes : [];
   const activePythonModelName = settings.model
     ? settings.model.split(/[/\\]/).pop() || settings.model
     : '';
@@ -1282,12 +1289,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     >
                       Model File (.gguf / .safetensors / .ckpt)
                     </label>
-                    {pythonScan && pythonScan.primaryModels.length > 0 ? (
+                    {scannedPrimaryModels.length > 0 ? (
                       <select
                         id="python-model-file-select"
                         aria-label="Discovered local Python models"
                         value={
-                          pythonScan.primaryModels.some((m) => m.path === settings.model)
+                          scannedPrimaryModels.some((m) => m.path === settings.model)
                             ? settings.model
                             : ''
                         }
@@ -1298,12 +1305,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         }}
                         className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                       >
-                        {!pythonScan.primaryModels.some((m) => m.path === settings.model) && (
+                        {!scannedPrimaryModels.some((m) => m.path === settings.model) && (
                           <option value="">
                             Custom ({activePythonModelName || 'select or paste path below'})
                           </option>
                         )}
-                        {pythonScan.primaryModels.map((m) => (
+                        {scannedPrimaryModels.map((m) => (
                           <option key={m.path} value={m.path}>
                             {m.label}
                           </option>
@@ -1323,7 +1330,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 </div>
 
                 {/* Direct path override + detected GGUF / Turbo preset bar */}
-                {pythonScan && pythonScan.primaryModels.length > 0 && (
+                {scannedPrimaryModels.length > 0 && (
                   <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 text-xs">
                     <label
                       htmlFor="python-model-file-input"
@@ -1405,11 +1412,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       >
                         Text Encoder / LLM (.gguf or .safetensors)
                       </label>
-                      {pythonScan && pythonScan.textEncoders.length > 0 && (
+                      {scannedTextEncoders.length > 0 && (
                         <select
                           aria-label="Discovered companion text encoder"
                           value={
-                            pythonScan.textEncoders.some(
+                            scannedTextEncoders.some(
                               (m) => m.path === settings.pythonTextEncoderPath
                             )
                               ? settings.pythonTextEncoderPath
@@ -1424,7 +1431,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           className="w-full h-8 px-2 mb-1.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                         >
                           <option value="">Auto / Custom Path</option>
-                          {pythonScan.textEncoders.map((te) => (
+                          {scannedTextEncoders.map((te) => (
                             <option key={te.path} value={te.path}>
                               {te.filename} ({formatModelFileSize(te.sizeBytes)})
                             </option>
@@ -1453,11 +1460,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       >
                         VAE Model (.safetensors or .gguf)
                       </label>
-                      {pythonScan && pythonScan.vaes.length > 0 && (
+                      {scannedVaes.length > 0 && (
                         <select
                           aria-label="Discovered companion VAE"
                           value={
-                            pythonScan.vaes.some((m) => m.path === settings.pythonVaePath)
+                            scannedVaes.some((m) => m.path === settings.pythonVaePath)
                               ? settings.pythonVaePath
                               : ''
                           }
@@ -1467,7 +1474,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           className="w-full h-8 px-2 mb-1.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                         >
                           <option value="">Auto / Custom Path</option>
-                          {pythonScan.vaes.map((v) => (
+                          {scannedVaes.map((v) => (
                             <option key={v.path} value={v.path}>
                               {v.filename} ({formatModelFileSize(v.sizeBytes)})
                             </option>
@@ -1530,16 +1537,16 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           ? pythonSetupStage || 'Setting up Python GGUF engine...'
                           : pythonRuntimeStatus?.ready
                             ? `Built-in Engine Ready (${
-                                pythonRuntimeStatus.engines.stableDiffusionCppPython
+                                pythonRuntimeStatus.engines?.stableDiffusionCppPython
                                   ? 'stable-diffusion-cpp-python'
-                                  : pythonRuntimeStatus.engines.sdCliBinary
+                                  : pythonRuntimeStatus.engines?.sdCliBinary
                                     ? 'sd-cli'
                                     : 'diffusers'
-                              }${pythonRuntimeStatus.acceleration.cuda ? ' · CUDA' : pythonRuntimeStatus.acceleration.mps ? ' · MPS' : ''})`
+                              }${pythonRuntimeStatus.acceleration?.cuda ? ' · CUDA' : pythonRuntimeStatus.acceleration?.mps ? ' · MPS' : ''})`
                             : 'Python GGUF inference engine not installed yet in .venv'}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        {pythonScan && pythonScan.primaryModels.length === 0
+                        {pythonScan?.scannedDir && scannedPrimaryModels.length === 0
                           ? `Place .gguf or .safetensors files inside ${pythonScan.scannedDir} and click Scan Models.`
                           : pythonRuntimeStatus?.pythonVersion
                             ? `Python ${pythonRuntimeStatus.pythonVersion}${pythonRuntimeStatus.isVenv ? ' (.venv)' : ''}`
