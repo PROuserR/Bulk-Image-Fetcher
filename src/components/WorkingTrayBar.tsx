@@ -14,6 +14,7 @@ import {
   Film,
   ImagePlus,
   Layers,
+  Pencil,
   Sparkles,
   Trash2,
   Users,
@@ -27,6 +28,7 @@ interface WorkingTrayBarProps {
   onRemoveItem: (id: string) => void;
   onClearAll: () => void;
   onSendToCrop: (items: ScrapedImage[]) => void;
+  onSendToEditor?: (items: ScrapedImage[]) => void;
   onSendToFilters: (items: ScrapedImage[]) => void;
   onSendToGif: (items: ScrapedImage[]) => void;
   onSendToClassifier: (items: ScrapedImage[]) => void;
@@ -39,6 +41,7 @@ export const WorkingTrayBar: React.FC<WorkingTrayBarProps> = ({
   onRemoveItem,
   onClearAll,
   onSendToCrop,
+  onSendToEditor,
   onSendToFilters,
   onSendToGif,
   onSendToClassifier,
@@ -83,6 +86,16 @@ export const WorkingTrayBar: React.FC<WorkingTrayBarProps> = ({
             <Crop className="w-3 h-3 text-blue-600 dark:text-blue-400" />
             <span>Crop</span>
           </button>
+          {onSendToEditor && (
+            <button
+              type="button"
+              onClick={() => onSendToEditor(items)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Pencil className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+              <span>Editor</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onSendToFilters(items)}

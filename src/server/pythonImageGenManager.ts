@@ -615,6 +615,92 @@ async function ensurePipForPython(
   }
 }
 
+export interface GitHubReleaseAsset {
+  name?: string;
+  browser_download_url?: string;
+}
+
+export function selectPrebuiltSdCliAsset(
+  assets: GitHubReleaseAsset[],
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): GitHubReleaseAsset | undefined {
+  const sdArchives = assets.filter((a) => {
+    const n = (a.name || '').toLowerCase();
+    return (
+      n.endsWith('.zip') &&
+      !n.startsWith('cudart') &&
+      !n.includes('cudart-') &&
+      /(?:^|[-_])sd[-_]/.test(n)
+    );
+  });
+
+  if (platform === 'win32') {
+    return (
+      sdArchives.find((a) => {
+        const n = (a.name || '').toLowerCase();
+        return n.includes('win') && n.includes('cpu') && !n.includes('cuda') && !n.includes('rocm');
+      }) ||
+      sdArchives.find((a) => {
+        const n = (a.name || '').toLowerCase();
+        return n.includes('win') && n.includes('avx2') && !n.includes('cuda') && !n.includes('rocm');
+      }) ||
+      sdArchives.find((a) => {
+        const n = (a.name || '').toLowerCase();
+        return n.includes('win') && n.includes('vulkan');
+      }) ||
+      sdArchives.find((a) => {
+        const n = (a.name || '').toLowerCase();
+        return n.includes('win') && !n.includes('cuda') && !n.includes('rocm');
+      })
+    );
+  }
+
+  if (platform === 'darwin') {
+    const isArm = arch === 'arm64' || arch === 'aarch64';
+    return (
+      sdArchives.find((a) => {
+        const n = (a.name || '').toLowerCase();
+        return (
+          (n.includes('macos') || n.includes('darwin')) &&
+          (isArm ? n.includes('arm64') || n.includes('aarch64') : n.includes('x64') || n.includes('x86_64'))
+        );
+      }) ||
+      sdArchives.find((a) => {
+        const n = (a.name || '').toLowerCase();
+        return n.includes('macos') || n.includes('darwin');
+      })
+    );
+  }
+
+  const isArm = arch === 'arm64' || arch === 'aarch64';
+  const matchesLinuxArch = (n: string) =>
+    isArm
+      ? n.includes('arm64') || n.includes('aarch64')
+      : n.includes('x64') || n.includes('x86_64') || (!n.includes('arm64') && !n.includes('aarch64'));
+
+  return (
+    sdArchives.find((a) => {
+      const n = (a.name || '').toLowerCase();
+      return (
+        (n.includes('linux') || n.includes('ubuntu')) &&
+        matchesLinuxArch(n) &&
+        !n.includes('cuda') &&
+        !n.includes('rocm') &&
+        !n.includes('vulkan')
+      );
+    }) ||
+    sdArchives.find((a) => {
+      const n = (a.name || '').toLowerCase();
+      return (n.includes('linux') || n.includes('ubuntu')) && matchesLinuxArch(n) && n.includes('vulkan');
+    }) ||
+    sdArchives.find((a) => {
+      const n = (a.name || '').toLowerCase();
+      return (n.includes('linux') || n.includes('ubuntu')) && !n.includes('cuda') && !n.includes('rocm');
+    })
+  );
+}
+
 async function downloadPrebuiltSdCliBinary(
   rootDir: string,
   onProgress?: (msg: string) => void
@@ -633,31 +719,11 @@ async function downloadPrebuiltSdCliBinary(
     );
     if (!releaseResp.ok) return null;
     const releaseJson = (await releaseResp.json()) as {
-      assets?: Array<{ name?: string; browser_download_url?: string }>;
+      assets?: GitHubReleaseAsset[];
     };
     const assets = Array.isArray(releaseJson.assets) ? releaseJson.assets : [];
 
-    const platform = process.platform;
-    const arch = process.arch;
-    let candidate = assets.find((a) => {
-      const n = (a.name || '').toLowerCase();
-      if (!n.endsWith('.zip')) return false;
-      if (platform === 'win32') return n.includes('win') && n.includes('avx2') && !n.includes('cuda');
-      if (platform === 'darwin') return n.includes('macos') || n.includes('darwin');
-      return (
-        (n.includes('linux') || n.includes('ubuntu')) &&
-        (arch === 'arm64' ? n.includes('arm64') || n.includes('aarch64') : n.includes('x64') || n.includes('x86_64') || !n.includes('arm')) &&
-        !n.includes('cuda') &&
-        !n.includes('rocm')
-      );
-    });
-
-    if (!candidate) {
-      candidate = assets.find((a) => {
-        const n = (a.name || '').toLowerCase();
-        return n.endsWith('.zip') && n.includes(platform === 'win32' ? 'win' : platform === 'darwin' ? 'mac' : 'linux');
-      });
-    }
+    const candidate = selectPrebuiltSdCliAsset(assets, process.platform, process.arch);
 
     if (!candidate?.browser_download_url) return null;
 
@@ -687,7 +753,7 @@ async function downloadPrebuiltSdCliBinary(
           // ignore
         }
       }
-      if (/^(sd-cli|sd)(\.exe)?$/i.test(base)) {
+      if (/^(?:sd-cli|sd)(?:\.exe)?$/i.test(base)) {
         foundExePath = outPath;
       }
     }
@@ -706,7 +772,7 @@ export function hasSdCliBinaryOnDisk(rootDir = process.cwd()): boolean {
   ];
   for (const dir of searchDirs) {
     for (const name of exeNames) {
-      if (fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, name))) {
+      if (fs.existsSync(path.join(/*turbopackIgnore: true*/ dir, name))) {
         return true;
       }
     }
@@ -1150,38 +1216,57 @@ class PythonImageGenManager {
     const preset = inspectModelFilename(resolvedModelPath);
     const serverUrl = await this.ensureServerRunning(rootDir);
 
-    const resp = await fetch(`${serverUrl}/generate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        modelPath: resolvedModelPath,
-        textEncoderPath: resolvedTextEncoder,
-        vaePath: resolvedVae,
-        device: options.device || 'auto',
-        clipOnCpu: options.clipOnCpu !== false,
-        flowShift: preset.recommendedShift,
-        mode: options.mode,
-        prompt: options.prompt,
-        negativePrompt: options.negativePrompt || '',
-        width: options.width,
-        height: options.height,
-        steps: options.steps,
-        cfgScale: options.cfgScale,
-        sampler: options.sampler,
-        seed: options.seed,
-        batchCount: options.batchCount,
-        denoisingStrength: options.denoisingStrength ?? 0.65,
-        initImageDataUrl: options.initImageDataUrl,
-      }),
-      signal: options.signal ?? AbortSignal.timeout(600_000),
-    });
+    const postGenerate = async () => {
+      const resp = await fetch(`${serverUrl}/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modelPath: resolvedModelPath,
+          textEncoderPath: resolvedTextEncoder,
+          vaePath: resolvedVae,
+          device: options.device || 'auto',
+          clipOnCpu: options.clipOnCpu !== false,
+          flowShift: preset.recommendedShift,
+          mode: options.mode,
+          prompt: options.prompt,
+          negativePrompt: options.negativePrompt || '',
+          width: options.width,
+          height: options.height,
+          steps: options.steps,
+          cfgScale: options.cfgScale,
+          sampler: options.sampler,
+          seed: options.seed,
+          batchCount: options.batchCount,
+          denoisingStrength: options.denoisingStrength ?? 0.65,
+          initImageDataUrl: options.initImageDataUrl,
+        }),
+        signal: options.signal ?? AbortSignal.timeout(600_000),
+      });
+      const json = await resp.json().catch(() => ({}));
+      return { resp, json };
+    };
 
-    const json = await resp.json().catch(() => ({}));
+    let { resp, json } = await postGenerate();
     if (!resp.ok) {
-      throw new PythonImageGenError(
-        json?.error || `Built-in Python image server failed (HTTP ${resp.status}).`,
-        resp.status
-      );
+      const errText = String(json?.error || '');
+      const shouldAutoFetchSdCli =
+        /null pointer|sd_ctx|diffusion_model_path/i.test(errText) &&
+        !hasSdCliBinaryOnDisk(rootDir) &&
+        !options.signal?.aborted;
+
+      if (shouldAutoFetchSdCli) {
+        const fetchedBin = await downloadPrebuiltSdCliBinary(rootDir).catch(() => null);
+        if (fetchedBin) {
+          ({ resp, json } = await postGenerate());
+        }
+      }
+
+      if (!resp.ok) {
+        throw new PythonImageGenError(
+          json?.error || `Built-in Python image server failed (HTTP ${resp.status}).`,
+          resp.status
+        );
+      }
     }
 
     const rawImages: string[] = Array.isArray(json?.images) ? json.images : [];

@@ -27,6 +27,7 @@ import {
   Sparkles,
   ImagePlus,
   Layers,
+  Pencil,
 } from 'lucide-react';
 import {
   FolderGalleryItem,
@@ -48,6 +49,7 @@ interface FolderLightboxModalProps {
   onToggleStar: (id: string) => void;
   onRotateItem: (id: string) => void;
   onSendToCropResize?: (item: FolderGalleryItem) => void;
+  onSendToImageEditor?: (item: FolderGalleryItem) => void;
   onSendToFilterStudio?: (item: FolderGalleryItem) => void;
   onSendToGifMaker?: (item: FolderGalleryItem) => void;
   onSendToHumanClassifier?: (item: FolderGalleryItem) => void;
@@ -65,6 +67,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
   onToggleStar,
   onRotateItem,
   onSendToCropResize,
+  onSendToImageEditor,
   onSendToFilterStudio,
   onSendToGifMaker,
   onSendToHumanClassifier,
@@ -669,6 +672,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
             </div>
 
             {(onSendToCropResize ||
+              onSendToImageEditor ||
               onSendToFilterStudio ||
               onSendToGifMaker ||
               onSendToHumanClassifier ||
@@ -701,6 +705,19 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                     >
                       <Crop className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                       <span>Crop</span>
+                    </button>
+                  )}
+                  {onSendToImageEditor && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onSendToImageEditor(item);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span>Editor</span>
                     </button>
                   )}
                   {onSendToFilterStudio && (

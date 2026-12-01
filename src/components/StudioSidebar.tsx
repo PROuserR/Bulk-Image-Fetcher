@@ -18,7 +18,8 @@ import {
   ImagePlus,
   BookOpen,
   Command,
-  Image
+  Image,
+  Pencil,
 } from 'lucide-react';
 import { WorkspaceTabId } from './Header';
 
@@ -63,12 +64,21 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     icon: Crop,
   },
   {
+    id: 'editor',
+    label: 'Image Editor',
+    compactLabel: 'Editor',
+    subtitle: 'Rotate, paint, text & stickers',
+    group: 'Processing & Vision',
+    shortcut: '4',
+    icon: Pencil,
+  },
+  {
     id: 'filters',
     label: 'Filter & Lenses',
     compactLabel: 'Filters',
     subtitle: 'Color grading & AR lenses',
     group: 'Processing & Vision',
-    shortcut: '4',
+    shortcut: '5',
     icon: Wand2,
   },
   {
@@ -77,7 +87,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     compactLabel: 'GIF',
     subtitle: 'Video clips, frames & loops',
     group: 'Processing & Vision',
-    shortcut: '5',
+    shortcut: '6',
     icon: Film,
   },
   {
@@ -86,7 +96,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     compactLabel: 'Classifier',
     subtitle: 'Identity clustering & sort',
     group: 'Processing & Vision',
-    shortcut: '6',
+    shortcut: '7',
     icon: Users,
   },
   {
@@ -95,7 +105,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     compactLabel: 'Gemma 4',
     subtitle: 'Online Gemini & local vision',
     group: 'Processing & Vision',
-    shortcut: '7',
+    shortcut: '8',
     icon: Sparkles,
   },
   {
@@ -104,7 +114,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     compactLabel: 'Generate',
     subtitle: 'Built-in GGUF, Gemini & SD',
     group: 'Processing & Vision',
-    shortcut: '8',
+    shortcut: '9',
     icon: ImagePlus,
   },
   {
@@ -113,7 +123,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     compactLabel: 'Setup',
     subtitle: 'REST API, OpenAPI & deploy',
     group: 'Environment',
-    shortcut: '9',
+    shortcut: '0',
     icon: BookOpen,
   },
 ];
@@ -271,7 +281,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
       {/* Clean Studio Info Footer */}
       <div className="px-4 py-3 border-t border-[#DCE1EB] dark:border-white/[0.08] text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
         <span>FrameVault Studio</span>
-        <span className="font-mono tabular-nums">9 studios</span>
+        <span className="font-mono tabular-nums">10 studios</span>
       </div>
     </aside>
   );

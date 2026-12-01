@@ -43,6 +43,7 @@ import {
   WifiOff,
   Wrench,
   X,
+  Pencil,
 } from 'lucide-react';
 import {
   clampDimension,
@@ -113,6 +114,7 @@ interface ImageGenStudioProps {
   onNotify?: (message: string) => void;
   onStageInTray?: (targets: ScrapedImage[]) => void;
   onSendToCropResize?: (targets: ScrapedImage[]) => void;
+  onSendToImageEditor?: (targets: ScrapedImage[]) => void;
   onSendToFilterStudio?: (targets: ScrapedImage[]) => void;
   onSendToGifMaker?: (targets: ScrapedImage[]) => void;
   onSendToGemmaCaptioner?: (targets: ScrapedImage[]) => void;
@@ -186,6 +188,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   onNotify,
   onStageInTray,
   onSendToCropResize,
+  onSendToImageEditor,
   onSendToFilterStudio,
   onSendToGifMaker,
   onSendToGemmaCaptioner,
@@ -2882,6 +2885,19 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       >
                         <Crop className="w-3.5 h-3.5" />
                         <span>Crop</span>
+                      </button>
+                    )}
+
+                    {onSendToImageEditor && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSendToImageEditor([generatedArtifactToScrapedImage(activeArtifact)])
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#0F141F] dark:hover:text-white transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Editor</span>
                       </button>
                     )}
 

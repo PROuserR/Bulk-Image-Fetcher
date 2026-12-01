@@ -17,6 +17,7 @@ import {
   Users,
   ScanFace,
   Images,
+  Pencil,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import prismShowcaseImg from '../assets/images/bento_prism_grading_1795633735516.jpg';
@@ -137,6 +138,14 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
               >
                 <Crop className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>Crop &amp; Resize</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectTab('editor')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Image Editor</span>
               </button>
             </div>
           </div>

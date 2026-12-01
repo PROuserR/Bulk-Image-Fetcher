@@ -10,6 +10,7 @@ import {
   parseGgufHeaderFromBuffer,
   resolveValidatedModelPath,
   scanLocalImageGenModels,
+  selectPrebuiltSdCliAsset,
 } from './pythonImageGenManager';
 import { addDirectoryToZip } from './scrapeRouteHelpers';
 
@@ -205,4 +206,30 @@ test('autoPairCompanionsForModel auto-binds companion LLM and VAE for manual mod
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('selectPrebuiltSdCliAsset excludes cudart DLL packs and picks runnable sd-cli archives per OS', () => {
+  const realReleaseAssets = [
+    { name: 'cudart-sd-bin-win-cu12-x64.zip', browser_download_url: 'https://example.com/cudart.zip' },
+    { name: 'sd-master-0915ceb-bin-Darwin-macOS-26.7.2-arm64.zip', browser_download_url: 'https://example.com/mac.zip' },
+    { name: 'sd-master-0915ceb-bin-Linux-Ubuntu-24.04-x86_64-rocm-10.1.0.zip', browser_download_url: 'https://example.com/lin-rocm.zip' },
+    { name: 'sd-master-0915ceb-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip', browser_download_url: 'https://example.com/lin-vulkan.zip' },
+    { name: 'sd-master-0915ceb-bin-Linux-Ubuntu-26.04-x86_64.zip', browser_download_url: 'https://example.com/lin-cpu.zip' },
+    { name: 'sd-master-0915ceb-bin-win-cpu-x64.zip', browser_download_url: 'https://example.com/win-cpu.zip' },
+    { name: 'sd-master-0915ceb-bin-win-cuda12-x64.zip', browser_download_url: 'https://example.com/win-cuda.zip' },
+    { name: 'sd-master-0915ceb-bin-win-vulkan-x64.zip', browser_download_url: 'https://example.com/win-vulkan.zip' },
+  ];
+
+  assert.equal(
+    selectPrebuiltSdCliAsset(realReleaseAssets, 'win32', 'x64')?.name,
+    'sd-master-0915ceb-bin-win-cpu-x64.zip'
+  );
+  assert.equal(
+    selectPrebuiltSdCliAsset(realReleaseAssets, 'linux', 'x64')?.name,
+    'sd-master-0915ceb-bin-Linux-Ubuntu-26.04-x86_64.zip'
+  );
+  assert.equal(
+    selectPrebuiltSdCliAsset(realReleaseAssets, 'darwin', 'arm64')?.name,
+    'sd-master-0915ceb-bin-Darwin-macOS-26.7.2-arm64.zip'
+  );
 });

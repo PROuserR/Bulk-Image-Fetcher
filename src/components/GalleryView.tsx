@@ -34,6 +34,7 @@ import {
   ChevronDown,
   FileJson,
   X,
+  Pencil,
 } from 'lucide-react';
 import {
   ScrapedImage,
@@ -96,6 +97,7 @@ interface GalleryViewProps {
   onLoadMorePosts?: () => void;
   totalProfilePosts?: number;
   onSendToCropResize?: (targetImages: ScrapedImage[]) => void;
+  onSendToImageEditor?: (targetImages: ScrapedImage[]) => void;
   onSendToFilterStudio?: (targetImages: ScrapedImage[]) => void;
   onSendToGifMaker?: (targetImages: ScrapedImage[]) => void;
   onSendToHumanClassifier?: (targetImages: ScrapedImage[]) => void;
@@ -459,6 +461,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   onLoadMorePosts,
   totalProfilePosts,
   onSendToCropResize,
+  onSendToImageEditor,
   onSendToFilterStudio,
   onSendToGifMaker,
   onSendToHumanClassifier,
@@ -1264,6 +1267,21 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     >
                       <Crop className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>Crop &amp; Resize Studio</span>
+                    </button>
+                  )}
+
+                  {onSendToImageEditor && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        if (studioTargets.length > 0) onSendToImageEditor(studioTargets);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>Image Editor Studio</span>
                     </button>
                   )}
 

@@ -22,6 +22,7 @@ import {
 import { GalleryView } from './components/GalleryView';
 import { FolderGalleryStudio } from './components/FolderGalleryStudio';
 import { CropResizeStudio } from './components/CropResizeStudio';
+import { ImageEditorStudio } from './components/ImageEditorStudio';
 import { FilterStudio } from './components/FilterStudio';
 import { GifMakerStudio } from './components/GifMakerStudio';
 import { HumanClassifierStudio } from './components/HumanClassifierStudio';
@@ -125,6 +126,7 @@ export default function App() {
   const [hasOpenedCommandPalette, setHasOpenedCommandPalette] = useState<boolean>(false);
   const [trayImages, setTrayImages] = useState<ScrapedImage[]>([]);
   const [cropSeedImages, setCropSeedImages] = useState<ScrapedImage[]>([]);
+  const [editorSeedImages, setEditorSeedImages] = useState<ScrapedImage[]>([]);
   const [filterSeedImages, setFilterSeedImages] = useState<ScrapedImage[]>([]);
   const [gifSeedImages, setGifSeedImages] = useState<ScrapedImage[]>([]);
   const [classifierSeedImages, setClassifierSeedImages] = useState<ScrapedImage[]>([]);
@@ -349,6 +351,10 @@ export default function App() {
     setCropSeedImages([]);
   }, []);
 
+  const handleClearEditorSeed = useCallback(() => {
+    setEditorSeedImages([]);
+  }, []);
+
   const handleClearFilterSeed = useCallback(() => {
     setFilterSeedImages([]);
   }, []);
@@ -413,6 +419,7 @@ export default function App() {
         urlTab === 'scraper' ||
         urlTab === 'gallery' ||
         urlTab === 'crop' ||
+        urlTab === 'editor' ||
         urlTab === 'filters' ||
         urlTab === 'gif' ||
         urlTab === 'classifier' ||
@@ -434,6 +441,7 @@ export default function App() {
         if (
           urlTab === 'gallery' ||
           urlTab === 'crop' ||
+          urlTab === 'editor' ||
           urlTab === 'filters' ||
           urlTab === 'gif' ||
           urlTab === 'classifier' ||
@@ -586,12 +594,13 @@ export default function App() {
       '1': 'scraper',
       '2': 'gallery',
       '3': 'crop',
-      '4': 'filters',
-      '5': 'gif',
-      '6': 'classifier',
-      '7': 'gemma',
-      '8': 'generate',
-      '9': 'docs',
+      '4': 'editor',
+      '5': 'filters',
+      '6': 'gif',
+      '7': 'classifier',
+      '8': 'gemma',
+      '9': 'generate',
+      '0': 'docs',
     };
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -2003,6 +2012,10 @@ export default function App() {
                 setCropSeedImages(items);
                 handleSelectTab('crop');
               }}
+              onSendToEditor={(items) => {
+                setEditorSeedImages(items);
+                handleSelectTab('editor');
+              }}
               onSendToFilters={(items) => {
                 setFilterSeedImages(items);
                 handleSelectTab('filters');
@@ -2148,6 +2161,10 @@ export default function App() {
                       setCropSeedImages(targets);
                       handleSelectTab('crop');
                     }}
+                    onSendToImageEditor={(targets) => {
+                      setEditorSeedImages(targets);
+                      handleSelectTab('editor');
+                    }}
                     onSendToFilterStudio={(targets) => {
                       setFilterSeedImages(targets);
                       handleSelectTab('filters');
@@ -2194,6 +2211,10 @@ export default function App() {
                     onSendToCropResize={(targets) => {
                       setCropSeedImages(targets);
                       handleSelectTab('crop');
+                    }}
+                    onSendToImageEditor={(targets) => {
+                      setEditorSeedImages(targets);
+                      handleSelectTab('editor');
                     }}
                     onSendToFilterStudio={(targets) => {
                       setFilterSeedImages(targets);
@@ -2244,6 +2265,39 @@ export default function App() {
                     seededSourceUrl={sourceUrl}
                     onClearSeeded={handleClearCropSeed}
                     onNotify={showToast}
+                  />
+                )}
+              </div>
+
+              {/* Tab 3b: Interactive Image Editor Studio */}
+              <div
+                id="tabpanel-editor"
+                role="tabpanel"
+                hidden={activeTab !== 'editor'}
+                className={activeTab === 'editor' ? 'block animate-panel-enter' : 'hidden'}
+              >
+                {visitedTabs.has('editor') && (
+                  <ImageEditorStudio
+                    seededScrapedImages={editorSeedImages}
+                    seededSourceUrl={sourceUrl}
+                    onClearSeeded={handleClearEditorSeed}
+                    onNotify={showToast}
+                    onSendToFilterStudio={(targets) => {
+                      setFilterSeedImages(targets);
+                      handleSelectTab('filters');
+                    }}
+                    onStageInTray={(targets) => {
+                      if (!targets.length) return;
+                      setTrayImages((prev) => {
+                        const existingKeys = new Set(prev.map((p) => `${p.id}::${p.fullUrl}`));
+                        const additions = targets.filter(
+                          (t) => !existingKeys.has(`${t.id}::${t.fullUrl}`)
+                        );
+                        if (additions.length === 0) return prev;
+                        return [...prev, ...additions].slice(-24);
+                      });
+                      showToast(`Staged ${targets.length} edited image(s) in Working Tray.`);
+                    }}
                   />
                 )}
               </div>
@@ -2331,6 +2385,10 @@ export default function App() {
                     onSendToCropResize={(targets) => {
                       setCropSeedImages(targets);
                       handleSelectTab('crop');
+                    }}
+                    onSendToImageEditor={(targets) => {
+                      setEditorSeedImages(targets);
+                      handleSelectTab('editor');
                     }}
                     onSendToFilterStudio={(targets) => {
                       setFilterSeedImages(targets);

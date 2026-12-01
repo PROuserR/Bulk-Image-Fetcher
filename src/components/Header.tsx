@@ -15,6 +15,7 @@ export type WorkspaceTabId =
   | 'scraper'
   | 'gallery'
   | 'crop'
+  | 'editor'
   | 'filters'
   | 'gif'
   | 'classifier'
@@ -38,6 +39,7 @@ const TAB_LABELS: Record<WorkspaceTabId, string> = {
   scraper: 'Capture Studio',
   gallery: 'Folder Gallery',
   crop: 'Crop & Resize',
+  editor: 'Image Editor',
   filters: 'Filter & Lenses',
   gif: 'GIF89a Motion',
   classifier: 'Face & ID Sort',
@@ -50,6 +52,7 @@ const MOBILE_TABS: { id: WorkspaceTabId; label: string }[] = [
   { id: 'scraper', label: 'Capture' },
   { id: 'gallery', label: 'Gallery' },
   { id: 'crop', label: 'Crop' },
+  { id: 'editor', label: 'Editor' },
   { id: 'filters', label: 'Filters' },
   { id: 'gif', label: 'GIF89a' },
   { id: 'classifier', label: 'Face Sort' },

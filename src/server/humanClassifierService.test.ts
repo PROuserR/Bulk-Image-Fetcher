@@ -276,7 +276,11 @@ test('checkOfflineModelsPresence detects missing vs complete python/models weigh
   }
 });
 
-test('active workspace resolves .venv Python with all required modules ready', () => {
+test('active workspace resolves .venv Python with all required modules ready', (t) => {
+  if (!fs.existsSync(path.join(process.cwd(), '.venv'))) {
+    t.skip('Local .venv is not installed in this environment');
+    return;
+  }
   const status = getPythonRuntimeStatus(process.cwd());
   assert.equal(status.ready, true, `Expected ready .venv status, got error: ${status.error}`);
   assert.equal(status.isVenv, true);

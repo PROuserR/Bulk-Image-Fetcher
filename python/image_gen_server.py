@@ -547,12 +547,13 @@ def _run_with_sd_cli(sd_cli_bin: str, req: Dict[str, Any]) -> Dict[str, Any]:
                 _normalize_sampler_for_sdcpp(req.get("sampler", "euler")),
                 "-s",
                 str(int(req.get("seed", 42))),
-                "-b",
-                str(int(req.get("batchCount", 1))),
                 "-o",
                 out_path,
             ]
         )
+
+        if (req.get("batchCount") or 1) != 1:
+            cmd.extend(["-b", str(int(req.get("batchCount", 1)))])
 
         if req.get("flowShift") is not None:
             cmd.extend(["--flow-shift", str(float(req["flowShift"]))])
@@ -676,6 +677,8 @@ def run_generation(req: Dict[str, Any]) -> Dict[str, Any]:
             try:
                 out = _run_with_sdcpp(req)
             except Exception as sdcpp_err:
+                ENGINE_CACHE._sdcpp_instance = None
+                ENGINE_CACHE._sdcpp_key = None
                 if engines["sdCliBinary"]:
                     out = _run_with_sd_cli(engines["sdCliBinary"], req)
                 else:
