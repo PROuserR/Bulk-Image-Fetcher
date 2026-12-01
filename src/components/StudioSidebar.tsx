@@ -27,12 +27,12 @@ export interface StudioNavEntry {
   label: string;
   compactLabel: string;
   subtitle: string;
-  group: 'Capture & Ingestion' | 'Processing & Vision' | 'Environment';
+  group: 'Capture & Ingestion' | 'Media Processing' | 'AI Tools' | 'Environment';
   shortcut: string;
   icon: React.FC<{ className?: string }>;
 }
 
-/** Canonical ordered studio rail items across Capture, Processing & Vision, and Environment. */
+/** Canonical ordered studio rail items across Capture, Media Processing, AI Tools, and Environment. */
 export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
   {
     id: 'scraper',
@@ -57,7 +57,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     label: 'Photo Editor',
     compactLabel: 'Editor',
     subtitle: 'Crop, filters, rotate, paint & text',
-    group: 'Processing & Vision',
+    group: 'Media Processing',
     shortcut: '3',
     icon: SlidersHorizontal,
   },
@@ -66,7 +66,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     label: 'GIF89a Motion',
     compactLabel: 'GIF',
     subtitle: 'Video clips, frames & loops',
-    group: 'Processing & Vision',
+    group: 'Media Processing',
     shortcut: '4',
     icon: Film,
   },
@@ -75,16 +75,16 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     label: 'Face & ID Sort',
     compactLabel: 'Classifier',
     subtitle: 'Identity clustering & sort',
-    group: 'Processing & Vision',
+    group: 'Media Processing',
     shortcut: '5',
     icon: Users,
   },
   {
     id: 'gemma',
-    label: 'Gemma 4 Vision',
-    compactLabel: 'Gemma 4',
-    subtitle: 'Online Gemini & local vision',
-    group: 'Processing & Vision',
+    label: 'AI Chatbot',
+    compactLabel: 'AI Chat',
+    subtitle: 'Multimodal chat & auto-caption',
+    group: 'AI Tools',
     shortcut: '6',
     icon: Sparkles,
   },
@@ -92,8 +92,8 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     id: 'generate',
     label: 'AI Image Gen',
     compactLabel: 'Generate',
-    subtitle: 'Built-in GGUF, Gemini & SD',
-    group: 'Processing & Vision',
+    subtitle: 'Gemini AI, ComfyUI & SD WebUI',
+    group: 'AI Tools',
     shortcut: '7',
     icon: ImagePlus,
   },
@@ -118,7 +118,8 @@ interface StudioSidebarProps {
 
 const GROUPS: StudioNavEntry['group'][] = [
   'Capture & Ingestion',
-  'Processing & Vision',
+  'Media Processing',
+  'AI Tools',
   'Environment',
 ];
 

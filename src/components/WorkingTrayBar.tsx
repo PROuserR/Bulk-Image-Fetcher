@@ -102,7 +102,7 @@ export const WorkingTrayBar: React.FC<WorkingTrayBarProps> = ({
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Sparkles className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-            <span>Vision</span>
+            <span>AI Chat</span>
           </button>
           {onSendToImageGen && (
             <button

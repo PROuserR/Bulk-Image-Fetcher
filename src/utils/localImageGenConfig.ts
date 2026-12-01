@@ -17,7 +17,6 @@ import {
 
 export type ImageGenBackendType =
   | 'gemini'
-  | 'python-builtin'
   | 'a1111'
   | 'comfyui'
   | 'openai-images'
@@ -26,51 +25,6 @@ export type ImageGenTransportMode = 'auto' | 'browser-direct' | 'server-proxy';
 export type ImageGenGenerationMode = 'txt2img' | 'img2img';
 export type GeminiAspectRatio = '1:1' | '3:4' | '4:3' | '9:16' | '16:9';
 export type GeminiImageSize = '1K' | '2K' | '4K';
-export type PythonComputeDevice = 'auto' | 'cuda' | 'mps' | 'vulkan' | 'cpu';
-
-export type PythonModelFamily =
-  | 'moss-image'
-  | 'qwen-image-turbo'
-  | 'qwen-image'
-  | 'flux-turbo'
-  | 'flux'
-  | 'sdxl-turbo'
-  | 'sdxl'
-  | 'sd15'
-  | 'unknown';
-
-export type PythonModelRole = 'diffusion' | 'text_encoder' | 'vae' | 'checkpoint';
-
-export interface PythonModelPresetRecommendation {
-  family: PythonModelFamily;
-  familyLabel: string;
-  role: PythonModelRole;
-  quantTag: string | null;
-  format: 'gguf' | 'safetensors' | 'ckpt' | 'diffusers' | 'other';
-  isTurbo: boolean;
-  recommendedSteps: number;
-  recommendedCfg: number;
-  recommendedSampler: string;
-  recommendedShift: number | null;
-  needsCompanionTextEncoder: boolean;
-  needsCompanionVae: boolean;
-  textEncoderHint: string;
-  vaeHint: string;
-}
-
-export interface DiscoveredPythonModelFile {
-  id: string;
-  path: string;
-  relativePath: string;
-  filename: string;
-  label: string;
-  sizeBytes: number;
-  role: PythonModelRole;
-  preset: PythonModelPresetRecommendation;
-  ggufArchitecture?: string;
-  ggufName?: string;
-  ggufTensorCount?: number;
-}
 
 export interface ImageGenEndpointSettings {
   backend: ImageGenBackendType;
@@ -84,17 +38,11 @@ export interface ImageGenEndpointSettings {
   comfyClipModel?: string;
   comfyVaeModel?: string;
   comfyAutoBind?: ComfyAutoBindOptions;
-  pythonModelsDir?: string;
-  pythonTextEncoderPath?: string;
-  pythonVaePath?: string;
-  pythonDevice?: PythonComputeDevice;
-  pythonClipOnCpu?: boolean;
 }
 
 export interface DiscoveredImageGenModel {
   id: string;
   label: string;
-  metadata?: DiscoveredPythonModelFile;
 }
 
 export interface ImageGenAspectPreset {
@@ -160,7 +108,6 @@ export const DEFAULT_COMFYUI_BASE_URL = 'http://127.0.0.1:8188';
 export const DEFAULT_OPENAI_IMAGES_BASE_URL = 'http://127.0.0.1:8000/v1';
 export const DEFAULT_CUSTOM_REST_BASE_URL = 'http://127.0.0.1:8000';
 export const DEFAULT_CUSTOM_REST_PATH = '/generate';
-export const DEFAULT_PYTHON_MODELS_DIR = './models/image-gen';
 
 export const DEFAULT_ONLINE_GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-lite-image';
 
@@ -220,17 +167,6 @@ export const IMAGE_GEN_BACKEND_PRESETS: ImageGenBackendPreset[] = [
     defaultCfg: 1,
   },
   {
-    id: 'python-builtin',
-    label: 'Built-in Python (GGUF)',
-    backend: 'python-builtin',
-    baseUrl: '',
-    customEndpointPath: '',
-    suggestedModel: '',
-    defaultSampler: 'euler',
-    defaultSteps: 8,
-    defaultCfg: 2,
-  },
-  {
     id: 'a1111',
     label: 'SD WebUI / Forge',
     backend: 'a1111',
@@ -287,17 +223,6 @@ export const IMAGE_GEN_ASPECT_PRESETS: ImageGenAspectPreset[] = [
 
 export const DEFAULT_SAMPLERS_BY_BACKEND: Record<ImageGenBackendType, string[]> = {
   gemini: ['auto'],
-  'python-builtin': [
-    'euler',
-    'euler_a',
-    'heun',
-    'dpm2',
-    'dpm++2s_a',
-    'dpm++2m',
-    'dpm++2mv2',
-    'lcm',
-    'flow_match',
-  ],
   a1111: [
     'DPM++ 2M',
     'DPM++ 2M Karras',
@@ -352,11 +277,6 @@ export const DEFAULT_IMAGE_GEN_SETTINGS: ImageGenEndpointSettings = {
   comfyClipModel: '',
   comfyVaeModel: '',
   comfyAutoBind: { ...DEFAULT_COMFY_AUTO_BIND },
-  pythonModelsDir: DEFAULT_PYTHON_MODELS_DIR,
-  pythonTextEncoderPath: '',
-  pythonVaePath: '',
-  pythonDevice: 'auto',
-  pythonClipOnCpu: true,
 };
 
 const METADATA_HOSTNAMES = new Set([
@@ -369,7 +289,6 @@ const METADATA_HOSTNAMES = new Set([
 export function getDefaultBaseUrlForBackend(backend: ImageGenBackendType): string {
   switch (backend) {
     case 'gemini':
-    case 'python-builtin':
       return '';
     case 'comfyui':
       return DEFAULT_COMFYUI_BASE_URL;
@@ -387,7 +306,7 @@ export function normalizeImageGenBaseUrl(
   rawUrl: string,
   backend: ImageGenBackendType
 ): string {
-  if (backend === 'gemini' || backend === 'python-builtin') {
+  if (backend === 'gemini') {
     return '';
   }
   const trimmed = String(rawUrl || '').trim();
@@ -523,7 +442,6 @@ export function sanitizeImageGenSettings(
 ): ImageGenEndpointSettings {
   const backend: ImageGenBackendType =
     raw?.backend === 'gemini' ||
-    raw?.backend === 'python-builtin' ||
     raw?.backend === 'a1111' ||
     raw?.backend === 'comfyui' ||
     raw?.backend === 'openai-images' ||
@@ -584,25 +502,6 @@ export function sanitizeImageGenSettings(
     bindModel: rawBind?.bindModel !== false,
   };
 
-  const pythonModelsDir =
-    typeof raw?.pythonModelsDir === 'string' && raw.pythonModelsDir.trim()
-      ? raw.pythonModelsDir.trim().slice(0, 500)
-      : DEFAULT_PYTHON_MODELS_DIR;
-  const pythonTextEncoderPath =
-    typeof raw?.pythonTextEncoderPath === 'string'
-      ? raw.pythonTextEncoderPath.trim().slice(0, 500)
-      : '';
-  const pythonVaePath =
-    typeof raw?.pythonVaePath === 'string' ? raw.pythonVaePath.trim().slice(0, 500) : '';
-  const pythonDevice: PythonComputeDevice =
-    raw?.pythonDevice === 'cuda' ||
-    raw?.pythonDevice === 'mps' ||
-    raw?.pythonDevice === 'vulkan' ||
-    raw?.pythonDevice === 'cpu'
-      ? raw.pythonDevice
-      : 'auto';
-  const pythonClipOnCpu = raw?.pythonClipOnCpu !== false;
-
   return {
     backend,
     baseUrl,
@@ -615,11 +514,6 @@ export function sanitizeImageGenSettings(
     comfyClipModel,
     comfyVaeModel,
     comfyAutoBind,
-    pythonModelsDir,
-    pythonTextEncoderPath,
-    pythonVaePath,
-    pythonDevice,
-    pythonClipOnCpu,
   };
 }
 
@@ -1282,266 +1176,10 @@ export function generatedArtifactToScrapedImage(
     unshrinkMethod:
       artifact.backend === 'gemini'
         ? `Online AI (${artifact.model})`
-        : artifact.backend === 'python-builtin'
-          ? `Built-in Python (${artifact.model})`
-          : `Local AI (${artifact.backend})`,
+        : `Local AI (${artifact.backend})`,
     resolutionTier: classifyResolution(artifact.width, artifact.height),
     width: artifact.width,
     height: artifact.height,
-  };
-}
-
-export function formatModelFileSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${Math.round(bytes)} B`;
-}
-
-export function inspectModelFilename(
-  filenameOrPath: string,
-  ggufArchHint?: string
-): PythonModelPresetRecommendation {
-  const clean = String(filenameOrPath || '').trim();
-  const baseName = clean.split(/[/\\]/).pop() || clean;
-  const lower = baseName.toLowerCase();
-  const fullLower = clean.toLowerCase();
-  const archLower = String(ggufArchHint || '').toLowerCase();
-
-  const format: PythonModelPresetRecommendation['format'] = lower.endsWith('.gguf')
-    ? 'gguf'
-    : lower.endsWith('.safetensors')
-      ? 'safetensors'
-      : lower.endsWith('.ckpt') || lower.endsWith('.pt')
-        ? 'ckpt'
-        : lower && !lower.includes('.')
-          ? 'diffusers'
-          : 'other';
-
-  const quantMatch = baseName.match(
-    /(?:^|[-_.])((?:UD-)?(?:IQ\d+_[A-Z0-9_]+|Q\d+_[A-Z0-9_]+|Q\d+_\d|F16|F32|BF16|FP8(?:_E4M3FN|_E5M2)?))(?=[-_. ]|$)/i
-  );
-  const quantTag = quantMatch ? quantMatch[1].toUpperCase() : null;
-
-  const isTurbo = /turbo|lightning|schnell|distill|hyper|lcm|4[-_.]?step|8[-_.]?step/i.test(
-    lower
-  );
-
-  // Determine component role first (diffusion DiT/UNet vs text_encoder vs vae vs full checkpoint)
-  const looksLikeVae =
-    /(?:^|[-_/\\])vae(?:[-_.]|$)|_vae\.|^ae\.(?:safetensors|gguf|pt)$/i.test(fullLower);
-  const looksLikeTextEncoder =
-    !looksLikeVae &&
-    !/(?:qwen[-_.]?image|moss[-_.]?image)/i.test(lower) &&
-    (/clip[-_.]?[lg]|t5[-_.]?xxl|umt5|text[-_.]?encoder|mmproj|qwen[-_.]?(?:2\.5|3(?:\.5)?)[-_.]?(?:vl|\d+b)|(^|[/\\])(clip|llm|text_encoders)[/\\]/i.test(
-      fullLower
-    ) ||
-      archLower === 'qwen2' ||
-      archLower === 'qwen2vl' ||
-      archLower === 'qwen3' ||
-      archLower === 'llama' ||
-      archLower === 't5');
-
-  if (looksLikeVae) {
-    return {
-      family: /qwen/i.test(lower)
-        ? 'qwen-image'
-        : /moss/i.test(lower)
-          ? 'moss-image'
-          : /flux|ae\./i.test(lower)
-            ? 'flux'
-            : 'unknown',
-      familyLabel: 'VAE Decoder',
-      role: 'vae',
-      quantTag,
-      format,
-      isTurbo: false,
-      recommendedSteps: 20,
-      recommendedCfg: 4,
-      recommendedSampler: 'euler',
-      recommendedShift: null,
-      needsCompanionTextEncoder: false,
-      needsCompanionVae: false,
-      textEncoderHint: '',
-      vaeHint: '',
-    };
-  }
-
-  if (looksLikeTextEncoder) {
-    return {
-      family: /qwen/i.test(lower)
-        ? 'qwen-image'
-        : /moss/i.test(lower)
-          ? 'moss-image'
-          : 'unknown',
-      familyLabel: 'Text Encoder / LLM',
-      role: 'text_encoder',
-      quantTag,
-      format,
-      isTurbo: false,
-      recommendedSteps: 20,
-      recommendedCfg: 4,
-      recommendedSampler: 'euler',
-      recommendedShift: null,
-      needsCompanionTextEncoder: false,
-      needsCompanionVae: false,
-      textEncoderHint: '',
-      vaeHint: '',
-    };
-  }
-
-  if (/moss[-_.]?image/i.test(lower) || archLower.includes('moss')) {
-    return {
-      family: 'moss-image',
-      familyLabel: isTurbo ? 'MOSS-Image Turbo' : 'MOSS-Image',
-      role: format === 'gguf' ? 'diffusion' : 'checkpoint',
-      quantTag,
-      format,
-      isTurbo,
-      recommendedSteps: isTurbo ? 8 : 28,
-      recommendedCfg: isTurbo ? 1.5 : 4.5,
-      recommendedSampler: 'euler',
-      recommendedShift: 3.0,
-      needsCompanionTextEncoder: format === 'gguf',
-      needsCompanionVae: format === 'gguf',
-      textEncoderHint: 'Qwen3.5 / MOSS LLM encoder (.gguf or .safetensors)',
-      vaeHint: 'MOSS / Flux-compatible VAE (.safetensors or .gguf)',
-    };
-  }
-
-  if (/qwen[-_.]?image/i.test(lower) || archLower.includes('qwen_image')) {
-    return {
-      family: isTurbo ? 'qwen-image-turbo' : 'qwen-image',
-      familyLabel: isTurbo ? 'Qwen-Image Turbo' : 'Qwen-Image',
-      role: format === 'gguf' || /unet|fp8|edit/i.test(lower) ? 'diffusion' : 'checkpoint',
-      quantTag,
-      format,
-      isTurbo,
-      recommendedSteps: isTurbo ? 8 : 20,
-      recommendedCfg: isTurbo ? 1.5 : 4.0,
-      recommendedSampler: 'euler',
-      recommendedShift: isTurbo ? 3.0 : 3.1,
-      needsCompanionTextEncoder: true,
-      needsCompanionVae: true,
-      textEncoderHint: 'qwen_2.5_vl_7b (.gguf or .safetensors)',
-      vaeHint: 'qwen_image_vae.safetensors',
-    };
-  }
-
-  if (/flux|chroma/i.test(lower) || archLower.includes('flux')) {
-    return {
-      family: isTurbo ? 'flux-turbo' : 'flux',
-      familyLabel: isTurbo ? 'FLUX Turbo / Schnell' : 'FLUX',
-      role: format === 'gguf' || /unet|dev|schnell/i.test(lower) ? 'diffusion' : 'checkpoint',
-      quantTag,
-      format,
-      isTurbo,
-      recommendedSteps: isTurbo ? 4 : 20,
-      recommendedCfg: 1.0,
-      recommendedSampler: 'euler',
-      recommendedShift: null,
-      needsCompanionTextEncoder: format === 'gguf',
-      needsCompanionVae: format === 'gguf',
-      textEncoderHint: 't5xxl + clip_l (.gguf or .safetensors)',
-      vaeHint: 'ae.safetensors (FLUX VAE)',
-    };
-  }
-
-  if (/sdxl|xl[-_.]?base|juggernaut|pony|illustrious/i.test(lower) || archLower.includes('sdxl')) {
-    return {
-      family: isTurbo ? 'sdxl-turbo' : 'sdxl',
-      familyLabel: isTurbo ? 'SDXL Turbo / Lightning' : 'SDXL',
-      role: 'checkpoint',
-      quantTag,
-      format,
-      isTurbo,
-      recommendedSteps: isTurbo ? 6 : 28,
-      recommendedCfg: isTurbo ? 2.0 : 7.0,
-      recommendedSampler: isTurbo ? 'euler_a' : 'dpm++2m',
-      recommendedShift: null,
-      needsCompanionTextEncoder: false,
-      needsCompanionVae: false,
-      textEncoderHint: 'Built into checkpoint (optional VAE override)',
-      vaeHint: 'Optional SDXL VAE (.safetensors)',
-    };
-  }
-
-  return {
-    family: 'unknown',
-    familyLabel: format === 'gguf' ? 'GGUF Diffusion' : 'Local Checkpoint',
-    role: format === 'gguf' ? 'diffusion' : 'checkpoint',
-    quantTag,
-    format,
-    isTurbo,
-    recommendedSteps: isTurbo ? 8 : 24,
-    recommendedCfg: isTurbo ? 2.0 : 5.5,
-    recommendedSampler: 'euler',
-    recommendedShift: null,
-    needsCompanionTextEncoder: format === 'gguf',
-    needsCompanionVae: format === 'gguf',
-    textEncoderHint: 'Optional companion Text Encoder / LLM (.gguf / .safetensors)',
-    vaeHint: 'Optional companion VAE (.safetensors / .gguf)',
-  };
-}
-
-export function pairCompanionModelFiles(
-  primaryModelPath: string,
-  discoveredFiles: DiscoveredPythonModelFile[]
-): {
-  textEncoderPath: string;
-  vaePath: string;
-} {
-  if (!discoveredFiles.length) {
-    return { textEncoderPath: '', vaePath: '' };
-  }
-  const primaryPreset = inspectModelFilename(primaryModelPath);
-  const encoders = discoveredFiles.filter((f) => f.role === 'text_encoder');
-  const vaes = discoveredFiles.filter((f) => f.role === 'vae');
-
-  const pickByPatterns = (
-    items: DiscoveredPythonModelFile[],
-    patterns: RegExp[]
-  ): string => {
-    for (const pat of patterns) {
-      const hit = items.find((item) => pat.test(item.filename) || pat.test(item.relativePath));
-      if (hit) return hit.path;
-    }
-    return items[0]?.path || '';
-  };
-
-  if (primaryPreset.family === 'qwen-image' || primaryPreset.family === 'qwen-image-turbo') {
-    return {
-      textEncoderPath: pickByPatterns(encoders, [
-        /qwen[-_.]?2\.5[-_.]?vl/i,
-        /qwen[-_.]?3[-_.]?vl/i,
-        /qwen/i,
-      ]),
-      vaePath: pickByPatterns(vaes, [/qwen[-_.]?image[-_.]?vae/i, /qwen/i]),
-    };
-  }
-
-  if (primaryPreset.family === 'moss-image') {
-    return {
-      textEncoderPath: pickByPatterns(encoders, [
-        /qwen[-_.]?3\.5/i,
-        /moss/i,
-        /qwen/i,
-      ]),
-      vaePath: pickByPatterns(vaes, [/moss/i, /^ae\./i, /flux/i]),
-    };
-  }
-
-  if (primaryPreset.family === 'flux' || primaryPreset.family === 'flux-turbo') {
-    return {
-      textEncoderPath: pickByPatterns(encoders, [/t5xxl/i, /clip[-_.]?l/i]),
-      vaePath: pickByPatterns(vaes, [/^ae\./i, /flux/i]),
-    };
-  }
-
-  return {
-    textEncoderPath: encoders[0]?.path || '',
-    vaePath: vaes[0]?.path || '',
   };
 }
 

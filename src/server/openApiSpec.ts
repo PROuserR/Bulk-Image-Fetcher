@@ -19,7 +19,7 @@ export function buildOpenApiDocument(serverUrl = 'http://localhost:3000') {
       title: 'Ultimate Image Processor REST API',
       version: '1.0.0',
       description:
-        'Full-resolution web & Instagram extraction, AI human-face filtering, stateless image crop/resize/color-grading, compressed .zip archive streaming, offline human clustering, and Gemma 4 Vision endpoints.',
+        'Full-resolution web & Instagram extraction, AI human-face filtering, stateless image crop/resize/color-grading, compressed .zip archive streaming, offline human clustering, and AI Chatbot endpoints.',
       license: {
         name: 'Apache-2.0',
       },
@@ -34,7 +34,7 @@ export function buildOpenApiDocument(serverUrl = 'http://localhost:3000') {
       { name: 'System', description: 'Health, capabilities, and OpenAPI schema discovery' },
       { name: 'Processing', description: 'Stateless server-side image crop, resize, color grading, and format conversion' },
       { name: 'Capture', description: 'Webpage, nested gallery hub, Instagram, and deep link extraction' },
-      { name: 'AI Vision', description: 'Gemini human-face isolation, InsightFace clustering, and Gemma 4 Vision' },
+      { name: 'AI Vision', description: 'Gemini human-face isolation, InsightFace clustering, and AI Chatbot' },
       { name: 'Delivery', description: 'Resumable .zip archive packaging, proxies, and link exports' },
     ],
     paths: {

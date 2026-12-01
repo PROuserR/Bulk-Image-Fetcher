@@ -1431,7 +1431,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>Vision LLM</span>
+                    <span>AI Chatbot</span>
                   </button>
                 )}
 

@@ -31,7 +31,7 @@ interface BentoShowcaseProps {
 /**
  * Asymmetric bento showcase displayed inside Capture Studio before a live scrape runs,
  * surfacing direct entry points into Color Grading & Filters, AI Face Isolation,
- * Crop & Resize, GIF89a Motion, Instagram Extraction, and Gemma 4 Vision.
+ * Crop & Resize, GIF89a Motion, Instagram Extraction, and AI Chatbot.
  */
 export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
   onSelectTab,
@@ -133,7 +133,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
           </div>
         </motion.article>
 
-        {/* Featured Tile 2: AI Vision, Portrait Filtering & Gemma 4 */}
+        {/* Featured Tile 2: AI Tools, Portrait Filtering & AI Chatbot */}
         <motion.article
           variants={{
             hidden: { opacity: 0, y: 12 },
@@ -146,10 +146,10 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
-                02. AI Vision &amp; Face Isolation
+                02. AI Chatbot &amp; Face Isolation
               </div>
               <h3 className="font-display text-lg font-bold text-[#0F141F] dark:text-[#F3F6FA] mt-1 tracking-tight">
-                Gemma 4 &amp; Human Face Engine
+                AI Chatbot &amp; Human Face Engine
               </h3>
             </div>
 
@@ -180,7 +180,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
           </div>
 
           <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
-            Automatically exclude landscapes and background clutter with AI person detection, cluster portraits by identity, or run multimodal Gemma 4 captions.
+            Automatically exclude landscapes and background clutter with AI person detection, cluster portraits by identity, or run multimodal AI Chatbot captions.
           </p>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -190,7 +190,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Gemma 4 Vision</span>
+              <span>AI Chatbot</span>
             </button>
             <button
               type="button"

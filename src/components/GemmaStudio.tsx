@@ -1272,7 +1272,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
               <span className="truncate max-w-xs">{statusText}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-display font-bold text-zinc-950 dark:text-zinc-50 tracking-tight">
-              AI Multimodal Chat &amp; Auto-Captioner
+              AI Chatbot &amp; Auto-Captioner
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-3xl">
               Chat with built-in Gemma 4, Online Gemini Vision, or your own Ollama / OpenAI-compatible LLM URL for multi-image vision, batch captioning, CSV/JSON/Markdown exports, and .txt sidecars.
@@ -1282,7 +1282,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <div
               role="tablist"
-              aria-label="Gemma 4 Studio Mode"
+              aria-label="AI Chatbot Studio Mode"
               className="inline-flex p-1 bg-zinc-100 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg"
             >
               <button

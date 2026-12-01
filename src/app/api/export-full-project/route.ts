@@ -18,17 +18,8 @@ export async function GET() {
       'venv',
       '__pycache__',
     ]);
-    const excludedRelPaths = new Set(['models', 'python/models']);
+    const excludedRelPaths = new Set(['python/models']);
     addDirectoryToZip(process.cwd(), zip, excluded, excludedRelPaths);
-    zip.file(
-      'models/image-gen/README.txt',
-      [
-        'Drop your local AI image generation model files here, e.g.:',
-        '  - MOSS-Image-Base-UD-Q5_K_XL.gguf (+ companion Qwen3.5 LLM GGUF & VAE)',
-        '  - qwen_image_2.1_turbo_Q4_K_M.gguf (+ qwen_2.5_vl_7b & qwen_image_vae)',
-        '  - FLUX / SDXL / SD1.5 (.gguf or .safetensors)',
-      ].join('\n')
-    );
 
     const zipBuf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
     return new Response(new Uint8Array(zipBuf), {

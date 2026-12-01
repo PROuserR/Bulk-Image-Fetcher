@@ -33,7 +33,7 @@ const TAB_LABELS: Record<WorkspaceTabId, string> = {
   editor: 'Photo Editor',
   gif: 'GIF89a Motion',
   classifier: 'Face & ID Sort',
-  gemma: 'Gemma 4 Vision',
+  gemma: 'AI Chatbot',
   generate: 'AI Image Gen',
   docs: 'Setup & Runtime',
 };
@@ -44,7 +44,7 @@ const MOBILE_TABS: { id: WorkspaceTabId; label: string }[] = [
   { id: 'editor', label: 'Edit' },
   { id: 'gif', label: 'GIF89a' },
   { id: 'classifier', label: 'Face Sort' },
-  { id: 'gemma', label: 'Gemma 4' },
+  { id: 'gemma', label: 'AI Chat' },
   { id: 'generate', label: 'Image Gen' },
   { id: 'docs', label: 'Setup' },
 ];

@@ -322,12 +322,12 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                 onClose();
                 onSendToGemmaCaptioner(item);
               }}
-              aria-label="Ask Vision LLM about this image"
-              title="Analyze with Vision LLM"
+              aria-label="Ask AI Chatbot about this image"
+              title="Analyze with AI Chatbot"
               className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.12] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-              <span>Vision</span>
+              <span>AI Chat</span>
             </button>
           )}
 
@@ -719,7 +719,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                      <span>Vision LLM</span>
+                      <span>AI Chatbot</span>
                     </button>
                   )}
                   {onSendToImageGen && (

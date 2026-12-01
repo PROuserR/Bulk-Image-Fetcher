@@ -1306,7 +1306,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>Gemma 4 Vision AI</span>
+                      <span>AI Chatbot</span>
                     </button>
                   )}
 
