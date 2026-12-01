@@ -11,17 +11,9 @@ import { Download, Sun, Moon, Command, ChevronRight, Image } from 'lucide-react'
 import { LocalEnginesPopover } from './LocalEnginesPopover';
 import { ExportPresetsPopover } from './ExportPresetsPopover';
 
-export type WorkspaceTabId =
-  | 'scraper'
-  | 'gallery'
-  | 'crop'
-  | 'editor'
-  | 'filters'
-  | 'gif'
-  | 'classifier'
-  | 'gemma'
-  | 'generate'
-  | 'docs';
+import type { WorkspaceTabId } from '../utils/unifiedEditorLogic';
+
+export type { WorkspaceTabId };
 
 interface HeaderProps {
   theme: 'light' | 'dark';
@@ -38,9 +30,7 @@ interface HeaderProps {
 const TAB_LABELS: Record<WorkspaceTabId, string> = {
   scraper: 'Capture Studio',
   gallery: 'Folder Gallery',
-  crop: 'Crop & Resize',
-  editor: 'Image Editor',
-  filters: 'Filter & Lenses',
+  editor: 'Photo Editor',
   gif: 'GIF89a Motion',
   classifier: 'Face & ID Sort',
   gemma: 'Gemma 4 Vision',
@@ -51,9 +41,7 @@ const TAB_LABELS: Record<WorkspaceTabId, string> = {
 const MOBILE_TABS: { id: WorkspaceTabId; label: string }[] = [
   { id: 'scraper', label: 'Capture' },
   { id: 'gallery', label: 'Gallery' },
-  { id: 'crop', label: 'Crop' },
-  { id: 'editor', label: 'Editor' },
-  { id: 'filters', label: 'Filters' },
+  { id: 'editor', label: 'Edit' },
   { id: 'gif', label: 'GIF89a' },
   { id: 'classifier', label: 'Face Sort' },
   { id: 'gemma', label: 'Gemma 4' },

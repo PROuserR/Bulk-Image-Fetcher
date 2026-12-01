@@ -20,14 +20,12 @@ import {
   Pause,
   Info,
   FolderOpen,
-  Crop,
-  Wand2,
+  SlidersHorizontal,
   Film,
   Users,
   Sparkles,
   ImagePlus,
   Layers,
-  Pencil,
 } from 'lucide-react';
 import {
   FolderGalleryItem,
@@ -48,9 +46,7 @@ interface FolderLightboxModalProps {
   onSelectItem: (item: FolderGalleryItem) => void;
   onToggleStar: (id: string) => void;
   onRotateItem: (id: string) => void;
-  onSendToCropResize?: (item: FolderGalleryItem) => void;
   onSendToImageEditor?: (item: FolderGalleryItem) => void;
-  onSendToFilterStudio?: (item: FolderGalleryItem) => void;
   onSendToGifMaker?: (item: FolderGalleryItem) => void;
   onSendToHumanClassifier?: (item: FolderGalleryItem) => void;
   onSendToGemmaCaptioner?: (item: FolderGalleryItem) => void;
@@ -66,9 +62,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
   onSelectItem,
   onToggleStar,
   onRotateItem,
-  onSendToCropResize,
   onSendToImageEditor,
-  onSendToFilterStudio,
   onSendToGifMaker,
   onSendToHumanClassifier,
   onSendToGemmaCaptioner,
@@ -305,35 +299,19 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
             </button>
           )}
 
-          {onSendToCropResize && (
+          {onSendToImageEditor && (
             <button
               type="button"
               onClick={() => {
                 onClose();
-                onSendToCropResize(item);
+                onSendToImageEditor(item);
               }}
-              aria-label="Open in Crop & Resize"
-              title="Open in Crop & Resize"
-              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.12] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              aria-label="Edit photo in Photo Editor"
+              title="Open Photo Editor (Crop, Filters, Rotate, Paint, Text & Stickers)"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Crop className="w-3.5 h-3.5 text-blue-400" />
-              <span>Crop</span>
-            </button>
-          )}
-
-          {onSendToFilterStudio && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onSendToFilterStudio(item);
-              }}
-              aria-label="Open in Filter Studio"
-              title="Open in Filter Studio"
-              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.12] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <Wand2 className="w-3.5 h-3.5 text-blue-400" />
-              <span>Filters</span>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Edit Photo</span>
             </button>
           )}
 
@@ -671,9 +649,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
               </dl>
             </div>
 
-            {(onSendToCropResize ||
-              onSendToImageEditor ||
-              onSendToFilterStudio ||
+            {(onSendToImageEditor ||
               onSendToGifMaker ||
               onSendToHumanClassifier ||
               onSendToGemmaCaptioner ||
@@ -694,19 +670,6 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                       <span>+ Tray</span>
                     </button>
                   )}
-                  {onSendToCropResize && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onSendToCropResize(item);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
-                    >
-                      <Crop className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                      <span>Crop</span>
-                    </button>
-                  )}
                   {onSendToImageEditor && (
                     <button
                       type="button"
@@ -716,21 +679,8 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                       }}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
                     >
-                      <Pencil className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                      <span>Editor</span>
-                    </button>
-                  )}
-                  {onSendToFilterStudio && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onSendToFilterStudio(item);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-slate-200 cursor-pointer"
-                    >
-                      <Wand2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                      <span>Filters</span>
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span>Edit Photo</span>
                     </button>
                   )}
                   {onSendToGifMaker && (

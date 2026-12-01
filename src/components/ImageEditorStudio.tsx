@@ -15,6 +15,7 @@ import {
   Bold,
   Brush,
   Copy,
+  Crop,
   Download,
   Eraser,
   FlipHorizontal2,
@@ -93,8 +94,14 @@ interface ImageEditorStudioProps {
   seededSourceUrl?: string;
   onClearSeeded?: () => void;
   onNotify?: (message: string) => void;
+  onSendToCropResize?: (targets: ScrapedImage[]) => void;
   onSendToFilterStudio?: (targets: ScrapedImage[]) => void;
   onStageInTray?: (targets: ScrapedImage[]) => void;
+  embedded?: boolean;
+  unifiedToolHint?: 'rotate' | 'paint' | 'text' | 'stickers';
+  externalToolMode?: EditorToolMode;
+  onExternalToolModeChange?: (mode: EditorToolMode) => void;
+  onItemsReady?: (items: ScrapedImage[]) => void;
 }
 
 interface StickerThumbnailProps {
@@ -162,13 +169,27 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
   seededSourceUrl = '',
   onClearSeeded,
   onNotify,
+  onSendToCropResize,
   onSendToFilterStudio,
   onStageInTray,
+  embedded = false,
+  unifiedToolHint,
+  externalToolMode,
+  onExternalToolModeChange,
+  onItemsReady,
 }) => {
   const [items, setItems] = useState<EditorQueueItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [historyMap, setHistoryMap] = useState<Record<string, EditorHistoryState>>({});
-  const [toolMode, setToolMode] = useState<EditorToolMode>('select');
+  const [internalToolMode, setInternalToolMode] = useState<EditorToolMode>('select');
+  const toolMode = externalToolMode ?? internalToolMode;
+  const setToolMode = useCallback(
+    (next: EditorToolMode) => {
+      setInternalToolMode(next);
+      onExternalToolModeChange?.(next);
+    },
+    [onExternalToolModeChange]
+  );
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
 
   // Brush / Eraser Settings
@@ -205,10 +226,15 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
   const overlayInputRef = useRef<HTMLInputElement | null>(null);
   const textTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const onClearSeededRef = useRef(onClearSeeded);
+  const onItemsReadyRef = useRef(onItemsReady);
 
   useEffect(() => {
     onClearSeededRef.current = onClearSeeded;
   }, [onClearSeeded]);
+
+  useEffect(() => {
+    onItemsReadyRef.current = onItemsReady;
+  }, [onItemsReady]);
 
   useEffect(() => {
     return () => {
@@ -447,7 +473,25 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
       };
     });
 
-    setItems((prev) => [...prev, ...added]);
+    setItems((prev) => {
+      const next = [...prev, ...added];
+      onItemsReadyRef.current?.(
+        next.map((it) => ({
+          id: it.id,
+          thumbnailUrl: it.previewUrl,
+          fullUrl: it.previewUrl,
+          filename: it.filename,
+          format: 'jpg',
+          width: it.width,
+          height: it.height,
+          isUnshrunk: false,
+          unshrinkMethod: 'Local Photo',
+          resolutionTier: classifyResolution(it.width, it.height),
+          altText: it.filename,
+        }))
+      );
+      return next;
+    });
     setActiveId(added[0].id);
     setSelectedElementId(null);
     setStatusMsg(`Loaded ${added.length} local photo(s).`);
@@ -468,7 +512,22 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
     setActiveId(sampleItems[0].id);
     setSelectedElementId(null);
     setStatusMsg('Loaded 6 sample studio portraits for editing.');
-    onNotify?.('Loaded 6 sample photos into Image Editor.');
+    onItemsReadyRef.current?.(
+      sampleItems.map((it) => ({
+        id: it.id,
+        thumbnailUrl: it.previewUrl,
+        fullUrl: it.previewUrl,
+        filename: it.filename,
+        format: 'jpg',
+        width: it.width,
+        height: it.height,
+        isUnshrunk: false,
+        unshrinkMethod: 'Sample Studio Portrait',
+        resolutionTier: classifyResolution(it.width, it.height),
+        altText: it.filename,
+      }))
+    );
+    onNotify?.('Loaded 6 sample photos into Photo Editor.');
   };
 
   const handleInsertOverlayFiles = async (fileList: FileList | File[]) => {
@@ -850,7 +909,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
     }
   };
 
-  const handleSendCurrentToPipeline = async (target: 'filters' | 'tray') => {
+  const handleSendCurrentToPipeline = async (target: 'crop' | 'filters' | 'tray') => {
     if (!activeItem || isExporting) return;
     setIsExporting(true);
     setErrorMsg(null);
@@ -882,13 +941,16 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
         width,
         height,
         isUnshrunk: false,
-        unshrinkMethod: 'Image Editor',
+        unshrinkMethod: 'Photo Editor',
         resolutionTier: classifyResolution(width, height),
         altText: `Edited ${activeItem.filename}`,
       };
-      if (target === 'filters') {
+      if (target === 'crop') {
+        onSendToCropResize?.([item]);
+        onNotify?.('Applied edits and opened Crop & Resize.');
+      } else if (target === 'filters') {
         onSendToFilterStudio?.([item]);
-        onNotify?.('Sent edited image to Filter & Lens Studio.');
+        onNotify?.('Applied edits and opened Filters & Lenses.');
       } else {
         onStageInTray?.([item]);
       }
@@ -954,60 +1016,62 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
         className="sr-only"
       />
 
-      {/* Studio Header Card */}
-      <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <Pencil className="w-4 h-4" />
-            </span>
-            <h1 className="font-display text-lg sm:text-xl font-bold text-[#0F141F] dark:text-[#F3F6FA] tracking-tight">
-              Image Editor Studio
-            </h1>
+      {/* Studio Header Card (hidden when embedded in Unified Photo Editor) */}
+      {!embedded && (
+        <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <Pencil className="w-4 h-4" />
+              </span>
+              <h1 className="font-display text-lg sm:text-xl font-bold text-[#0F141F] dark:text-[#F3F6FA] tracking-tight">
+                Image Editor Studio
+              </h1>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+              Rotate or flip freely, paint and erase on a non-destructive layer, style custom typography, and layer crisp stickers or photos inside your frame.
+            </p>
           </div>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            Rotate or flip freely, paint and erase on a non-destructive layer, style custom typography, and layer crisp stickers or photos inside your frame.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <ImagePlus className="w-3.5 h-3.5" />
-            <span>Open Photos</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleLoadSamplePhotos}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>Load Sample Photos</span>
-          </button>
-
-          {items.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                setItems([]);
-                setActiveId(null);
-                setSelectedElementId(null);
-                setStatusMsg(null);
-                setErrorMsg(null);
-              }}
-              aria-label="Clear Editor Queue"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-500 hover:text-red-500 transition-colors whitespace-nowrap cursor-pointer"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Clear</span>
+              <ImagePlus className="w-3.5 h-3.5" />
+              <span>Open Photos</span>
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={handleLoadSamplePhotos}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Load Sample Photos</span>
+            </button>
+
+            {items.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setItems([]);
+                  setActiveId(null);
+                  setSelectedElementId(null);
+                  setStatusMsg(null);
+                  setErrorMsg(null);
+                }}
+                aria-label="Clear Editor Queue"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-500 hover:text-red-500 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Clear</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Inline Status / Error Notice */}
       {errorMsg && (
@@ -1123,37 +1187,80 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
             <div className="lg:col-span-8 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl overflow-hidden">
               {/* Top Interactive Toolbar */}
               <div className="px-3.5 py-2.5 border-b border-[#DCE1EB] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
-                {/* Tool Modes */}
-                <div role="group" aria-label="Editor Tools" className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      { id: 'select', label: 'Select', icon: MousePointer2 },
-                      { id: 'brush', label: 'Brush', icon: Brush },
-                      { id: 'eraser', label: 'Eraser', icon: Eraser },
-                      { id: 'text', label: 'Text', icon: Type },
-                      { id: 'sticker', label: 'Stickers & Images', icon: Sticker },
-                    ] as const
-                  ).map((tool) => {
-                    const Icon = tool.icon;
-                    const active = toolMode === tool.id;
-                    return (
-                      <button
-                        key={tool.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setToolMode(tool.id)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                          active
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-[#F4F6F9] dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 hover:bg-[#E7EBF2] dark:hover:bg-white/[0.1]'
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{tool.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {/* Tool Modes: full strip standalone OR contextual sub-mode toggle when unified bar controls top tools */}
+                {embedded && externalToolMode !== undefined ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {toolMode === 'brush' || toolMode === 'eraser' ? (
+                      <div role="group" aria-label="Paint Mode" className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-pressed={toolMode === 'brush'}
+                          onClick={() => setToolMode('brush')}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                            toolMode === 'brush'
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-[#F4F6F9] dark:bg-white/[0.05] text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <Brush className="w-3.5 h-3.5" />
+                          <span>Brush</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={toolMode === 'eraser'}
+                          onClick={() => setToolMode('eraser')}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                            toolMode === 'eraser'
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-[#F4F6F9] dark:bg-white/[0.05] text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <Eraser className="w-3.5 h-3.5" />
+                          <span>Eraser</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        {toolMode === 'text'
+                          ? 'Text Overlay Mode'
+                          : toolMode === 'sticker'
+                            ? 'Stickers & Cutouts Mode'
+                            : 'Rotate, Flip & Layer Arrange'}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div role="group" aria-label="Editor Tools" className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: 'select', label: 'Select', icon: MousePointer2 },
+                        { id: 'brush', label: 'Brush', icon: Brush },
+                        { id: 'eraser', label: 'Eraser', icon: Eraser },
+                        { id: 'text', label: 'Text', icon: Type },
+                        { id: 'sticker', label: 'Stickers & Images', icon: Sticker },
+                      ] as const
+                    ).map((tool) => {
+                      const Icon = tool.icon;
+                      const active = toolMode === tool.id;
+                      return (
+                        <button
+                          key={tool.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setToolMode(tool.id)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                            active
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-[#F4F6F9] dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 hover:bg-[#E7EBF2] dark:hover:bg-white/[0.1]'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          <span>{tool.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Quick Rotate + Flip + Undo / Redo */}
                 <div className="flex flex-wrap items-center gap-1">
@@ -1329,6 +1436,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
             {/* Right Contextual Inspector Column */}
             <aside className="lg:col-span-4 space-y-4">
               {/* Rotation & Transform Controls */}
+              {(!embedded || (unifiedToolHint ? unifiedToolHint === 'rotate' : toolMode === 'select')) && (
               <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
@@ -1476,6 +1584,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                   </div>
                 </div>
               </div>
+              )}
 
               {/* Paint Brush & Eraser Controls */}
               {(toolMode === 'brush' || toolMode === 'eraser') && (
@@ -1572,7 +1681,9 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
               )}
 
               {/* Text Layer Controls */}
-              {(toolMode === 'text' || selectedElement?.kind === 'text') && (
+              {(toolMode === 'text' ||
+                unifiedToolHint === 'text' ||
+                selectedElement?.kind === 'text') && (
                 <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
@@ -1813,7 +1924,9 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
               )}
 
               {/* Stickers & Embedded Image Picker */}
-              {(toolMode === 'sticker' || toolMode === 'select') && (
+              {(toolMode === 'sticker' ||
+                unifiedToolHint === 'stickers' ||
+                (!embedded && toolMode === 'select')) && (
                 <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
@@ -2214,8 +2327,19 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                   </span>
                 </button>
 
-                {(onSendToFilterStudio || onStageInTray) && (
+                {(onSendToCropResize || onSendToFilterStudio || onStageInTray) && (
                   <div className="grid grid-cols-2 gap-2">
+                    {onSendToCropResize && (
+                      <button
+                        type="button"
+                        disabled={isExporting}
+                        onClick={() => void handleSendCurrentToPipeline('crop')}
+                        className="py-2 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Crop className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>Apply &amp; Crop</span>
+                      </button>
+                    )}
                     {onSendToFilterStudio && (
                       <button
                         type="button"
@@ -2224,7 +2348,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         className="py-2 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Wand2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                        <span>Send to Filters</span>
+                        <span>Apply &amp; Filter</span>
                       </button>
                     )}
                     {onStageInTray && (
@@ -2232,7 +2356,9 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         type="button"
                         disabled={isExporting}
                         onClick={() => void handleSendCurrentToPipeline('tray')}
-                        className="py-2 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className={`${
+                          onSendToCropResize && onSendToFilterStudio ? 'col-span-2 ' : ''
+                        }py-2 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50`}
                       >
                         <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                         <span>+ Stage in Tray</span>

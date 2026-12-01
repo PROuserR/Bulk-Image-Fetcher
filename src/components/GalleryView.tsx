@@ -22,7 +22,7 @@ import {
   LayoutGrid,
   RectangleHorizontal,
   Search,
-  Crop,
+  SlidersHorizontal,
   Users,
   Wand2,
   Film,
@@ -34,7 +34,6 @@ import {
   ChevronDown,
   FileJson,
   X,
-  Pencil,
 } from 'lucide-react';
 import {
   ScrapedImage,
@@ -96,9 +95,7 @@ interface GalleryViewProps {
   isLoadingMorePosts?: boolean;
   onLoadMorePosts?: () => void;
   totalProfilePosts?: number;
-  onSendToCropResize?: (targetImages: ScrapedImage[]) => void;
   onSendToImageEditor?: (targetImages: ScrapedImage[]) => void;
-  onSendToFilterStudio?: (targetImages: ScrapedImage[]) => void;
   onSendToGifMaker?: (targetImages: ScrapedImage[]) => void;
   onSendToHumanClassifier?: (targetImages: ScrapedImage[]) => void;
   onSendToGemmaCaptioner?: (targetImages: ScrapedImage[]) => void;
@@ -460,9 +457,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   isLoadingMorePosts = false,
   onLoadMorePosts,
   totalProfilePosts,
-  onSendToCropResize,
   onSendToImageEditor,
-  onSendToFilterStudio,
   onSendToGifMaker,
   onSendToHumanClassifier,
   onSendToGemmaCaptioner,
@@ -1255,21 +1250,6 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     </button>
                   )}
 
-                  {onSendToCropResize && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        if (studioTargets.length > 0) onSendToCropResize(studioTargets);
-                        setOpenMenu(null);
-                      }}
-                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
-                    >
-                      <Crop className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>Crop &amp; Resize Studio</span>
-                    </button>
-                  )}
-
                   {onSendToImageEditor && (
                     <button
                       type="button"
@@ -1280,23 +1260,8 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       }}
                       className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
                     >
-                      <Pencil className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>Image Editor Studio</span>
-                    </button>
-                  )}
-
-                  {onSendToFilterStudio && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        if (studioTargets.length > 0) onSendToFilterStudio(studioTargets);
-                        setOpenMenu(null);
-                      }}
-                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
-                    >
-                      <Wand2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>Filter &amp; Lens Studio</span>
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>Photo Editor</span>
                     </button>
                   )}
 

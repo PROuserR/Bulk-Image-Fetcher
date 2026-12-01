@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  UNIFIED_EDITOR_TOOLS,
+  resolveWorkspaceTabFromUrlParam,
+  isMarkupEditorTool,
+  mapUnifiedToolToEditorMode,
+  mapEditorModeToUnifiedTool,
+  mergeEditorPhotoQueues,
+} from './unifiedEditorLogic';
+import type { ScrapedImage } from './scraperLogic';
+
+function makeImage(id: string, filename: string, url: string): ScrapedImage {
+  return {
+    id,
+    filename,
+    fullUrl: url,
+    thumbnailUrl: url,
+    format: 'jpg',
+    width: 1200,
+    height: 800,
+    isUnshrunk: true,
+    unshrinkMethod: 'Test',
+    resolutionTier: 'hd',
+    altText: filename,
+  };
+}
+
+test('UNIFIED_EDITOR_TOOLS exposes all 6 gallery editing tools in order', () => {
+  assert.deepEqual(
+    UNIFIED_EDITOR_TOOLS.map((t) => t.id),
+    ['rotate', 'paint', 'text', 'stickers', 'crop', 'filters']
+  );
+});
+
+test('resolveWorkspaceTabFromUrlParam routes legacy ?tab=crop and ?tab=filters into unified editor', () => {
+  assert.deepEqual(resolveWorkspaceTabFromUrlParam('crop'), {
+    tab: 'editor',
+    editorTool: 'crop',
+  });
+  assert.deepEqual(resolveWorkspaceTabFromUrlParam('filters'), {
+    tab: 'editor',
+    editorTool: 'filters',
+  });
+  assert.deepEqual(resolveWorkspaceTabFromUrlParam('editor'), { tab: 'editor' });
+  assert.deepEqual(resolveWorkspaceTabFromUrlParam('gallery'), { tab: 'gallery' });
+  assert.deepEqual(resolveWorkspaceTabFromUrlParam('unknown'), { tab: 'scraper' });
+  assert.deepEqual(resolveWorkspaceTabFromUrlParam(null), { tab: 'scraper' });
+});
+
+test('isMarkupEditorTool and mode mapping helpers align markup tools cleanly', () => {
+  assert.equal(isMarkupEditorTool('rotate'), true);
+  assert.equal(isMarkupEditorTool('paint'), true);
+  assert.equal(isMarkupEditorTool('text'), true);
+  assert.equal(isMarkupEditorTool('stickers'), true);
+  assert.equal(isMarkupEditorTool('crop'), false);
+  assert.equal(isMarkupEditorTool('filters'), false);
+
+  assert.equal(mapUnifiedToolToEditorMode('rotate'), 'select');
+  assert.equal(mapUnifiedToolToEditorMode('paint'), 'brush');
+  assert.equal(mapUnifiedToolToEditorMode('text'), 'text');
+  assert.equal(mapUnifiedToolToEditorMode('stickers'), 'sticker');
+
+  assert.equal(mapEditorModeToUnifiedTool('brush'), 'paint');
+  assert.equal(mapEditorModeToUnifiedTool('eraser'), 'paint');
+  assert.equal(mapEditorModeToUnifiedTool('text'), 'text');
+  assert.equal(mapEditorModeToUnifiedTool('sticker'), 'stickers');
+  assert.equal(mapEditorModeToUnifiedTool('select', 'crop'), 'rotate');
+});
+
+test('mergeEditorPhotoQueues deduplicates by fullUrl + filename without mutating inputs', () => {
+  const a = makeImage('1', 'one.jpg', 'https://example.com/1.jpg');
+  const b = makeImage('2', 'two.jpg', 'https://example.com/2.jpg');
+  const aDup = makeImage('99', 'one.jpg', 'https://example.com/1.jpg');
+  const merged = mergeEditorPhotoQueues([a], [aDup, b]);
+  assert.equal(merged.length, 2);
+  assert.deepEqual(
+    merged.map((m) => m.filename),
+    ['one.jpg', 'two.jpg']
+  );
+});

@@ -8,8 +8,7 @@
 import React from 'react';
 import {
   ArrowUpRight,
-  Wand2,
-  Crop,
+  SlidersHorizontal,
   Film,
   Instagram,
   Terminal,
@@ -17,7 +16,6 @@ import {
   Users,
   ScanFace,
   Images,
-  Pencil,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import prismShowcaseImg from '../assets/images/bento_prism_grading_1795633735516.jpg';
@@ -115,37 +113,21 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
                 01. Optics, Grading &amp; Geometry
               </div>
               <h3 className="font-display text-lg font-bold text-[#0F141F] dark:text-[#F3F6FA] mt-1 tracking-tight">
-                Filter Grading, AR Lenses &amp; Batch Crop
+                Photo Editor, Filters &amp; Batch Crop
               </h3>
               <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
-                Non-destructive exposure, tone curves, film grain, face-anchored lenses, and exact aspect-ratio cropping rendered cleanly at full resolution.
+                Non-destructive exposure, color filters, face-aware AR lenses, rotate, paint, text, stickers, and exact aspect-ratio cropping all inside one editor.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => onSelectTab('filters')}
+                onClick={() => onSelectTab('editor')}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0F141F] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-[#0F141F] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
               >
-                <Wand2 className="w-3.5 h-3.5" />
-                <span>Open Filter &amp; Lenses</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectTab('crop')}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <Crop className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>Crop &amp; Resize</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectTab('editor')}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>Image Editor</span>
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Open Photo Editor</span>
               </button>
             </div>
           </div>

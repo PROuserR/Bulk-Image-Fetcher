@@ -1,0 +1,461 @@
+'use client';
+
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import {
+  Brush,
+  Crop,
+  ImagePlus,
+  RotateCw,
+  SlidersHorizontal,
+  Sparkles,
+  Sticker,
+  Trash2,
+  Type,
+  Wand2,
+} from 'lucide-react';
+import {
+  UNIFIED_EDITOR_TOOLS,
+  UnifiedEditorTool,
+  isMarkupEditorTool,
+  mapEditorModeToUnifiedTool,
+  mapUnifiedToolToEditorMode,
+} from '../utils/unifiedEditorLogic';
+import type { EditorToolMode } from '../utils/imageEditorLogic';
+import { ScrapedImage, classifyResolution } from '../utils/scraperLogic';
+
+const ImageEditorStudio = dynamic(
+  () => import('./ImageEditorStudio').then((m) => m.ImageEditorStudio),
+  { ssr: false }
+);
+
+const CropResizeStudio = dynamic(
+  () => import('./CropResizeStudio').then((m) => m.CropResizeStudio),
+  { ssr: false }
+);
+
+const FilterStudio = dynamic(
+  () => import('./FilterStudio').then((m) => m.FilterStudio),
+  { ssr: false }
+);
+
+const TOOL_ICONS: Record<UnifiedEditorTool, React.FC<{ className?: string }>> = {
+  rotate: RotateCw,
+  paint: Brush,
+  text: Type,
+  stickers: Sticker,
+  crop: Crop,
+  filters: Wand2,
+};
+
+const UNIFIED_SAMPLE_PORTRAITS: ScrapedImage[] = [1, 2, 3, 4, 5, 6].map((num) => ({
+  id: `unified_sample_${num}`,
+  thumbnailUrl: `/samples/humans/random_00${num}.jpg`,
+  fullUrl: `/samples/humans/random_00${num}.jpg`,
+  filename: `studio_sample_00${num}.jpg`,
+  format: 'jpg',
+  width: 1000,
+  height: 1200,
+  isUnshrunk: false,
+  unshrinkMethod: 'Studio Sample',
+  resolutionTier: 'hd',
+  altText: `Studio Portrait 00${num}`,
+}));
+
+function probeImageSize(url: string): Promise<{ width: number; height: number }> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () =>
+      resolve({
+        width: Math.max(1, img.naturalWidth || img.width || 1200),
+        height: Math.max(1, img.naturalHeight || img.height || 900),
+      });
+    img.onerror = () => resolve({ width: 1200, height: 900 });
+    img.src = url;
+  });
+}
+
+interface UnifiedPhotoEditorProps {
+  seededScrapedImages?: ScrapedImage[];
+  seededSourceUrl?: string;
+  requestedTool?: UnifiedEditorTool | null;
+  onClearRequestedTool?: () => void;
+  onClearSeeded?: () => void;
+  onNotify?: (message: string) => void;
+  onStageInTray?: (targets: ScrapedImage[]) => void;
+}
+
+export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
+  seededScrapedImages = [],
+  seededSourceUrl = '',
+  requestedTool = null,
+  onClearRequestedTool,
+  onClearSeeded,
+  onNotify,
+  onStageInTray,
+}) => {
+  const [activeTool, setActiveTool] = useState<UnifiedEditorTool>(requestedTool ?? 'rotate');
+  const [visitedEngines, setVisitedEngines] = useState<{
+    markup: boolean;
+    crop: boolean;
+    filters: boolean;
+  }>(() => ({
+    markup: (requestedTool ?? 'rotate') !== 'crop' && (requestedTool ?? 'rotate') !== 'filters',
+    crop: requestedTool === 'crop',
+    filters: requestedTool === 'filters',
+  }));
+
+  const [sharedImages, setSharedImages] = useState<ScrapedImage[]>([]);
+  const [markupSeed, setMarkupSeed] = useState<ScrapedImage[]>([]);
+  const [cropSeed, setCropSeed] = useState<ScrapedImage[]>([]);
+  const [filterSeed, setFilterSeed] = useState<ScrapedImage[]>([]);
+  const [hasLoadedEngines, setHasLoadedEngines] = useState<{
+    markup: boolean;
+    crop: boolean;
+    filters: boolean;
+  }>({
+    markup: false,
+    crop: false,
+    filters: false,
+  });
+  const [markupSubMode, setMarkupSubMode] = useState<EditorToolMode>('select');
+  const [resetEpoch, setResetEpoch] = useState<number>(0);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const revokableUrlsRef = useRef<string[]>([]);
+  const onClearSeededRef = useRef(onClearSeeded);
+  const onClearRequestedToolRef = useRef(onClearRequestedTool);
+
+  useEffect(() => {
+    onClearSeededRef.current = onClearSeeded;
+  }, [onClearSeeded]);
+
+  useEffect(() => {
+    onClearRequestedToolRef.current = onClearRequestedTool;
+  }, [onClearRequestedTool]);
+
+  useEffect(() => {
+    return () => {
+      for (const u of revokableUrlsRef.current) {
+        try {
+          URL.revokeObjectURL(u);
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
+  // Respond to external tool focus requests (e.g., ?tab=crop or ?tab=filters legacy links)
+  useEffect(() => {
+    if (!requestedTool) return;
+    setActiveTool(requestedTool);
+    if (isMarkupEditorTool(requestedTool)) {
+      setMarkupSubMode(mapUnifiedToolToEditorMode(requestedTool));
+      setVisitedEngines((prev) => ({ ...prev, markup: true }));
+    } else if (requestedTool === 'crop') {
+      setVisitedEngines((prev) => ({ ...prev, crop: true }));
+    } else if (requestedTool === 'filters') {
+      setVisitedEngines((prev) => ({ ...prev, filters: true }));
+    }
+    onClearRequestedToolRef.current?.();
+  }, [requestedTool]);
+
+  // Seed all 3 tools when images arrive from Gallery, Lightbox, Capture, Working Tray, or AI Gen
+  useEffect(() => {
+    if (!seededScrapedImages || seededScrapedImages.length === 0) return;
+    setSharedImages(seededScrapedImages);
+    setMarkupSeed(seededScrapedImages);
+    setCropSeed(seededScrapedImages);
+    setFilterSeed(seededScrapedImages);
+    setHasLoadedEngines({ markup: true, crop: true, filters: true });
+    onClearSeededRef.current?.();
+  }, [seededScrapedImages]);
+
+  const handleSelectTool = (tool: UnifiedEditorTool) => {
+    setActiveTool(tool);
+    if (isMarkupEditorTool(tool)) {
+      setMarkupSubMode(mapUnifiedToolToEditorMode(tool));
+      setVisitedEngines((prev) => ({ ...prev, markup: true }));
+      if (!hasLoadedEngines.markup && sharedImages.length > 0) {
+        setMarkupSeed(sharedImages);
+        setHasLoadedEngines((prev) => ({ ...prev, markup: true }));
+      }
+    } else if (tool === 'crop') {
+      setVisitedEngines((prev) => ({ ...prev, crop: true }));
+      if (!hasLoadedEngines.crop && sharedImages.length > 0) {
+        setCropSeed(sharedImages);
+        setHasLoadedEngines((prev) => ({ ...prev, crop: true }));
+      }
+    } else if (tool === 'filters') {
+      setVisitedEngines((prev) => ({ ...prev, filters: true }));
+      if (!hasLoadedEngines.filters && sharedImages.length > 0) {
+        setFilterSeed(sharedImages);
+        setHasLoadedEngines((prev) => ({ ...prev, filters: true }));
+      }
+    }
+  };
+
+  const applyQueueToAllTools = useCallback((loaded: ScrapedImage[], notice: string) => {
+    setSharedImages(loaded);
+    setMarkupSeed(loaded);
+    setCropSeed(loaded);
+    setFilterSeed(loaded);
+    setHasLoadedEngines({ markup: true, crop: true, filters: true });
+    onNotify?.(notice);
+  }, [onNotify]);
+
+  const handleOpenLocalPhotos = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList).filter((f) => {
+      if (f.type && f.type.startsWith('image/')) return true;
+      return /\.(jpe?g|png|webp|gif|bmp|avif|svg)$/i.test(f.name);
+    });
+    if (files.length === 0) {
+      onNotify?.('Select PNG, JPEG, WebP, or SVG image files.');
+      return;
+    }
+
+    const stamp = Date.now();
+    const loaded: ScrapedImage[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const objUrl = URL.createObjectURL(file);
+      revokableUrlsRef.current.push(objUrl);
+      const dims = await probeImageSize(objUrl);
+      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+      loaded.push({
+        id: `ue_${stamp}_${i}`,
+        thumbnailUrl: objUrl,
+        fullUrl: objUrl,
+        filename: file.name,
+        format: ext === 'jpeg' ? 'jpg' : (ext as ScrapedImage['format']),
+        width: dims.width,
+        height: dims.height,
+        isUnshrunk: false,
+        unshrinkMethod: 'Photo Editor',
+        resolutionTier: classifyResolution(dims.width, dims.height),
+        altText: file.name,
+      });
+    }
+
+    applyQueueToAllTools(
+      loaded,
+      `Loaded ${loaded.length} photo${loaded.length === 1 ? '' : 's'} into Photo Editor.`
+    );
+  };
+
+  const handleLoadSamplePhotos = () => {
+    const stamp = Date.now();
+    const fresh = UNIFIED_SAMPLE_PORTRAITS.map((item, idx) => ({
+      ...item,
+      id: `unified_sample_${stamp}_${idx}`,
+    }));
+    applyQueueToAllTools(fresh, 'Loaded 6 studio portraits across all editing tools.');
+  };
+
+  const handleClearAll = () => {
+    setSharedImages([]);
+    setMarkupSeed([]);
+    setCropSeed([]);
+    setFilterSeed([]);
+    setHasLoadedEngines({ markup: false, crop: false, filters: false });
+    setResetEpoch((n) => n + 1);
+    onNotify?.('Cleared Photo Editor queue.');
+  };
+
+  const handleEngineItemsReady = useCallback(
+    (engine: 'markup' | 'crop' | 'filters', items: ScrapedImage[]) => {
+      if (items.length === 0) return;
+      setSharedImages(items);
+      setHasLoadedEngines((prev) => ({ ...prev, [engine]: true }));
+    },
+    []
+  );
+
+  const activeEngine = isMarkupEditorTool(activeTool)
+    ? 'markup'
+    : activeTool === 'crop'
+      ? 'crop'
+      : 'filters';
+
+  const activeToolMeta =
+    UNIFIED_EDITOR_TOOLS.find((t) => t.id === activeTool) ?? UNIFIED_EDITOR_TOOLS[0];
+
+  return (
+    <section aria-label="Unified Photo Editor Studio" className="space-y-4">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        onChange={(e) => {
+          if (e.target.files?.length) void handleOpenLocalPhotos(e.target.files);
+          e.target.value = '';
+        }}
+        className="sr-only"
+      />
+
+      {/* Unified Top Studio Header + Gallery-Style Editing Tool Bar */}
+      <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <SlidersHorizontal className="w-4 h-4" />
+              </span>
+              <h1 className="font-display text-lg sm:text-xl font-bold text-[#0F141F] dark:text-[#F3F6FA] tracking-tight">
+                Photo Editor
+              </h1>
+              {sharedImages.length > 0 && (
+                <span className="px-2 py-0.5 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 font-mono text-[11px] font-semibold tabular-nums">
+                  {sharedImages.length} photo{sharedImages.length === 1 ? '' : 's'}
+                </span>
+              )}
+            </div>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+              {activeToolMeta.description}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <ImagePlus className="w-3.5 h-3.5" />
+              <span>{sharedImages.length > 0 ? 'Open New Photos' : 'Open Photos'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLoadSamplePhotos}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Load Sample Photos</span>
+            </button>
+
+            {sharedImages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearAll}
+                aria-label="Clear Photo Editor Queue"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-500 hover:text-red-500 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Clear</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Conventional Gallery Tool Selector Bar */}
+        <div
+          role="tablist"
+          aria-label="Photo Editing Tools"
+          className="pt-3 border-t border-[#DCE1EB]/80 dark:border-white/[0.08] flex flex-wrap items-center gap-1.5"
+        >
+          {UNIFIED_EDITOR_TOOLS.map((tool) => {
+            const Icon = TOOL_ICONS[tool.id];
+            const isSelected = activeTool === tool.id;
+            return (
+              <button
+                key={tool.id}
+                type="button"
+                role="tab"
+                data-testid={`editor-tool-${tool.id}`}
+                aria-selected={isSelected}
+                onClick={() => handleSelectTool(tool.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer border ${
+                  isSelected
+                    ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
+                    : 'bg-[#F4F6F9] dark:bg-white/[0.04] border-[#DCE1EB] dark:border-white/[0.08] text-slate-700 dark:text-slate-300 hover:border-blue-500/40 hover:text-[#0F141F] dark:hover:text-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{tool.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Mounted Tool Workbenches — keep per-tool edits preserved while switching tools */}
+      <div className={activeEngine === 'markup' ? 'block' : 'hidden'} hidden={activeEngine !== 'markup'}>
+        {visitedEngines.markup && (
+          <ImageEditorStudio
+            key={`markup-${resetEpoch}`}
+            embedded
+            unifiedToolHint={
+              activeTool === 'rotate' ||
+              activeTool === 'paint' ||
+              activeTool === 'text' ||
+              activeTool === 'stickers'
+                ? activeTool
+                : 'rotate'
+            }
+            seededScrapedImages={markupSeed}
+            seededSourceUrl={seededSourceUrl}
+            onClearSeeded={() => setMarkupSeed([])}
+            onNotify={onNotify}
+            externalToolMode={markupSubMode}
+            onExternalToolModeChange={(mode) => {
+              setMarkupSubMode(mode);
+              setActiveTool((curr) =>
+                isMarkupEditorTool(curr) ? mapEditorModeToUnifiedTool(mode, curr) : curr
+              );
+            }}
+            onItemsReady={(items) => handleEngineItemsReady('markup', items)}
+            onSendToCropResize={(targets) => {
+              setCropSeed(targets);
+              setHasLoadedEngines((prev) => ({ ...prev, crop: true }));
+              setVisitedEngines((prev) => ({ ...prev, crop: true }));
+              setActiveTool('crop');
+            }}
+            onSendToFilterStudio={(targets) => {
+              setFilterSeed(targets);
+              setHasLoadedEngines((prev) => ({ ...prev, filters: true }));
+              setVisitedEngines((prev) => ({ ...prev, filters: true }));
+              setActiveTool('filters');
+            }}
+            onStageInTray={onStageInTray}
+          />
+        )}
+      </div>
+
+      <div className={activeEngine === 'crop' ? 'block' : 'hidden'} hidden={activeEngine !== 'crop'}>
+        {visitedEngines.crop && (
+          <CropResizeStudio
+            key={`crop-${resetEpoch}`}
+            embedded
+            seededScrapedImages={cropSeed}
+            seededSourceUrl={seededSourceUrl}
+            onClearSeeded={() => setCropSeed([])}
+            onNotify={onNotify}
+            onItemsReady={(items) => handleEngineItemsReady('crop', items)}
+          />
+        )}
+      </div>
+
+      <div className={activeEngine === 'filters' ? 'block' : 'hidden'} hidden={activeEngine !== 'filters'}>
+        {visitedEngines.filters && (
+          <FilterStudio
+            key={`filters-${resetEpoch}`}
+            embedded
+            seededScrapedImages={filterSeed}
+            seededSourceUrl={seededSourceUrl}
+            onClearSeeded={() => setFilterSeed([])}
+            onNotify={onNotify}
+            onItemsReady={(items) => handleEngineItemsReady('filters', items)}
+          />
+        )}
+      </div>
+    </section>
+  );
+};

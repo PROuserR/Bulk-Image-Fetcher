@@ -51,7 +51,7 @@ import {
   formatBytesCompact,
 } from '../utils/imageTransformLogic';
 import { triggerBlobDownload } from '../utils/downloader';
-import { ScrapedImage } from '../utils/scraperLogic';
+import { ScrapedImage, classifyResolution } from '../utils/scraperLogic';
 import { resolveSeededPreviewUrl } from '../utils/folderGalleryLogic';
 import {
   BATCH_EXPORT_PRESETS_EVENT,
@@ -76,6 +76,8 @@ interface FilterStudioProps {
   seededSourceUrl?: string;
   onClearSeeded?: () => void;
   onNotify?: (message: string) => void;
+  embedded?: boolean;
+  onItemsReady?: (items: ScrapedImage[]) => void;
 }
 
 type InspectorTabId = 'adjustments' | 'lenses' | 'export';
@@ -124,6 +126,8 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
   seededSourceUrl = '',
   onClearSeeded,
   onNotify,
+  embedded = false,
+  onItemsReady,
 }) => {
   const [items, setItems] = useState<FilterStudioItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -175,10 +179,15 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const revokableUrlsRef = useRef<string[]>([]);
   const onClearSeededRef = useRef(onClearSeeded);
+  const onItemsReadyRef = useRef(onItemsReady);
 
   useEffect(() => {
     onClearSeededRef.current = onClearSeeded;
   }, [onClearSeeded]);
+
+  useEffect(() => {
+    onItemsReadyRef.current = onItemsReady;
+  }, [onItemsReady]);
 
   useEffect(() => {
     return () => {
@@ -387,6 +396,21 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
       if (!append || !activeId) {
         setActiveId(next[0].id);
       }
+      onItemsReadyRef.current?.(
+        next.map((it) => ({
+          id: it.id,
+          thumbnailUrl: it.previewUrl,
+          fullUrl: it.previewUrl,
+          filename: it.filename,
+          format: 'jpg',
+          width: it.width,
+          height: it.height,
+          isUnshrunk: false,
+          unshrinkMethod: 'Filter Studio',
+          resolutionTier: classifyResolution(it.width, it.height),
+          altText: it.filename,
+        }))
+      );
       return next;
     });
     setStatusMsg(`Loaded ${loaded.length} image${loaded.length === 1 ? '' : 's'} into Filter Studio.`);
@@ -412,6 +436,21 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
       setItems(loaded);
       setActiveId(loaded[0].id);
       setStatusMsg(`Loaded ${loaded.length} sample portraits ready for filters & AR lenses.`);
+      onItemsReadyRef.current?.(
+        loaded.map((it) => ({
+          id: it.id,
+          thumbnailUrl: it.previewUrl,
+          fullUrl: it.previewUrl,
+          filename: it.filename,
+          format: 'jpg',
+          width: it.width,
+          height: it.height,
+          isUnshrunk: false,
+          unshrinkMethod: 'Sample Portrait',
+          resolutionTier: classifyResolution(it.width, it.height),
+          altText: it.filename,
+        }))
+      );
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load sample portraits.');
     } finally {
@@ -702,69 +741,71 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
         }}
       />
 
-      {/* Top Intake & Studio Header */}
-      <section
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!isDraggingFiles) setIsDraggingFiles(true);
-        }}
-        onDragLeave={() => setIsDraggingFiles(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setIsDraggingFiles(false);
-          if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-            ingestFiles(e.dataTransfer.files, false);
-          }
-        }}
-        className={`bg-white dark:bg-[#111318] border rounded-2xl p-6 sm:p-8 transition-colors ${
-          isDraggingFiles
-            ? 'border-blue-600 ring-2 ring-blue-600/20'
-            : 'border-zinc-200 dark:border-zinc-800'
-        }`}
-      >
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-          <div className="max-w-2xl">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-zinc-50 tracking-tight leading-[1.15] [text-wrap:balance]">
-              Color grade adjustments &amp; Snapchat-inspired AR lenses.
-            </h1>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mt-2">
-              Tune exposure, contrast, brightness, grayscale, sepia, warmth, sharpen, and film grain alongside interactive face-aware AR lenses and optical effects directly in your browser.
-            </p>
+      {/* Top Intake & Studio Header (compact/hidden when embedded in Unified Photo Editor) */}
+      {!embedded && (
+        <section
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!isDraggingFiles) setIsDraggingFiles(true);
+          }}
+          onDragLeave={() => setIsDraggingFiles(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDraggingFiles(false);
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+              ingestFiles(e.dataTransfer.files, false);
+            }
+          }}
+          className={`bg-white dark:bg-[#111318] border rounded-2xl p-6 sm:p-8 transition-colors ${
+            isDraggingFiles
+              ? 'border-blue-600 ring-2 ring-blue-600/20'
+              : 'border-zinc-200 dark:border-zinc-800'
+          }`}
+        >
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+            <div className="max-w-2xl">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-zinc-50 tracking-tight leading-[1.15] [text-wrap:balance]">
+                Color grade adjustments &amp; Snapchat-inspired AR lenses.
+              </h1>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mt-2">
+                Tune exposure, contrast, brightness, grayscale, sepia, warmth, sharpen, and film grain alongside interactive face-aware AR lenses and optical effects directly in your browser.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isLoadingFiles}
+                className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <ImagePlus className="w-4 h-4 shrink-0" />
+                <span>{items.length > 0 ? 'Add Images' : 'Select Images'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => folderInputRef.current?.click()}
+                disabled={isLoadingFiles}
+                className="flex items-center gap-2 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <FolderOpen className="w-4 h-4 shrink-0 text-zinc-500" />
+                <span>Open Folder</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLoadSamplePortraits}
+                disabled={isLoadingFiles}
+                className="flex items-center gap-1.5 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500/60 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span>Load 6 Sample Portraits</span>
+              </button>
+            </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isLoadingFiles}
-              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <ImagePlus className="w-4 h-4 shrink-0" />
-              <span>{items.length > 0 ? 'Add Images' : 'Select Images'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => folderInputRef.current?.click()}
-              disabled={isLoadingFiles}
-              className="flex items-center gap-2 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <FolderOpen className="w-4 h-4 shrink-0 text-zinc-500" />
-              <span>Open Folder</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLoadSamplePortraits}
-              disabled={isLoadingFiles}
-              className="flex items-center gap-1.5 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500/60 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span>Load 6 Sample Portraits</span>
-            </button>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Inline Feedback */}
       {errorMsg && (

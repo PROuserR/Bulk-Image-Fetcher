@@ -22,8 +22,7 @@ import {
   Star,
   ZoomIn,
   ZoomOut,
-  Crop,
-  Wand2,
+  SlidersHorizontal,
   Film,
   Maximize,
   Minimize,
@@ -32,7 +31,6 @@ import {
   ScanFace,
   RotateCw,
   Loader2,
-  Pencil,
 } from 'lucide-react';
 import {
   FolderGalleryItem,
@@ -87,9 +85,7 @@ import studioLensImg from '../assets/images/studio_bento_lens_1795110057979.jpg'
 
 interface FolderGalleryStudioProps {
   onNotify?: (msg: string) => void;
-  onSendToCropResize?: (images: ScrapedImage[]) => void;
   onSendToImageEditor?: (images: ScrapedImage[]) => void;
-  onSendToFilterStudio?: (images: ScrapedImage[]) => void;
   onSendToGifMaker?: (images: ScrapedImage[]) => void;
   onSendToHumanClassifier?: (images: ScrapedImage[]) => void;
   onSendToGemmaCaptioner?: (images: ScrapedImage[]) => void;
@@ -277,9 +273,7 @@ function toScrapedImages(items: FolderGalleryItem[]): ScrapedImage[] {
 
 export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   onNotify,
-  onSendToCropResize,
   onSendToImageEditor,
-  onSendToFilterStudio,
   onSendToGifMaker,
   onSendToHumanClassifier,
   onSendToGemmaCaptioner,
@@ -1393,18 +1387,6 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                   </button>
                 )}
 
-                {onSendToCropResize && (
-                  <button
-                    type="button"
-                    onClick={() => onSendToCropResize(toScrapedImages(actionTargets))}
-                    disabled={actionTargets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-                  >
-                    <Crop className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>Crop &amp; Resize</span>
-                  </button>
-                )}
-
                 {onSendToImageEditor && (
                   <button
                     type="button"
@@ -1412,20 +1394,8 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     disabled={actionTargets.length === 0}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
-                    <Pencil className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>Editor</span>
-                  </button>
-                )}
-
-                {onSendToFilterStudio && (
-                  <button
-                    type="button"
-                    onClick={() => onSendToFilterStudio(toScrapedImages(actionTargets))}
-                    disabled={actionTargets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
-                  >
-                    <Wand2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>Filters</span>
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Edit Photo</span>
                   </button>
                 )}
 
@@ -1690,14 +1660,8 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
         onSelectItem={(next) => setLightboxItemId(next.id)}
         onToggleStar={handleToggleStar}
         onRotateItem={handleRotateItem}
-        onSendToCropResize={
-          onSendToCropResize ? (it) => onSendToCropResize(toScrapedImages([it])) : undefined
-        }
         onSendToImageEditor={
           onSendToImageEditor ? (it) => onSendToImageEditor(toScrapedImages([it])) : undefined
-        }
-        onSendToFilterStudio={
-          onSendToFilterStudio ? (it) => onSendToFilterStudio(toScrapedImages([it])) : undefined
         }
         onSendToGifMaker={
           onSendToGifMaker ? (it) => onSendToGifMaker(toScrapedImages([it])) : undefined

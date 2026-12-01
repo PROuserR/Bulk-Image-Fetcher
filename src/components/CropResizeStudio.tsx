@@ -42,7 +42,7 @@ import {
 } from '../utils/browserImageProcessor';
 import { triggerBlobDownload } from '../utils/downloader';
 import { fetchApiJson } from '../utils/safeFetchJson';
-import { ScrapedImage } from '../utils/scraperLogic';
+import { ScrapedImage, classifyResolution } from '../utils/scraperLogic';
 import { resolveSeededPreviewUrl } from '../utils/folderGalleryLogic';
 import {
   BATCH_EXPORT_PRESETS_EVENT,
@@ -73,6 +73,8 @@ interface CropResizeStudioProps {
   seededSourceUrl?: string;
   onClearSeeded?: () => void;
   onNotify?: (message: string) => void;
+  embedded?: boolean;
+  onItemsReady?: (items: ScrapedImage[]) => void;
 }
 
 type IntakeMode = 'browser' | 'disk';
@@ -104,6 +106,8 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
   seededSourceUrl = '',
   onClearSeeded,
   onNotify,
+  embedded = false,
+  onItemsReady,
 }) => {
   const [intakeMode, setIntakeMode] = useState<IntakeMode>('browser');
   const [items, setItems] = useState<StudioDirectoryItem[]>([]);
@@ -165,10 +169,15 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const revokableUrlsRef = useRef<string[]>([]);
   const onClearSeededRef = useRef(onClearSeeded);
+  const onItemsReadyRef = useRef(onItemsReady);
 
   useEffect(() => {
     onClearSeededRef.current = onClearSeeded;
   }, [onClearSeeded]);
+
+  useEffect(() => {
+    onItemsReadyRef.current = onItemsReady;
+  }, [onItemsReady]);
 
   useEffect(() => {
     return () => {
@@ -247,8 +256,16 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
     setIntakeMode('browser');
     setItems(immediateItems);
     setActiveId(immediateItems[0].id);
-    setFolderLabel(`Scraped Selection (${immediateItems.length} images)`);
-    setStatusMsg(`Loaded ${immediateItems.length} images from Scraper Studio into Crop & Resize.`);
+    setFolderLabel(
+      embedded
+        ? `Photo Editor Queue (${immediateItems.length})`
+        : `Scraped Selection (${immediateItems.length} images)`
+    );
+    setStatusMsg(
+      embedded
+        ? `Loaded ${immediateItems.length} photo${immediateItems.length === 1 ? '' : 's'} into Crop & Resize.`
+        : `Loaded ${immediateItems.length} images from Scraper Studio into Crop & Resize.`
+    );
     onClearSeededRef.current?.();
 
     // Non-blocking background decode to refine exact natural dimensions without stalling UI handoff
@@ -366,6 +383,21 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
       if (!append || !activeId) {
         setActiveId(next[0].id);
       }
+      onItemsReadyRef.current?.(
+        next.map((it) => ({
+          id: it.id,
+          thumbnailUrl: it.previewUrl,
+          fullUrl: it.previewUrl,
+          filename: it.filename,
+          format: it.format === 'jpeg' ? 'jpg' : (it.format as ScrapedImage['format']),
+          width: it.width,
+          height: it.height,
+          isUnshrunk: false,
+          unshrinkMethod: 'Crop & Resize',
+          resolutionTier: classifyResolution(it.width, it.height),
+          altText: it.filename,
+        }))
+      );
       return next;
     });
 
@@ -414,6 +446,21 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
       setActiveId(loaded[0]?.id || null);
       setFolderLabel('sample_studio_directory');
       setStatusMsg(`Loaded ${loaded.length} sample directory plates across 4 subfolders.`);
+      onItemsReadyRef.current?.(
+        loaded.map((it) => ({
+          id: it.id,
+          thumbnailUrl: it.previewUrl,
+          fullUrl: it.previewUrl,
+          filename: it.filename,
+          format: it.format === 'jpeg' ? 'jpg' : (it.format as ScrapedImage['format']),
+          width: it.width,
+          height: it.height,
+          isUnshrunk: false,
+          unshrinkMethod: 'Sample Directory',
+          resolutionTier: classifyResolution(it.width, it.height),
+          altText: it.filename,
+        }))
+      );
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to generate sample directory.');
     } finally {
@@ -491,6 +538,21 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
         setDiskOutputDir(`${data.resolvedRoot.replace(/\/+$/, '')}/output_cropped_resized`);
       }
       setStatusMsg(`Scanned ${loaded.length} images from ${data.resolvedRoot}.`);
+      onItemsReadyRef.current?.(
+        loaded.map((it) => ({
+          id: it.id,
+          thumbnailUrl: it.previewUrl,
+          fullUrl: it.previewUrl,
+          filename: it.filename,
+          format: it.format === 'jpeg' ? 'jpg' : (it.format as ScrapedImage['format']),
+          width: it.width,
+          height: it.height,
+          isUnshrunk: false,
+          unshrinkMethod: 'Disk Directory',
+          resolutionTier: classifyResolution(it.width, it.height),
+          altText: it.filename,
+        }))
+      );
     } catch (err: any) {
       setErrorMsg(err?.message || 'Directory scan failed.');
     } finally {
@@ -907,21 +969,33 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
             ingestFileList(e.dataTransfer.files, 'Dropped Files', false);
           }
         }}
-        className={`bg-white dark:bg-[#111318] border rounded-2xl p-6 sm:p-8 transition-colors ${
+        className={`bg-white dark:bg-[#111318] border rounded-2xl ${
+          embedded ? 'p-4' : 'p-6 sm:p-8'
+        } transition-colors ${
           isDraggingFiles
             ? 'border-blue-600 ring-2 ring-blue-600/20'
             : 'border-zinc-200 dark:border-zinc-800'
         }`}
       >
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-6">
-          <div className="max-w-2xl">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-zinc-50 tracking-tight leading-[1.15] [text-wrap:balance]">
-              Crop &amp; resize images across an entire directory.
-            </h1>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mt-2">
-              Open a local folder or scan a directory path on disk, frame interactive aspect crops, apply exact or proportional batch dimensions, and preserve subfolder structure on export.
-            </p>
-          </div>
+        <div
+          className={`flex flex-col lg:flex-row lg:items-end justify-between gap-4 ${
+            embedded ? 'mb-3.5' : 'mb-6'
+          }`}
+        >
+          {!embedded ? (
+            <div className="max-w-2xl">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-zinc-50 tracking-tight leading-[1.15] [text-wrap:balance]">
+                Crop &amp; resize images across an entire directory.
+              </h1>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mt-2">
+                Open a local folder or scan a directory path on disk, frame interactive aspect crops, apply exact or proportional batch dimensions, and preserve subfolder structure on export.
+              </p>
+            </div>
+          ) : (
+            <div className="text-xs sm:text-sm font-medium text-zinc-600 dark:text-zinc-400">
+              Frame aspect crops interactively or scan a local disk directory for batch resizing.
+            </div>
+          )}
 
           <div
             role="tablist"
@@ -979,7 +1053,11 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                 type="button"
                 onClick={() => folderInputRef.current?.click()}
                 disabled={isLoadingFiles}
-                className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className={`flex items-center gap-2 px-4 py-2.5 disabled:opacity-50 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  embedded
+                    ? 'bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200'
+                    : 'bg-blue-600 hover:bg-blue-700 text-white'
+                }`}
               >
                 <FolderOpen className="w-4 h-4 shrink-0" />
                 <span>Open Folder</span>
@@ -995,15 +1073,17 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                 <span>{items.length > 0 ? 'Add Images' : 'Select Files'}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={handleLoadSampleFolder}
-                disabled={isLoadingFiles}
-                className="flex items-center gap-1.5 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500/60 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span>Load Sample Folder</span>
-              </button>
+              {!embedded && (
+                <button
+                  type="button"
+                  onClick={handleLoadSampleFolder}
+                  disabled={isLoadingFiles}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500/60 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>Load Sample Folder</span>
+                </button>
+              )}
             </div>
 
             <div className="text-xs text-zinc-500 dark:text-zinc-400 font-mono tabular-nums">

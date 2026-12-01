@@ -21,9 +21,7 @@ import {
 } from './components/NestedGalleryQueue';
 import { GalleryView } from './components/GalleryView';
 import { FolderGalleryStudio } from './components/FolderGalleryStudio';
-import { CropResizeStudio } from './components/CropResizeStudio';
-import { ImageEditorStudio } from './components/ImageEditorStudio';
-import { FilterStudio } from './components/FilterStudio';
+import { UnifiedPhotoEditor } from './components/UnifiedPhotoEditor';
 import { GifMakerStudio } from './components/GifMakerStudio';
 import { HumanClassifierStudio } from './components/HumanClassifierStudio';
 import { GemmaStudio } from './components/GemmaStudio';
@@ -94,6 +92,10 @@ import {
   getActiveExportPreset,
 } from './utils/batchExportPresets';
 import { buildOutputFilename } from './utils/imageTransformLogic';
+import {
+  resolveWorkspaceTabFromUrlParam,
+  type UnifiedEditorTool,
+} from './utils/unifiedEditorLogic';
 
 const PAUSED_DIRECT_STORAGE_KEY = 'fullres_paused_direct_v1';
 const PAUSED_ARCHIVE_STORAGE_KEY = 'fullres_paused_archive_v1';
@@ -125,9 +127,9 @@ export default function App() {
   const [visitedTabs, setVisitedTabs] = useState<Set<WorkspaceTabId>>(() => new Set(['scraper']));
   const [hasOpenedCommandPalette, setHasOpenedCommandPalette] = useState<boolean>(false);
   const [trayImages, setTrayImages] = useState<ScrapedImage[]>([]);
-  const [cropSeedImages, setCropSeedImages] = useState<ScrapedImage[]>([]);
   const [editorSeedImages, setEditorSeedImages] = useState<ScrapedImage[]>([]);
-  const [filterSeedImages, setFilterSeedImages] = useState<ScrapedImage[]>([]);
+  const [editorRequestedTool, setEditorRequestedTool] = useState<UnifiedEditorTool | null>(null);
+  const handleClearEditorRequestedTool = useCallback(() => setEditorRequestedTool(null), []);
   const [gifSeedImages, setGifSeedImages] = useState<ScrapedImage[]>([]);
   const [classifierSeedImages, setClassifierSeedImages] = useState<ScrapedImage[]>([]);
   const [gemmaSeedImages, setGemmaSeedImages] = useState<ScrapedImage[]>([]);
@@ -347,16 +349,8 @@ export default function App() {
     []
   );
 
-  const handleClearCropSeed = useCallback(() => {
-    setCropSeedImages([]);
-  }, []);
-
   const handleClearEditorSeed = useCallback(() => {
     setEditorSeedImages([]);
-  }, []);
-
-  const handleClearFilterSeed = useCallback(() => {
-    setFilterSeedImages([]);
   }, []);
 
   const handleClearGifSeed = useCallback(() => {
@@ -414,21 +408,13 @@ export default function App() {
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      const urlTab = params.get('tab');
-      if (
-        urlTab === 'scraper' ||
-        urlTab === 'gallery' ||
-        urlTab === 'crop' ||
-        urlTab === 'editor' ||
-        urlTab === 'filters' ||
-        urlTab === 'gif' ||
-        urlTab === 'classifier' ||
-        urlTab === 'gemma' ||
-        urlTab === 'generate' ||
-        urlTab === 'docs'
-      ) {
-        markTabVisited(urlTab);
-        setActiveTab(urlTab);
+      const resolved = resolveWorkspaceTabFromUrlParam(params.get('tab'));
+      if (resolved.tab !== 'scraper') {
+        markTabVisited(resolved.tab);
+        setActiveTab(resolved.tab);
+        if (resolved.editorTool) {
+          setEditorRequestedTool(resolved.editorTool);
+        }
       }
     } catch {
       // ignore URL parsing errors
@@ -437,22 +423,11 @@ export default function App() {
     const onPopState = () => {
       try {
         const params = new URLSearchParams(window.location.search);
-        const urlTab = params.get('tab');
-        if (
-          urlTab === 'gallery' ||
-          urlTab === 'crop' ||
-          urlTab === 'editor' ||
-          urlTab === 'filters' ||
-          urlTab === 'gif' ||
-          urlTab === 'classifier' ||
-          urlTab === 'gemma' ||
-          urlTab === 'generate' ||
-          urlTab === 'docs'
-        ) {
-          markTabVisited(urlTab);
-          setActiveTab(urlTab);
-        } else {
-          setActiveTab('scraper');
+        const resolved = resolveWorkspaceTabFromUrlParam(params.get('tab'));
+        markTabVisited(resolved.tab);
+        setActiveTab(resolved.tab);
+        if (resolved.editorTool) {
+          setEditorRequestedTool(resolved.editorTool);
         }
       } catch {
         setActiveTab('scraper');
@@ -588,19 +563,17 @@ export default function App() {
     }
   }, [theme, themeHydrated]);
 
-  // Global Cmd/Ctrl+K command palette + 1-7 studio switcher shortcuts
+  // Global Cmd/Ctrl+K command palette + 1-8 studio switcher shortcuts
   useEffect(() => {
     const tabByKey: Record<string, WorkspaceTabId> = {
       '1': 'scraper',
       '2': 'gallery',
-      '3': 'crop',
-      '4': 'editor',
-      '5': 'filters',
-      '6': 'gif',
-      '7': 'classifier',
-      '8': 'gemma',
-      '9': 'generate',
-      '0': 'docs',
+      '3': 'editor',
+      '4': 'gif',
+      '5': 'classifier',
+      '6': 'gemma',
+      '7': 'generate',
+      '8': 'docs',
     };
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -2008,17 +1981,9 @@ export default function App() {
                 setTrayImages([]);
                 showToast('Cleared Working Tray.');
               }}
-              onSendToCrop={(items) => {
-                setCropSeedImages(items);
-                handleSelectTab('crop');
-              }}
               onSendToEditor={(items) => {
                 setEditorSeedImages(items);
                 handleSelectTab('editor');
-              }}
-              onSendToFilters={(items) => {
-                setFilterSeedImages(items);
-                handleSelectTab('filters');
               }}
               onSendToGif={(items) => {
                 setGifSeedImages(items);
@@ -2157,17 +2122,9 @@ export default function App() {
                     isLoadingMorePosts={isLoadingMorePosts}
                     onLoadMorePosts={handleLoadMoreInstagramPosts}
                     totalProfilePosts={instagramContinuation?.totalProfilePosts}
-                    onSendToCropResize={(targets) => {
-                      setCropSeedImages(targets);
-                      handleSelectTab('crop');
-                    }}
                     onSendToImageEditor={(targets) => {
                       setEditorSeedImages(targets);
                       handleSelectTab('editor');
-                    }}
-                    onSendToFilterStudio={(targets) => {
-                      setFilterSeedImages(targets);
-                      handleSelectTab('filters');
                     }}
                     onSendToGifMaker={(targets) => {
                       setGifSeedImages(targets);
@@ -2208,17 +2165,9 @@ export default function App() {
                 {visitedTabs.has('gallery') && (
                   <FolderGalleryStudio
                     onNotify={showToast}
-                    onSendToCropResize={(targets) => {
-                      setCropSeedImages(targets);
-                      handleSelectTab('crop');
-                    }}
                     onSendToImageEditor={(targets) => {
                       setEditorSeedImages(targets);
                       handleSelectTab('editor');
-                    }}
-                    onSendToFilterStudio={(targets) => {
-                      setFilterSeedImages(targets);
-                      handleSelectTab('filters');
                     }}
                     onSendToGifMaker={(targets) => {
                       setGifSeedImages(targets);
@@ -2252,24 +2201,7 @@ export default function App() {
                 )}
               </div>
 
-              {/* Tab 3: Batch Directory Crop & Resize Studio */}
-              <div
-                id="tabpanel-crop"
-                role="tabpanel"
-                hidden={activeTab !== 'crop'}
-                className={activeTab === 'crop' ? 'block animate-panel-enter' : 'hidden'}
-              >
-                {visitedTabs.has('crop') && (
-                  <CropResizeStudio
-                    seededScrapedImages={cropSeedImages}
-                    seededSourceUrl={sourceUrl}
-                    onClearSeeded={handleClearCropSeed}
-                    onNotify={showToast}
-                  />
-                )}
-              </div>
-
-              {/* Tab 3b: Interactive Image Editor Studio */}
+              {/* Tab 3: Unified Photo Editor (Rotate, Paint, Text, Stickers, Crop & Filters) */}
               <div
                 id="tabpanel-editor"
                 role="tabpanel"
@@ -2277,15 +2209,13 @@ export default function App() {
                 className={activeTab === 'editor' ? 'block animate-panel-enter' : 'hidden'}
               >
                 {visitedTabs.has('editor') && (
-                  <ImageEditorStudio
+                  <UnifiedPhotoEditor
                     seededScrapedImages={editorSeedImages}
                     seededSourceUrl={sourceUrl}
+                    requestedTool={editorRequestedTool}
+                    onClearRequestedTool={handleClearEditorRequestedTool}
                     onClearSeeded={handleClearEditorSeed}
                     onNotify={showToast}
-                    onSendToFilterStudio={(targets) => {
-                      setFilterSeedImages(targets);
-                      handleSelectTab('filters');
-                    }}
                     onStageInTray={(targets) => {
                       if (!targets.length) return;
                       setTrayImages((prev) => {
@@ -2298,23 +2228,6 @@ export default function App() {
                       });
                       showToast(`Staged ${targets.length} edited image(s) in Working Tray.`);
                     }}
-                  />
-                )}
-              </div>
-
-              {/* Tab 3: Image Filter & Snapchat Lens Studio */}
-              <div
-                id="tabpanel-filters"
-                role="tabpanel"
-                hidden={activeTab !== 'filters'}
-                className={activeTab === 'filters' ? 'block animate-panel-enter' : 'hidden'}
-              >
-                {visitedTabs.has('filters') && (
-                  <FilterStudio
-                    seededScrapedImages={filterSeedImages}
-                    seededSourceUrl={sourceUrl}
-                    onClearSeeded={handleClearFilterSeed}
-                    onNotify={showToast}
                   />
                 )}
               </div>
@@ -2382,17 +2295,9 @@ export default function App() {
                     seededInitImage={imageGenSeedImage}
                     onClearSeededInit={handleClearImageGenSeed}
                     onNotify={showToast}
-                    onSendToCropResize={(targets) => {
-                      setCropSeedImages(targets);
-                      handleSelectTab('crop');
-                    }}
                     onSendToImageEditor={(targets) => {
                       setEditorSeedImages(targets);
                       handleSelectTab('editor');
-                    }}
-                    onSendToFilterStudio={(targets) => {
-                      setFilterSeedImages(targets);
-                      handleSelectTab('filters');
                     }}
                     onSendToGifMaker={(targets) => {
                       setGifSeedImages(targets);
