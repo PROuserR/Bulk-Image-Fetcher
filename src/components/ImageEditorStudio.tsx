@@ -227,6 +227,11 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
   const textTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const onClearSeededRef = useRef(onClearSeeded);
   const onItemsReadyRef = useRef(onItemsReady);
+  const itemsRef = useRef<EditorQueueItem[]>(items);
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   useEffect(() => {
     onClearSeededRef.current = onClearSeeded;
@@ -473,28 +478,27 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
       };
     });
 
-    setItems((prev) => {
-      const next = [...prev, ...added];
-      onItemsReadyRef.current?.(
-        next.map((it) => ({
-          id: it.id,
-          thumbnailUrl: it.previewUrl,
-          fullUrl: it.previewUrl,
-          filename: it.filename,
-          format: 'jpg',
-          width: it.width,
-          height: it.height,
-          isUnshrunk: false,
-          unshrinkMethod: 'Local Photo',
-          resolutionTier: classifyResolution(it.width, it.height),
-          altText: it.filename,
-        }))
-      );
-      return next;
-    });
+    const next = [...itemsRef.current, ...added];
+    itemsRef.current = next;
+    setItems(next);
     setActiveId(added[0].id);
     setSelectedElementId(null);
     setStatusMsg(`Loaded ${added.length} local photo(s).`);
+    onItemsReadyRef.current?.(
+      next.map((it) => ({
+        id: it.id,
+        thumbnailUrl: it.previewUrl,
+        fullUrl: it.previewUrl,
+        filename: it.filename,
+        format: 'jpg',
+        width: it.width,
+        height: it.height,
+        isUnshrunk: false,
+        unshrinkMethod: 'Local Photo',
+        resolutionTier: classifyResolution(it.width, it.height),
+        altText: it.filename,
+      }))
+    );
   };
 
   const handleLoadSamplePhotos = () => {

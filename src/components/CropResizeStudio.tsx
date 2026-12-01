@@ -170,6 +170,11 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
   const revokableUrlsRef = useRef<string[]>([]);
   const onClearSeededRef = useRef(onClearSeeded);
   const onItemsReadyRef = useRef(onItemsReady);
+  const itemsRef = useRef<StudioDirectoryItem[]>(items);
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   useEffect(() => {
     onClearSeededRef.current = onClearSeeded;
@@ -378,28 +383,27 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
 
     loaded.sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 
-    setItems((prev) => {
-      const next = append ? [...prev, ...loaded] : loaded;
-      if (!append || !activeId) {
-        setActiveId(next[0].id);
-      }
-      onItemsReadyRef.current?.(
-        next.map((it) => ({
-          id: it.id,
-          thumbnailUrl: it.previewUrl,
-          fullUrl: it.previewUrl,
-          filename: it.filename,
-          format: it.format === 'jpeg' ? 'jpg' : (it.format as ScrapedImage['format']),
-          width: it.width,
-          height: it.height,
-          isUnshrunk: false,
-          unshrinkMethod: 'Crop & Resize',
-          resolutionTier: classifyResolution(it.width, it.height),
-          altText: it.filename,
-        }))
-      );
-      return next;
-    });
+    const next = append ? [...itemsRef.current, ...loaded] : loaded;
+    itemsRef.current = next;
+    setItems(next);
+    if (!append || !activeId) {
+      setActiveId(next[0].id);
+    }
+    onItemsReadyRef.current?.(
+      next.map((it) => ({
+        id: it.id,
+        thumbnailUrl: it.previewUrl,
+        fullUrl: it.previewUrl,
+        filename: it.filename,
+        format: it.format === 'jpeg' ? 'jpg' : (it.format as ScrapedImage['format']),
+        width: it.width,
+        height: it.height,
+        isUnshrunk: false,
+        unshrinkMethod: 'Crop & Resize',
+        resolutionTier: classifyResolution(it.width, it.height),
+        altText: it.filename,
+      }))
+    );
 
     if (!append) {
       const topFolder = loaded[0].relativePath.includes('/')

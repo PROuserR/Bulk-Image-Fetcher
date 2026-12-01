@@ -180,6 +180,11 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
   const revokableUrlsRef = useRef<string[]>([]);
   const onClearSeededRef = useRef(onClearSeeded);
   const onItemsReadyRef = useRef(onItemsReady);
+  const itemsRef = useRef<FilterStudioItem[]>(items);
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   useEffect(() => {
     onClearSeededRef.current = onClearSeeded;
@@ -391,28 +396,27 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
       return;
     }
 
-    setItems((prev) => {
-      const next = append ? [...prev, ...loaded] : loaded;
-      if (!append || !activeId) {
-        setActiveId(next[0].id);
-      }
-      onItemsReadyRef.current?.(
-        next.map((it) => ({
-          id: it.id,
-          thumbnailUrl: it.previewUrl,
-          fullUrl: it.previewUrl,
-          filename: it.filename,
-          format: 'jpg',
-          width: it.width,
-          height: it.height,
-          isUnshrunk: false,
-          unshrinkMethod: 'Filter Studio',
-          resolutionTier: classifyResolution(it.width, it.height),
-          altText: it.filename,
-        }))
-      );
-      return next;
-    });
+    const next = append ? [...itemsRef.current, ...loaded] : loaded;
+    itemsRef.current = next;
+    setItems(next);
+    if (!append || !activeId) {
+      setActiveId(next[0].id);
+    }
+    onItemsReadyRef.current?.(
+      next.map((it) => ({
+        id: it.id,
+        thumbnailUrl: it.previewUrl,
+        fullUrl: it.previewUrl,
+        filename: it.filename,
+        format: 'jpg',
+        width: it.width,
+        height: it.height,
+        isUnshrunk: false,
+        unshrinkMethod: 'Filter Studio',
+        resolutionTier: classifyResolution(it.width, it.height),
+        altText: it.filename,
+      }))
+    );
     setStatusMsg(`Loaded ${loaded.length} image${loaded.length === 1 ? '' : 's'} into Filter Studio.`);
     setIsLoadingFiles(false);
   };
