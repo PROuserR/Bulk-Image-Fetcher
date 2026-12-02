@@ -42,6 +42,14 @@ test('resolveWorkspaceTabFromUrlParam routes legacy ?tab=crop and ?tab=filters i
     tab: 'editor',
     editorTool: 'filters',
   });
+  assert.deepEqual(resolveWorkspaceTabFromUrlParam('gemma'), {
+    tab: 'scraper',
+    openAssistant: true,
+  });
+  assert.deepEqual(resolveWorkspaceTabFromUrlParam('assistant'), {
+    tab: 'scraper',
+    openAssistant: true,
+  });
   assert.deepEqual(resolveWorkspaceTabFromUrlParam('editor'), { tab: 'editor' });
   assert.deepEqual(resolveWorkspaceTabFromUrlParam('gallery'), { tab: 'gallery' });
   assert.deepEqual(resolveWorkspaceTabFromUrlParam('unknown'), { tab: 'scraper' });

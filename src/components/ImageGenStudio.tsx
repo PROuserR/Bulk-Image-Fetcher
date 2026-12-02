@@ -28,6 +28,7 @@ import {
   Loader2,
   Lock,
   Maximize2,
+  Palette,
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
@@ -36,6 +37,7 @@ import {
   Layers,
   Trash2,
   Upload,
+  Wand2,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -90,6 +92,19 @@ import {
   discoverImageGenModels,
   generateImagesWithLocalBackend,
 } from '../utils/localImageGenClient';
+import {
+  composeStyledNegativePrompt,
+  composeStyledPrompt,
+  getSelectedStylePresets,
+  IMAGE_GEN_STYLE_CATEGORIES,
+  IMAGE_GEN_STYLE_INTENSITIES,
+  IMAGE_GEN_STYLES,
+  type ImageGenStyleCategory,
+  type ImageGenStyleIntensity,
+  MAX_ACTIVE_IMAGE_STYLES,
+  rollSurprisePromptAndStyles,
+  toggleStyleSelection,
+} from '../utils/imageGenStyles';
 import { triggerBlobDownload } from '../utils/downloader';
 import { ensureImageDataUrlInBrowser } from '../utils/customLlmClient';
 import { resolveSeededPreviewUrl } from '../utils/folderGalleryLogic';
@@ -211,6 +226,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [negativePrompt, setNegativePrompt] = useState<string>(
     'blurry, low quality, distorted anatomy, artifacts, watermark'
   );
+  const [selectedStyleIds, setSelectedStyleIds] = useState<string[]>([]);
+  const [styleIntensity, setStyleIntensity] = useState<ImageGenStyleIntensity>('balanced');
+  const [activeStyleCategory, setActiveStyleCategory] = useState<ImageGenStyleCategory>('all');
   const [width, setWidth] = useState<number>(1024);
   const [height, setHeight] = useState<number>(1024);
   const [steps, setSteps] = useState<number>(28);
@@ -580,6 +598,43 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     reader.readAsText(file);
   };
 
+  const selectedStylePresets = getSelectedStylePresets(selectedStyleIds);
+  const compiledPrompt = composeStyledPrompt(prompt, selectedStyleIds, styleIntensity);
+  const compiledNegativePrompt = composeStyledNegativePrompt(negativePrompt, selectedStyleIds);
+  const visibleStylePresets =
+    activeStyleCategory === 'all'
+      ? IMAGE_GEN_STYLES
+      : IMAGE_GEN_STYLES.filter((style) => style.category === activeStyleCategory);
+
+  const handleToggleStyle = (styleId: string) => {
+    setSelectedStyleIds((prev) =>
+      toggleStyleSelection(prev, styleId, MAX_ACTIVE_IMAGE_STYLES)
+    );
+  };
+
+  const handleSurpriseMix = () => {
+    const mix = rollSurprisePromptAndStyles(prompt);
+    setPrompt(mix.prompt);
+    setNegativePrompt(mix.negativePrompt);
+    setSelectedStyleIds(mix.styleIds);
+    setStyleIntensity(mix.intensity);
+    setGenError(null);
+    const names = getSelectedStylePresets(mix.styleIds)
+      .map((s) => s.name)
+      .join(' + ');
+    onNotify?.(`Loaded "${mix.label}"${names ? ` (${names})` : ''}`);
+  };
+
+  const handleApplyCompiledPromptToBox = () => {
+    if (!compiledPrompt) return;
+    setPrompt(compiledPrompt);
+    if (compiledNegativePrompt) {
+      setNegativePrompt(compiledNegativePrompt);
+    }
+    setSelectedStyleIds([]);
+    onNotify?.('Applied full stylized prompt into the Prompt editor.');
+  };
+
   const handleGenerate = async () => {
     if (isGenerating) return;
     if (!prompt.trim()) {
@@ -599,10 +654,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     const controller = new AbortController();
     abortRef.current = controller;
 
+    const effectivePrompt = compiledPrompt || prompt.trim();
+    const effectiveNegative = compiledNegativePrompt || negativePrompt.trim();
+
     const reqParams: ImageGenRequestParams = {
       mode,
-      prompt: promptTrimmedForReq(),
-      negativePrompt: negativePrompt.trim(),
+      prompt: effectivePrompt,
+      negativePrompt: effectiveNegative,
       width: clampDimension(width),
       height: clampDimension(height),
       steps,
@@ -618,10 +676,6 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       imageSize: isOnlineBackend ? settings.geminiImageSize || '1K' : undefined,
     };
 
-    function promptTrimmedForReq() {
-      return prompt.trim();
-    }
-
     try {
       const results = await generateImagesWithLocalBackend(settings, reqParams, {
         signal: controller.signal,
@@ -630,13 +684,20 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         comfyCapabilities,
       });
 
-      setHistory((prev) => [...results, ...prev]);
-      setSelectedArtifactId(results[0].id);
+      const decoratedResults: GeneratedImageArtifact[] = results.map((artifact) => ({
+        ...artifact,
+        rawPrompt: prompt.trim(),
+        appliedStyleIds: selectedStyleIds.length > 0 ? [...selectedStyleIds] : undefined,
+        appliedStyleIntensity: selectedStyleIds.length > 0 ? styleIntensity : undefined,
+      }));
+
+      setHistory((prev) => [...decoratedResults, ...prev]);
+      setSelectedArtifactId(decoratedResults[0].id);
       setGenStatus('');
       setGenProgress(1);
       onNotify?.(
-        `Generated ${results.length} image${results.length === 1 ? '' : 's'} (${(
-          results[0].durationMs / 1000
+        `Generated ${decoratedResults.length} image${decoratedResults.length === 1 ? '' : 's'} (${(
+          decoratedResults[0].durationMs / 1000
         ).toFixed(1)}s)`
       );
     } catch (err: any) {
@@ -704,8 +765,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   };
 
   const handleReuseParameters = (artifact: GeneratedImageArtifact) => {
-    setPrompt(artifact.prompt);
+    setPrompt(artifact.rawPrompt || artifact.prompt);
     setNegativePrompt(artifact.negativePrompt);
+    setSelectedStyleIds(artifact.appliedStyleIds ? [...artifact.appliedStyleIds] : []);
+    if (artifact.appliedStyleIntensity) {
+      setStyleIntensity(artifact.appliedStyleIntensity);
+    }
     setWidth(artifact.width);
     setHeight(artifact.height);
     setSteps(artifact.steps);
@@ -1791,26 +1856,37 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
           {/* Prompt */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="img-gen-prompt"
-                className="text-xs font-semibold text-[#0F141F] dark:text-slate-200"
+                className="text-xs font-semibold text-[#0F141F] dark:text-slate-200 whitespace-nowrap"
               >
                 Prompt
               </label>
-              {prompt && (
+              <div className="flex items-center gap-2.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setPrompt('')}
-                  className="text-[11px] text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                  onClick={handleSurpriseMix}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap cursor-pointer"
+                  title="Load an unexpected scene prompt paired with curated artistic styles"
                 >
-                  Clear
+                  <Wand2 className="w-3 h-3" />
+                  <span>Surprise Mix</span>
                 </button>
-              )}
+                {prompt && (
+                  <button
+                    type="button"
+                    onClick={() => setPrompt('')}
+                    className="text-[11px] text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer whitespace-nowrap"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
             </div>
             <textarea
               id="img-gen-prompt"
-              rows={4}
+              rows={3}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={(e) => {
@@ -1819,9 +1895,169 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   void handleGenerate();
                 }
               }}
-              placeholder="Describe subject, composition, lighting, lens, materials... (Ctrl/Cmd + Enter to generate)"
+              placeholder="Describe your subject, scene, or action... (Ctrl/Cmd + Enter to generate)"
               className="w-full p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs sm:text-[13px] leading-relaxed text-[#0F141F] dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
             />
+          </div>
+
+          {/* Prompt Styles Workbench */}
+          <div className="p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Palette className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-xs font-semibold text-[#0F141F] dark:text-slate-200 whitespace-nowrap">
+                  Prompt Styles
+                </span>
+                <span className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  {selectedStyleIds.length}/{MAX_ACTIVE_IMAGE_STYLES}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {selectedStyleIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStyleIds([])}
+                    className="text-[11px] font-medium text-slate-500 hover:text-red-500 dark:text-slate-400 dark:hover:text-red-400 cursor-pointer whitespace-nowrap"
+                  >
+                    Clear Styles
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Category Tabs */}
+            <div
+              role="tablist"
+              aria-label="Style Categories"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {IMAGE_GEN_STYLE_CATEGORIES.map((category) => {
+                const isActive = activeStyleCategory === category.id;
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveStyleCategory(category.id)}
+                    className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      isActive
+                        ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white border border-[#DCE1EB] dark:border-white/[0.12] shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                    }`}
+                  >
+                    {category.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Style Cards Grid */}
+            <div className="grid grid-cols-2 gap-1.5 max-h-[244px] overflow-y-auto pr-0.5">
+              {visibleStylePresets.map((style) => {
+                const isSelected = selectedStyleIds.includes(style.id);
+                return (
+                  <button
+                    key={style.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleToggleStyle(style.id)}
+                    className={`p-2 rounded-lg border text-left transition-colors cursor-pointer space-y-1.5 ${
+                      isSelected
+                        ? 'border-blue-600 bg-blue-600/10 text-[#0F141F] dark:text-white'
+                        : 'border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823] text-[#0F141F] dark:text-slate-200 hover:border-slate-300 dark:hover:border-white/20'
+                    }`}
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="grid grid-cols-3 h-1 w-full rounded-[2px] overflow-hidden gap-0.5"
+                    >
+                      {style.swatches.map((hex) => (
+                        <span
+                          key={hex}
+                          className="h-full w-full"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center justify-between gap-1 min-w-0">
+                        <span className="text-[11px] font-semibold leading-tight truncate">
+                          {style.name}
+                        </span>
+                        {isSelected && (
+                          <CheckCircle2 className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+                        )}
+                      </div>
+                      <p className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 truncate">
+                        {style.tagline}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Intensity Control & Compiled Prompt Preview */}
+            {selectedStyleIds.length > 0 && (
+              <div className="pt-2 border-t border-[#DCE1EB] dark:border-white/[0.08] space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    Style Strength
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Style Strength"
+                    className="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08]"
+                  >
+                    {IMAGE_GEN_STYLE_INTENSITIES.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={styleIntensity === opt.id}
+                        title={opt.hint}
+                        onClick={() => setStyleIntensity(opt.id)}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                          styleIntensity === opt.id
+                            ? 'bg-[#0F141F] text-white dark:bg-blue-600'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08] space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                      Active Stack: {selectedStylePresets.map((s) => s.name).join(' + ')}
+                    </span>
+                    {compiledPrompt && (
+                      <button
+                        type="button"
+                        onClick={handleApplyCompiledPromptToBox}
+                        className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                        title="Bake styled text directly into your Prompt box so you can customize every word"
+                      >
+                        Apply to Box
+                      </button>
+                    )}
+                  </div>
+                  <p
+                    data-testid="compiled-prompt-preview"
+                    className="text-[11px] leading-relaxed text-[#0F141F] dark:text-slate-200 line-clamp-3"
+                  >
+                    {compiledPrompt
+                      ? compiledPrompt
+                      : 'Enter a subject above to preview the stylized generation prompt.'}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Negative Prompt */}
@@ -2317,7 +2553,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#0F141F] dark:hover:text-white transition-colors cursor-pointer"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>AI Chatbot</span>
+                        <span>AI Assistant</span>
                       </button>
                     )}
                   </div>

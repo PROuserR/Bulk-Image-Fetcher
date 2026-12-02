@@ -24,7 +24,7 @@ import { FolderGalleryStudio } from './components/FolderGalleryStudio';
 import { UnifiedPhotoEditor } from './components/UnifiedPhotoEditor';
 import { GifMakerStudio } from './components/GifMakerStudio';
 import { HumanClassifierStudio } from './components/HumanClassifierStudio';
-import { GemmaStudio } from './components/GemmaStudio';
+import { FloatingAssistant } from './components/FloatingAssistant';
 import { ImageGenStudio } from './components/ImageGenStudio';
 import { DeploymentDocs } from './components/DeploymentDocs';
 import { LightboxModal } from './components/LightboxModal';
@@ -134,6 +134,7 @@ export default function App() {
   const [gifSeedImages, setGifSeedImages] = useState<ScrapedImage[]>([]);
   const [classifierSeedImages, setClassifierSeedImages] = useState<ScrapedImage[]>([]);
   const [gemmaSeedImages, setGemmaSeedImages] = useState<ScrapedImage[]>([]);
+  const [isAssistantOpen, setIsAssistantOpen] = useState<boolean>(false);
   const [imageGenSeedImage, setImageGenSeedImage] = useState<ScrapedImage | null>(null);
   const handleClearImageGenSeed = useCallback(() => setImageGenSeedImage(null), []);
   const [images, setImages] = useState<ScrapedImage[]>([]);
@@ -417,6 +418,9 @@ export default function App() {
           setEditorRequestedTool(resolved.editorTool);
         }
       }
+      if (resolved.openAssistant) {
+        setIsAssistantOpen(true);
+      }
     } catch {
       // ignore URL parsing errors
     }
@@ -429,6 +433,9 @@ export default function App() {
         setActiveTab(resolved.tab);
         if (resolved.editorTool) {
           setEditorRequestedTool(resolved.editorTool);
+        }
+        if (resolved.openAssistant) {
+          setIsAssistantOpen(true);
         }
       } catch {
         setActiveTab('scraper');
@@ -564,7 +571,7 @@ export default function App() {
     }
   }, [theme, themeHydrated]);
 
-  // Global Cmd/Ctrl+K command palette + 1-8 studio switcher shortcuts
+  // Global Cmd/Ctrl+K command palette + 1-7 studio switcher shortcuts
   useEffect(() => {
     const tabByKey: Record<string, WorkspaceTabId> = {
       '1': 'scraper',
@@ -572,9 +579,8 @@ export default function App() {
       '3': 'editor',
       '4': 'gif',
       '5': 'classifier',
-      '6': 'gemma',
-      '7': 'generate',
-      '8': 'docs',
+      '6': 'generate',
+      '7': 'docs',
     };
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -2026,6 +2032,7 @@ export default function App() {
               setHasOpenedCommandPalette(true);
               setIsCommandPaletteOpen(true);
             }}
+            onOpenAssistant={() => setIsAssistantOpen(true)}
             onExportProjectZip={handleExportProjectZip}
             isExportingZip={isExportingZip}
             onNotify={showToast}
@@ -2055,7 +2062,7 @@ export default function App() {
               }}
               onSendToVision={(items) => {
                 setGemmaSeedImages(items);
-                handleSelectTab('gemma');
+                setIsAssistantOpen(true);
               }}
               onSendToImageGen={(items) => {
                 if (items[0]) {
@@ -2141,6 +2148,7 @@ export default function App() {
                   images.length === 0 && (
                     <BentoShowcase
                       onSelectTab={handleSelectTab}
+                      onOpenAssistant={() => setIsAssistantOpen(true)}
                       onRunNatureSample={
                         firstSamplePreset
                           ? () =>
@@ -2197,7 +2205,7 @@ export default function App() {
                     }}
                     onSendToGemmaCaptioner={(targets) => {
                       setGemmaSeedImages(targets);
-                      handleSelectTab('gemma');
+                      setIsAssistantOpen(true);
                     }}
                     onStageInTray={(targets) => {
                       if (!targets.length) return;
@@ -2240,7 +2248,7 @@ export default function App() {
                     }}
                     onSendToGemmaCaptioner={(targets) => {
                       setGemmaSeedImages(targets);
-                      handleSelectTab('gemma');
+                      setIsAssistantOpen(true);
                     }}
                     onSendToImageGen={(target) => {
                       setImageGenSeedImage(target);
@@ -2327,24 +2335,7 @@ export default function App() {
                 )}
               </div>
 
-              {/* Tab 6: Gemma 4 Multimodal Chat & Auto-Captioner */}
-              <div
-                id="tabpanel-gemma"
-                role="tabpanel"
-                hidden={activeTab !== 'gemma'}
-                className={activeTab === 'gemma' ? 'block animate-panel-enter' : 'hidden'}
-              >
-                {visitedTabs.has('gemma') && (
-                  <GemmaStudio
-                    seededScrapedImages={gemmaSeedImages}
-                    seededSourceUrl={sourceUrl}
-                    onClearSeeded={handleClearGemmaSeed}
-                    onNotify={showToast}
-                  />
-                )}
-              </div>
-
-              {/* Tab 7: Local AI Image Generation Studio */}
+              {/* Tab 6: Local AI Image Generation Studio */}
               <div
                 id="tabpanel-generate"
                 role="tabpanel"
@@ -2366,7 +2357,7 @@ export default function App() {
                     }}
                     onSendToGemmaCaptioner={(targets) => {
                       setGemmaSeedImages(targets);
-                      handleSelectTab('gemma');
+                      setIsAssistantOpen(true);
                     }}
                     onStageInTray={(targets) => {
                       if (!targets.length) return;
@@ -2432,6 +2423,7 @@ export default function App() {
               theme={theme}
               onToggleTheme={toggleTheme}
               onSelectTab={handleSelectTab}
+              onOpenAssistant={() => setIsAssistantOpen(true)}
               onRunNatureSample={() => {
                 if (firstSamplePreset) {
                   handleScrape(firstSamplePreset.url, firstSamplePreset.html, true, relayUrl);
@@ -2464,6 +2456,23 @@ export default function App() {
             onDownloadDirectChecksum={handleDownloadDirectChecksum}
             onOpenDirectChecksumVerifier={handleOpenDirectChecksumVerifier}
             onDismissDirectSave={handleDismissDirectSave}
+          />
+
+          <FloatingAssistant
+            isOpen={isAssistantOpen}
+            onOpenChange={setIsAssistantOpen}
+            activeTab={activeTab}
+            extractedCount={images.length}
+            trayCount={trayImages.length}
+            seededImages={gemmaSeedImages}
+            onClearSeeded={handleClearGemmaSeed}
+            onNavigateToStudio={(tab, editorTool) => {
+              if (editorTool) {
+                setEditorRequestedTool(editorTool);
+              }
+              handleSelectTab(tab);
+            }}
+            onNotify={showToast}
           />
 
           <footer className="mt-auto border-t border-[#DCE1EB] dark:border-white/[0.08] py-4 px-4 sm:px-6 lg:px-8 bg-white/95 dark:bg-[#0B0D12]/95 transition-colors">

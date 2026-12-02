@@ -257,7 +257,7 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
                 <span className="font-medium text-[#0F141F] dark:text-slate-200">
                   Only Person · Exclude Landscape (AI)
                 </span>
-                , and pipe straight into non-destructive grading, crop/resize, GIF89a synthesis, and Gemma 4.
+                , and pipe straight into non-destructive grading, crop/resize, GIF89a synthesis, and the AI Assistant.
               </p>
             </div>
           ) : (

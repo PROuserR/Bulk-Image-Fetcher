@@ -1,0 +1,454 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { UnifiedEditorTool, WorkspaceTabId } from './unifiedEditorLogic';
+
+export interface AssistantActionTarget {
+  id: string;
+  label: string;
+  tab: WorkspaceTabId;
+  editorTool?: UnifiedEditorTool;
+  description: string;
+}
+
+export interface AssistantQuickPrompt {
+  id: string;
+  label: string;
+  prompt: string;
+}
+
+export interface AssistantAppContext {
+  activeTab: WorkspaceTabId;
+  extractedCount: number;
+  trayCount: number;
+}
+
+export const STUDIO_DIRECTORY_META: Record<
+  WorkspaceTabId,
+  { name: string; summary: string; keyActions: string[] }
+> = {
+  scraper: {
+    name: 'Capture Studio',
+    summary:
+      'Extract full-resolution images from webpages, nested multi-gallery hubs, Instagram profiles, in-tab relays, or pasted HTML—then verify lossless .ZIP or direct folder downloads.',
+    keyActions: [
+      'Paste any webpage URL and click Extract Full Images',
+      'Toggle Follow Linked Detail Webpages to un-shrink thumbnails',
+      'Switch tabs for Nested Galleries, Instagram Profile, Open-Tab Harvester, or Paste HTML',
+      'Use SHA-256 Verify Checksums to audit every downloaded image before finishing',
+    ],
+  },
+  gallery: {
+    name: 'Folder Gallery',
+    summary:
+      'Browse local computer folders cleanly with adjustable thumbnail zoom, sorting, masonry/grid views, full-screen lightbox inspection, and instant routing to other studios.',
+    keyActions: [
+      'Click Pick Folder to load local photos safely in the browser',
+      'Adjust grid zoom, sort order, or view photos full-screen',
+      'Send selected photos to Photo Editor, Face Sort, GIF89a, Img2Img, or AI Assistant',
+    ],
+  },
+  editor: {
+    name: 'Photo Editor',
+    summary:
+      'Unified gallery-style image editor combining Rotate & Flip, Paint & Erase brushwork, Text overlays, Stickers & Image stamps, Aspect-Ratio Crop & Resize, and Color Filters & AR Lenses.',
+    keyActions: [
+      'Switch between Rotate, Paint, Text, Stickers, Crop, and Filters from one unified toolbar',
+      'Export single edits or batch-apply crops and color grades across multiple images',
+    ],
+  },
+  gif: {
+    name: 'GIF89a Motion',
+    summary:
+      'Build looping animated GIFs from extracted images or trim segments from video clips with 256-color quantization, Bayer dithering, boomerang loops, and text captions.',
+    keyActions: [
+      'Extract frames from a local or URL video clip',
+      'Reorder frames, tune FPS / boomerang loop / crossfade, and export GIF89a',
+    ],
+  },
+  classifier: {
+    name: 'Face & ID Sort',
+    summary:
+      'Filter out landscapes and non-person frames using AI human face detection and cluster recurring portraits by identity.',
+    keyActions: [
+      'Isolate portraits with AI person detection',
+      'Group matching faces into identity clusters and export sorted sets',
+    ],
+  },
+  generate: {
+    name: 'AI Image Gen',
+    summary:
+      'Generate or transform images (Text-to-Image and Img2Img) with Online Gemini AI or local SD WebUI / Forge, ComfyUI, OpenAI-compatible Images API, and custom REST servers.',
+    keyActions: [
+      'Stack up to 3 Prompt Styles (Cinema, Illustration, 3D Craft, Print) and adjust Style Strength',
+      'Click Surprise Mix to pair a creative prompt with matching artistic styles',
+      'Switch to Image to Image to restyle or edit an existing photo',
+    ],
+  },
+  docs: {
+    name: 'Setup & Runtime',
+    summary:
+      'API endpoints, OpenAPI reference, environment setup, and local connection guides for Online Gemini and local inference engines.',
+    keyActions: [
+      'Review REST endpoints and OpenAPI specification',
+      'Check environment keys and local engine CORS setup flags',
+    ],
+  },
+};
+
+export function getAssistantQuickPrompts(
+  activeTab: WorkspaceTabId
+): AssistantQuickPrompt[] {
+  const baseTour: AssistantQuickPrompt = {
+    id: 'tour',
+    label: 'Give me a tour of the app',
+    prompt: 'Give me a quick overview of all the studios in FrameVault and how they connect.',
+  };
+
+  switch (activeTab) {
+    case 'scraper':
+      return [
+        {
+          id: 'scraper-fullres',
+          label: 'How to capture full-res images?',
+          prompt: 'How do I capture full-resolution images from a webpage or Instagram profile without getting thumbnails?',
+        },
+        {
+          id: 'scraper-lossless',
+          label: 'Verify lossless downloads',
+          prompt: 'How do I make sure my .ZIP or folder download did not miss any images and verify checksums?',
+        },
+        baseTour,
+      ];
+    case 'gallery':
+      return [
+        {
+          id: 'gallery-browse',
+          label: 'Browse & sort a local folder',
+          prompt: 'How do I browse a local folder and send selected photos to edit or sort faces?',
+        },
+        {
+          id: 'gallery-edit',
+          label: 'Where are edit & filter tools?',
+          prompt: 'Where can I rotate, paint, add text/stickers, crop, or filter photos from my folder?',
+        },
+        baseTour,
+      ];
+    case 'editor':
+      return [
+        {
+          id: 'editor-tools',
+          label: 'How to use Rotate, Paint & Stickers?',
+          prompt: 'How do all 6 tools inside the unified Photo Editor work together?',
+        },
+        {
+          id: 'editor-batch',
+          label: 'Batch crop or grade multiple photos',
+          prompt: 'How can I apply crop sizes or color filters cleanly across multiple images?',
+        },
+        baseTour,
+      ];
+    case 'gif':
+      return [
+        {
+          id: 'gif-video',
+          label: 'Turn a video clip into a GIF',
+          prompt: 'How do I extract frames from a video clip and export a crisp looping GIF89a?',
+        },
+        {
+          id: 'gif-quality',
+          label: 'Improve GIF loops & dithering',
+          prompt: 'What settings control boomerang looping, frame delay, and Bayer dithering?',
+        },
+        baseTour,
+      ];
+    case 'classifier':
+      return [
+        {
+          id: 'face-isolate',
+          label: 'Filter only human portraits',
+          prompt: 'How do I exclude landscapes and group photos by person identity?',
+        },
+        baseTour,
+      ];
+    case 'generate':
+      return [
+        {
+          id: 'gen-styles',
+          label: 'How do Prompt Styles work?',
+          prompt: 'How do I combine Prompt Styles, adjust Style Strength, or use Surprise Mix in AI Image Gen?',
+        },
+        {
+          id: 'gen-img2img',
+          label: 'Restyle an existing photo (Img2Img)',
+          prompt: 'How do I load an image into Image-to-Image and transform its style?',
+        },
+        {
+          id: 'gen-engines',
+          label: 'Connect Gemini or local ComfyUI',
+          prompt: 'How do I switch between Online Gemini AI and local SD WebUI or ComfyUI?',
+        },
+      ];
+    case 'docs':
+    default:
+      return [
+        baseTour,
+        {
+          id: 'docs-engines',
+          label: 'Configure Gemini & local AI',
+          prompt: 'How do I configure Online Gemini or connect local Ollama / ComfyUI / SD WebUI?',
+        },
+        {
+          id: 'docs-shortcuts',
+          label: 'Keyboard shortcuts & Working Tray',
+          prompt: 'What keyboard shortcuts exist and how does the Working Tray pass photos between studios?',
+        },
+      ];
+  }
+}
+
+export function buildAssistantSystemPrompt(ctx: AssistantAppContext): string {
+  const current = STUDIO_DIRECTORY_META[ctx.activeTab];
+  const directoryLines = (Object.keys(STUDIO_DIRECTORY_META) as WorkspaceTabId[])
+    .map((tab) => `- ${STUDIO_DIRECTORY_META[tab].name}: ${STUDIO_DIRECTORY_META[tab].summary}`)
+    .join('\n');
+
+  return [
+    'You are the FrameVault AI Assistant, a friendly, concise, expert guide built into the FrameVault creative studio app.',
+    `The user is currently viewing "${current.name}". Extracted images in session: ${ctx.extractedCount}. Items staged in Working Tray: ${ctx.trayCount}.`,
+    'Available FrameVault studios:',
+    directoryLines,
+    'Shortcuts & cross-studio features:',
+    '- Press Cmd/Ctrl+K anytime to open Quick Jump Command Palette, or keys 1-7 to switch studios.',
+    '- Working Tray stages selected images so you can pass them between Folder Gallery, Photo Editor, GIF89a Motion, Face & ID Sort, AI Image Gen (Img2Img), and the AI Assistant.',
+    '- Capture Studio supports lossless verified .ZIP and direct folder downloads with SHA-256 verification and automatic missing-file retries.',
+    '- AI Engines in the top header lets users pick Online Gemini AI, Ollama, or OpenAI-compatible endpoints.',
+    'Always give clear, step-by-step guidance referencing exact studio and button names. If the user attaches images, analyze them directly and suggest helpful next studios (e.g., Photo Editor, Img2Img, GIF89a).',
+  ].join('\n');
+}
+
+interface GuideRule {
+  id: string;
+  keywords: RegExp;
+  reply: string;
+}
+
+const APP_GUIDE_RULES: GuideRule[] = [
+  {
+    id: 'tour',
+    keywords: /\b(tour|overview|all studios|what can this app|how does.*app work|walkthrough|help me start|get started)\b/i,
+    reply: [
+      '**Welcome to FrameVault** — here is how the 7 studios fit together:',
+      '1. **Capture Studio**: Extract full-resolution images from webpages, nested multi-gallery hubs, or Instagram profiles, then save them cleanly with lossless SHA-256 verification.',
+      '2. **Folder Gallery**: Open any folder on your computer to browse, zoom, inspect full-screen, and send photos straight into any processing tool.',
+      '3. **Photo Editor**: One unified canvas for **Rotate & Flip**, **Paint & Erase**, **Text**, **Stickers & Images**, **Crop & Resize**, and **Filters & AR Lenses**.',
+      '4. **GIF89a Motion**: Turn video clips or photo sequences into crisp looping animated GIFs.',
+      '5. **Face & ID Sort**: Filter out landscapes to keep only human portraits and cluster recurring faces.',
+      '6. **AI Image Gen**: Create images from text or restyle photos (**Img2Img**) with **Prompt Styles**, **Surprise Mix**, Online Gemini AI, ComfyUI, or SD WebUI.',
+      '7. **Setup & Runtime**: API docs and connection details. Use **⌘K** (or **Ctrl+K**) anytime to jump studios!',
+    ].join('\n'),
+  },
+  {
+    id: 'capture-lossless',
+    keywords: /\b(download|zip|miss|missing|checksum|sha-?256|lossless|verify|extract|scrape|crawl|instagram|harvester|un-shrink|full[- ]?res)\b/i,
+    reply: [
+      'To capture full-resolution images and ensure zero missing files:',
+      '- In **Capture Studio**, keep **Follow Linked Detail Webpages** checked so thumbnail links automatically upgrade to full-res master files.',
+      '- For multi-gallery pages, Instagram profiles, or blocked tabs, switch the source tabs (**Nested Galleries**, **Instagram Profile**, or **Open-Tab Harvester**).',
+      '- Every **.ZIP** or **Direct Folder Save** validates downloaded image bytes, retries failed transfers automatically, and lets you inspect exact counts and **SHA-256 Checksums** before finishing.',
+    ].join('\n'),
+  },
+  {
+    id: 'photo-editor',
+    keywords: /\b(edit|editor|rotate|flip|paint|brush|erase|text|sticker|crop|resize|filter|lens|color grade|grading)\b/i,
+    reply: [
+      'All editing tools live inside one unified **Photo Editor**:',
+      '- Use the left/top tool selector to switch cleanly between **Rotate & Flip**, **Paint & Erase**, **Text**, **Stickers & Images**, **Crop & Resize**, and **Filters & Lenses**.',
+      '- You can send any photo directly from **Capture Studio**, **Folder Gallery**, **Working Tray**, or **AI Image Gen** using **Edit Photo**, and stage finished edits back into the **Working Tray**.',
+    ].join('\n'),
+  },
+  {
+    id: 'image-gen',
+    keywords: /\b(style|styles|surprise mix|image gen|generate|img2img|comfy|a1111|webui|forge|prompt|cfg|seed|banana)\b/i,
+    reply: [
+      'In **AI Image Gen**, you can synthesize or restyle images online or locally:',
+      '- **Prompt Styles**: Click up to **3 styles** across **Cinema**, **Illustration**, **3D Craft**, and **Print** to fuse aesthetics together, choose **Subtle / Balanced / Bold** strength, or preview the compiled prompt before generating.',
+      '- **Surprise Mix**: Click **Surprise Mix** above the Prompt box to load an inventive scene paired with complementary styles.',
+      '- **Image to Image**: Switch Mode to **Image to Image** (or click **Img2Img** on any photo) and drop or paste (`Ctrl+V`) a reference photo.',
+    ].join('\n'),
+  },
+  {
+    id: 'gif-motion',
+    keywords: /\b(gif|gif89a|video|clip|frame|frames|boomerang|dither|animation|loop)\b/i,
+    reply: [
+      'Use **GIF89a Motion** to turn images or video into looping GIFs:',
+      '- Upload a video clip (or paste a video URL) to extract evenly spaced frames across a trimmed time window.',
+      '- Reorder frames, enable **Boomerang** or crossfades, tune FPS and Bayer dithering, add text overlays, and export a crisp 256-color **GIF89a**.',
+    ].join('\n'),
+  },
+  {
+    id: 'face-sort',
+    keywords: /\b(face|portrait|identity|cluster|classifier|person|exclude landscape)\b/i,
+    reply: [
+      'Open **Face & ID Sort** to isolate and organize portraits:',
+      '- Run AI person scanning to separate portraits from landscapes or background clutter.',
+      '- Group recurring faces into identity clusters so you can preview or export shots of specific people.',
+    ].join('\n'),
+  },
+  {
+    id: 'folder-gallery',
+    keywords: /\b(folder|local files|pick folder|working tray|tray|stage|zoom|masonry)\b/i,
+    reply: [
+      'Use **Folder Gallery** and the **Working Tray** to move photos effortlessly:',
+      '- In **Folder Gallery**, click **Pick Folder** to inspect local images with adjustable grid zoom, sorting, and fullscreen lightbox comparison.',
+      '- Add images to the **Working Tray** (`+ Tray`) to carry a working set across **Photo Editor**, **GIF89a Motion**, **Face Sort**, **AI Image Gen**, or right here into **AI Assistant**.',
+    ].join('\n'),
+  },
+  {
+    id: 'engines-setup',
+    keywords: /\b(engine|engines|gemini|ollama|openai|api|cors|setup|shortcut|keyboard|theme|dark|light)\b/i,
+    reply: [
+      'How to configure AI engines and workspace shortcuts:',
+      '- Click **AI Engines** in the top header bar to switch the AI Assistant between **Online Gemini**, **Ollama**, or any **OpenAI-compatible** URL, and configure **AI Image Gen** backends.',
+      '- Visit **Setup & Runtime** for REST API / OpenAPI docs, or press **⌘K** (`Ctrl+K`) / number keys **1–7** to switch studios quickly.',
+    ].join('\n'),
+  },
+];
+
+/**
+ * Answers questions about using FrameVault directly when the user asks an app-guidance
+ * question without an active LLM or as an instant fallback. Returns null if the question
+ * does not match app-navigation/help topics.
+ */
+export function answerAppGuideOffline(
+  question: string,
+  ctx: AssistantAppContext
+): { reply: string; matchedTopic: string } | null {
+  const q = question.trim();
+  if (!q) return null;
+
+  for (const rule of APP_GUIDE_RULES) {
+    if (rule.keywords.test(q)) {
+      return { reply: rule.reply, matchedTopic: rule.id };
+    }
+  }
+
+  // Fallback contextual guidance when user explicitly asks "where", "how", or "help"
+  if (/\b(how|where|help|guide|what|why|can i)\b/i.test(q)) {
+    const current = STUDIO_DIRECTORY_META[ctx.activeTab];
+    return {
+      matchedTopic: `context-${ctx.activeTab}`,
+      reply: [
+        `You are currently in **${current.name}** — ${current.summary}`,
+        ...current.keyActions.map((step) => `- ${step}`),
+        'Ask me about **capturing full-res images**, **verifying lossless downloads**, **Photo Editor tools**, **GIF89a**, **Face Sort**, or **AI Image Gen styles** anytime.',
+      ].join('\n'),
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Extracts up to 3 relevant clickable navigation buttons from an assistant prompt/response
+ * so users can jump straight to the recommended studio or editor tool.
+ */
+export function suggestAssistantActions(
+  text: string,
+  activeTab: WorkspaceTabId
+): AssistantActionTarget[] {
+  const hay = text.toLowerCase();
+  const actions: AssistantActionTarget[] = [];
+  const seen = new Set<string>();
+
+  const add = (action: AssistantActionTarget) => {
+    if (seen.has(action.id)) return;
+    seen.add(action.id);
+    actions.push(action);
+  };
+
+  if (/\b(capture studio|extract|scrape|crawl|instagram|checksum|harvester|zip|lossless)\b/.test(hay) && activeTab !== 'scraper') {
+    add({
+      id: 'go-scraper',
+      label: 'Open Capture Studio',
+      tab: 'scraper',
+      description: 'Extract images & verify checksums',
+    });
+  }
+  if (/\b(folder gallery|pick folder|local folder)\b/.test(hay) && activeTab !== 'gallery') {
+    add({
+      id: 'go-gallery',
+      label: 'Open Folder Gallery',
+      tab: 'gallery',
+      description: 'Browse local image folders',
+    });
+  }
+  if (/\b(sticker|stickers)\b/.test(hay)) {
+    add({
+      id: 'go-editor-stickers',
+      label: activeTab === 'editor' ? 'Jump to Stickers' : 'Open Editor · Stickers',
+      tab: 'editor',
+      editorTool: 'stickers',
+      description: 'Insert badges & image cutouts',
+    });
+  } else if (/\b(crop|resize)\b/.test(hay)) {
+    add({
+      id: 'go-editor-crop',
+      label: activeTab === 'editor' ? 'Jump to Crop' : 'Open Editor · Crop',
+      tab: 'editor',
+      editorTool: 'crop',
+      description: 'Aspect-ratio frame & batch resize',
+    });
+  } else if (/\b(filter|filters|lenses|color grade)\b/.test(hay)) {
+    add({
+      id: 'go-editor-filters',
+      label: activeTab === 'editor' ? 'Jump to Filters' : 'Open Editor · Filters',
+      tab: 'editor',
+      editorTool: 'filters',
+      description: 'Color grading & AR lenses',
+    });
+  } else if (/\b(photo editor|rotate|paint|brush|text overlay)\b/.test(hay) && activeTab !== 'editor') {
+    add({
+      id: 'go-editor',
+      label: 'Open Photo Editor',
+      tab: 'editor',
+      description: 'Rotate, paint, text, crop & filters',
+    });
+  }
+  if (/\b(gif89a|gif|boomerang|video clip)\b/.test(hay) && activeTab !== 'gif') {
+    add({
+      id: 'go-gif',
+      label: 'Open GIF89a Motion',
+      tab: 'gif',
+      description: 'Create looping GIFs from clips or frames',
+    });
+  }
+  if (/\b(face & id|face sort|portrait|identity|classifier)\b/.test(hay) && activeTab !== 'classifier') {
+    add({
+      id: 'go-classifier',
+      label: 'Open Face & ID Sort',
+      tab: 'classifier',
+      description: 'Filter & cluster portraits',
+    });
+  }
+  if (/\b(ai image gen|prompt style|surprise mix|img2img|comfyui|webui|generate)\b/.test(hay) && activeTab !== 'generate') {
+    add({
+      id: 'go-generate',
+      label: 'Open AI Image Gen',
+      tab: 'generate',
+      description: 'Generate & style AI images',
+    });
+  }
+  if (/\b(setup & runtime|openapi|rest api|cors)\b/.test(hay) && activeTab !== 'docs') {
+    add({
+      id: 'go-docs',
+      label: 'Open Setup & Runtime',
+      tab: 'docs',
+      description: 'View API & runtime docs',
+    });
+  }
+
+  return actions.slice(0, 3);
+}

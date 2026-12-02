@@ -22,6 +22,7 @@ interface HeaderProps {
   onSelectTab: (tab: WorkspaceTabId) => void;
   onPrefetchTab?: (tab: WorkspaceTabId) => void;
   onOpenCommandPalette: () => void;
+  onOpenAssistant?: () => void;
   onExportProjectZip: () => void;
   isExportingZip: boolean;
   onNotify?: (message: string) => void;
@@ -33,7 +34,6 @@ const TAB_LABELS: Record<WorkspaceTabId, string> = {
   editor: 'Photo Editor',
   gif: 'GIF89a Motion',
   classifier: 'Face & ID Sort',
-  gemma: 'AI Chatbot',
   generate: 'AI Image Gen',
   docs: 'Setup & Runtime',
 };
@@ -44,7 +44,6 @@ const MOBILE_TABS: { id: WorkspaceTabId; label: string }[] = [
   { id: 'editor', label: 'Edit' },
   { id: 'gif', label: 'GIF89a' },
   { id: 'classifier', label: 'Face Sort' },
-  { id: 'gemma', label: 'AI Chat' },
   { id: 'generate', label: 'Image Gen' },
   { id: 'docs', label: 'Setup' },
 ];
@@ -56,6 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectTab,
   onPrefetchTab,
   onOpenCommandPalette,
+  onOpenAssistant,
   onExportProjectZip,
   isExportingZip,
   onNotify,
@@ -127,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({
           <LocalEnginesPopover
             onNotify={onNotify}
             onOpenImageStudio={() => onSelectTab('generate')}
-            onOpenVisionStudio={() => onSelectTab('gemma')}
+            onOpenVisionStudio={onOpenAssistant}
           />
 
           <button

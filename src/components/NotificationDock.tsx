@@ -249,7 +249,7 @@ export const NotificationDock: React.FC<NotificationDockProps> = ({
       aria-label="Workspace notifications and transfers"
       aria-live="polite"
       data-testid="notification-dock"
-      className="fixed bottom-2.5 right-2.5 left-2.5 sm:left-auto sm:bottom-4 sm:right-4 sm:w-[456px] z-[45] pointer-events-none flex flex-col gap-2.5 max-h-[75vh] overflow-y-auto p-1.5"
+      className="fixed bottom-[4.75rem] right-2.5 left-2.5 sm:left-auto sm:bottom-20 sm:right-5 sm:w-[456px] z-[45] pointer-events-none flex flex-col gap-2.5 max-h-[72vh] overflow-y-auto p-1.5"
     >
       {/* Stack Clear Utility when 2+ toasts accumulate */}
       {notifications.length >= 2 && onClearAllNotifications && (

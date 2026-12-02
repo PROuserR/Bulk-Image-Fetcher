@@ -38,6 +38,7 @@ interface CommandPaletteProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onSelectTab: (tab: WorkspaceTabId) => void;
+  onOpenAssistant?: () => void;
   onRunNatureSample: () => void;
   onOpenNestedMode?: () => void;
   onOpenInstagramMode: () => void;
@@ -45,8 +46,8 @@ interface CommandPaletteProps {
 }
 
 /**
- * Keyboard-accessible command palette (`Cmd/Ctrl+K`) for switching between the 8 studios
- * and triggering quick sample, folder gallery, Instagram, nested hub, theme, and project export actions.
+ * Keyboard-accessible command palette (`Cmd/Ctrl+K`) for switching between the 7 studios
+ * and triggering the AI Assistant, sample extraction, folder gallery, Instagram, nested hub, theme, and export actions.
  */
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
@@ -54,6 +55,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   theme,
   onToggleTheme,
   onSelectTab,
+  onOpenAssistant,
   onRunNatureSample,
   onOpenNestedMode,
   onOpenInstagramMode,
@@ -129,6 +131,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onClose();
         },
       },
+      ...(onOpenAssistant
+        ? [
+            {
+              id: 'action-open-assistant',
+              label: 'Open AI Assistant',
+              detail: 'Ask questions about any FrameVault studio or analyze images',
+              category: 'Quick Actions' as const,
+              icon: Sparkles,
+              run: () => {
+                onOpenAssistant();
+                onClose();
+              },
+            },
+          ]
+        : []),
       {
         id: 'action-theme',
         label: `Switch to ${theme === 'dark' ? 'Archival Light' : 'Calibrated Darkroom'} Theme`,
@@ -158,6 +175,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     theme,
     onToggleTheme,
     onSelectTab,
+    onOpenAssistant,
     onRunNatureSample,
     onOpenNestedMode,
     onOpenInstagramMode,

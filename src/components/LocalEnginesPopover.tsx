@@ -320,7 +320,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F141F] dark:text-slate-100">
                 <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>AI Chatbot LLM</span>
+                <span>AI Assistant LLM</span>
               </div>
               {onOpenVisionStudio && (
                 <button
@@ -331,7 +331,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                   }}
                   className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                 >
-                  Open Studio
+                  Open Assistant
                 </button>
               )}
             </div>

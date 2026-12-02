@@ -76,6 +76,9 @@ export interface GeneratedImageArtifact {
   height: number;
   seed: number;
   prompt: string;
+  rawPrompt?: string;
+  appliedStyleIds?: string[];
+  appliedStyleIntensity?: 'subtle' | 'balanced' | 'bold';
   negativePrompt: string;
   model: string;
   backend: ImageGenBackendType;

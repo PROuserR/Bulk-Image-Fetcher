@@ -12,7 +12,6 @@ export const WORKSPACE_TABS = [
   'editor',
   'gif',
   'classifier',
-  'gemma',
   'generate',
   'docs',
 ] as const;
@@ -82,7 +81,7 @@ export const UNIFIED_EDITOR_TOOLS: UnifiedEditorToolMeta[] = [
 
 export function resolveWorkspaceTabFromUrlParam(
   urlTab: string | null
-): { tab: WorkspaceTabId; editorTool?: UnifiedEditorTool } {
+): { tab: WorkspaceTabId; editorTool?: UnifiedEditorTool; openAssistant?: boolean } {
   if (!urlTab) {
     return { tab: 'scraper' };
   }
@@ -91,6 +90,9 @@ export function resolveWorkspaceTabFromUrlParam(
   }
   if (urlTab === 'filters') {
     return { tab: 'editor', editorTool: 'filters' };
+  }
+  if (urlTab === 'gemma' || urlTab === 'assistant') {
+    return { tab: 'scraper', openAssistant: true };
   }
   if ((WORKSPACE_TABS as readonly string[]).includes(urlTab)) {
     return { tab: urlTab as WorkspaceTabId };
