@@ -64,6 +64,7 @@ interface FullImageLinksModalProps {
   onResumeArchiveDownload?: () => void;
   onCancelArchiveDownload?: () => void;
   onDismissArchiveDownload?: () => void;
+  onRetryMissingArchive?: () => void;
   initialFilters?: GalleryFilterState;
   previewMap?: Record<string, PreviewStateInfo>;
   faceScanMap?: Record<string, FaceScanResult>;
@@ -89,6 +90,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
   onResumeArchiveDownload,
   onCancelArchiveDownload,
   onDismissArchiveDownload,
+  onRetryMissingArchive,
   initialFilters,
   previewMap,
   faceScanMap,
@@ -800,6 +802,21 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
               }
               onDismiss={
                 onDismissArchiveDownload ?? (() => setLocalArchiveProgress(null))
+              }
+              onRetryMissing={
+                onRetryMissingArchive ??
+                (onDirectSaveAll && localArchiveProgress?.failedItems?.length
+                  ? () => {
+                      const failedIds = new Set(localArchiveProgress.failedItems!.map((f) => f.id));
+                      const targets = filteredImages.filter((img, idx) =>
+                        failedIds.has(img.id || `img-${idx}`)
+                      );
+                      if (targets.length > 0) {
+                        onClose();
+                        onDirectSaveAll(targets);
+                      }
+                    }
+                  : undefined)
               }
             />
           </div>

@@ -24,11 +24,13 @@ import {
   normalizeArchiveFormat,
 } from '@/utils/downloader';
 import { formatSha256SumsText, type ChecksumEntry } from '@/utils/checksumUtils';
+import { verifyZipArchiveIntegrity } from '@/utils/downloadIntegrity';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface ZipImageInput {
+  id?: string;
   url: string;
   fallbackUrl?: string;
   linkedPageUrl?: string;
@@ -36,6 +38,16 @@ interface ZipImageInput {
   galleryTitle?: string;
   galleryId?: string;
   onlyFullRes?: boolean;
+}
+
+export interface ServerFailedArchiveItem {
+  index: number;
+  id: string;
+  filename: string;
+  url: string;
+  fallbackUrl?: string;
+  linkedPageUrl?: string;
+  reason: string;
 }
 
 /**
@@ -199,7 +211,6 @@ export async function POST(req: NextRequest) {
     const cleanRelayUrl = typeof relayUrl === 'string' ? relayUrl.trim() : '';
     const seenByFolder = new Map<string, Set<string>>();
 
-    // Assign deterministic collision-free archive paths before concurrent fetching
     const plannedTasks = (images as ZipImageInput[]).map((item, idx) => {
       const onlyFullRes = item.onlyFullRes ?? globalOnlyFullRes ?? true;
       const rawUrl = item.url || item.linkedPageUrl;
@@ -223,7 +234,7 @@ export async function POST(req: NextRequest) {
           detailUrl.includes('r.jina.ai') || (cleanRelayUrl && detailUrl.includes(cleanRelayUrl))
             ? ''
             : cleanRelayUrl,
-        timeoutMs: 9000,
+        timeoutMs: 11000,
       });
       if (!subResp.ok) return null;
       const resolved = extractBestImageFromDetailPage(subResp.html, subResp.url || detailUrl);
@@ -231,8 +242,14 @@ export async function POST(req: NextRequest) {
     };
 
     interface HashedArchiveEntry {
+      idx: number;
       entry: ArchiveEntry;
       checksum: ChecksumEntry;
+    }
+
+    interface FetchAllResult {
+      validEntries: HashedArchiveEntry[];
+      failedItems: ServerFailedArchiveItem[];
     }
 
     const fetchAllEntries = async (
@@ -244,106 +261,168 @@ export async function POST(req: NextRequest) {
         filename: string;
       }) => void,
       signal?: AbortSignal
-    ): Promise<HashedArchiveEntry[]> => {
-      const limit = pLimit(10);
+    ): Promise<FetchAllResult> => {
+      const limit = pLimit(6);
       let fetchedCount = 0;
       let validCount = 0;
       let bytesFetched = 0;
       const totalCount = plannedTasks.length;
 
-      const fetchedEntries = await Promise.all(
+      const resultsByIdx = new Array<HashedArchiveEntry | null>(totalCount).fill(null);
+      const failureByIdx = new Map<number, ServerFailedArchiveItem>();
+
+      const attemptTask = async (
+        task: (typeof plannedTasks)[number],
+        opts: { isRetry?: boolean } = {}
+      ): Promise<HashedArchiveEntry | null> => {
+        if (signal?.aborted) return null;
+        const { idx, item, rawUrl, uniqueName } = task;
+        const baseFilename = uniqueName.includes('/')
+          ? uniqueName.slice(uniqueName.lastIndexOf('/') + 1)
+          : uniqueName;
+
+        const preloaded = preloadedBuffers.get(idx);
+        if (preloaded && preloaded.length > 0) {
+          const sha256 = crypto.createHash('sha256').update(preloaded).digest('hex');
+          return {
+            idx,
+            entry: { path: uniqueName, data: preloaded },
+            checksum: {
+              id: item.id,
+              filename: baseFilename,
+              relativePath: uniqueName,
+              sha256,
+              bytes: preloaded.length,
+              url: item.url,
+              resolvedVia: 'browser-cache',
+            },
+          };
+        }
+
+        if (!rawUrl) {
+          failureByIdx.set(idx, {
+            index: idx,
+            id: item.id || `zip-${idx}`,
+            filename: uniqueName,
+            url: '',
+            reason: 'Missing image URL',
+          });
+          return null;
+        }
+
+        const unshrinkAttempt = unshrinkImageUrl(rawUrl);
+        let targetUrl = unshrinkAttempt.fullUrl || rawUrl;
+
+        if (isLowResUrl(targetUrl) && item.linkedPageUrl && !signal?.aborted) {
+          try {
+            const masterUrl = await resolveDetailUrl(item.linkedPageUrl);
+            if (masterUrl && !isLowResUrl(masterUrl)) {
+              targetUrl = masterUrl;
+            }
+          } catch {
+            // ignore detail lookup failure
+          }
+        }
+
+        if (signal?.aborted) return null;
+
+        const result = await resolveImageBufferWithFallbacks({
+          imageUrl: targetUrl,
+          explicitReferer: referer,
+          relayUrl: cleanRelayUrl,
+          fallbackUrl: item.fallbackUrl || (targetUrl !== rawUrl ? rawUrl : undefined),
+          linkedPageUrl: item.linkedPageUrl,
+          minBytes: 128,
+          allowFallbackUrl: true,
+          useCache: !opts.isRetry,
+          maxAttempts: opts.isRetry ? 3 : 2,
+          timeoutMs: opts.isRetry ? 15000 : 11000,
+          resolveDetailPageUrl: resolveDetailUrl,
+        });
+
+        if (result?.buf) {
+          failureByIdx.delete(idx);
+          const sha256 = crypto.createHash('sha256').update(result.buf).digest('hex');
+          return {
+            idx,
+            entry: { path: uniqueName, data: result.buf },
+            checksum: {
+              id: item.id,
+              filename: baseFilename,
+              relativePath: uniqueName,
+              sha256,
+              bytes: result.buf.length,
+              url: item.url,
+            },
+          };
+        }
+
+        failureByIdx.set(idx, {
+          index: idx,
+          id: item.id || `zip-${idx}`,
+          filename: uniqueName,
+          url: item.url,
+          fallbackUrl: item.fallbackUrl,
+          linkedPageUrl: item.linkedPageUrl,
+          reason: 'Remote host rejected, timed out, or returned invalid image data',
+        });
+        return null;
+      };
+
+      await Promise.all(
         plannedTasks.map((task) =>
-          limit(async (): Promise<HashedArchiveEntry | null> => {
-            if (signal?.aborted) return null;
-            const { idx, item, onlyFullRes, rawUrl, uniqueName } = task;
-            const baseFilename = uniqueName.includes('/')
-              ? uniqueName.slice(uniqueName.lastIndexOf('/') + 1)
-              : uniqueName;
-
-            const preloaded = preloadedBuffers.get(idx);
-            if (preloaded && preloaded.length > 0) {
-              fetchedCount++;
-              validCount++;
-              bytesFetched += preloaded.length;
-              const sha256 = crypto.createHash('sha256').update(preloaded).digest('hex');
-              onImageDone?.({ fetchedCount, totalCount, validCount, bytesFetched, filename: uniqueName });
-              return {
-                entry: { path: uniqueName, data: preloaded },
-                checksum: {
-                  filename: baseFilename,
-                  relativePath: uniqueName,
-                  sha256,
-                  bytes: preloaded.length,
-                  url: item.url,
-                  resolvedVia: 'browser-cache',
-                },
-              };
-            }
-
-            if (!rawUrl) {
-              fetchedCount++;
-              onImageDone?.({ fetchedCount, totalCount, validCount, bytesFetched, filename: uniqueName });
-              return null;
-            }
-
-            const unshrinkAttempt = unshrinkImageUrl(rawUrl);
-            let targetUrl = unshrinkAttempt.fullUrl || rawUrl;
-
-            if (isLowResUrl(targetUrl) && item.linkedPageUrl && !signal?.aborted) {
-              try {
-                const masterUrl = await resolveDetailUrl(item.linkedPageUrl);
-                if (masterUrl && !isLowResUrl(masterUrl)) {
-                  targetUrl = masterUrl;
-                }
-              } catch {
-                // ignore detail lookup failure
-              }
-            }
-
-            if (onlyFullRes && isLowResUrl(targetUrl) && !item.linkedPageUrl) {
-              fetchedCount++;
-              onImageDone?.({ fetchedCount, totalCount, validCount, bytesFetched, filename: uniqueName });
-              return null;
-            }
-
-            if (signal?.aborted) return null;
-
-            const result = await resolveImageBufferWithFallbacks({
-              imageUrl: targetUrl,
-              explicitReferer: referer,
-              relayUrl: cleanRelayUrl,
-              fallbackUrl: item.fallbackUrl,
-              linkedPageUrl: item.linkedPageUrl,
-              minBytes: 1500,
-              allowFallbackUrl: !onlyFullRes || !isLowResUrl(item.fallbackUrl),
-              resolveDetailPageUrl: resolveDetailUrl,
-            });
-
+          limit(async () => {
+            if (signal?.aborted) return;
+            const entry = await attemptTask(task, { isRetry: false });
             fetchedCount++;
-            if (result?.buf) {
+            if (entry) {
+              resultsByIdx[task.idx] = entry;
               validCount++;
-              bytesFetched += result.buf.length;
-              const sha256 = crypto.createHash('sha256').update(result.buf).digest('hex');
-              onImageDone?.({ fetchedCount, totalCount, validCount, bytesFetched, filename: uniqueName });
-              return {
-                entry: { path: uniqueName, data: result.buf },
-                checksum: {
-                  filename: baseFilename,
-                  relativePath: uniqueName,
-                  sha256,
-                  bytes: result.buf.length,
-                  url: item.url,
-                },
-              };
+              bytesFetched += entry.entry.data.length;
             }
-
-            onImageDone?.({ fetchedCount, totalCount, validCount, bytesFetched, filename: uniqueName });
-            return null;
+            onImageDone?.({
+              fetchedCount,
+              totalCount,
+              validCount,
+              bytesFetched,
+              filename: task.uniqueName,
+            });
           })
         )
       );
 
-      return fetchedEntries.filter((item): item is HashedArchiveEntry => item !== null);
+      // Automatic low-concurrency recovery retry pass for any images missed during burst fetch
+      const failedIndices = Array.from(failureByIdx.keys()).sort((a, b) => a - b);
+      if (failedIndices.length > 0 && !signal?.aborted) {
+        const retryLimit = pLimit(2);
+        await Promise.all(
+          failedIndices.map((idx) =>
+            retryLimit(async () => {
+              if (signal?.aborted) return;
+              await new Promise((r) => setTimeout(r, 300));
+              if (signal?.aborted) return;
+              const task = plannedTasks[idx];
+              const recovered = await attemptTask(task, { isRetry: true });
+              if (recovered) {
+                resultsByIdx[idx] = recovered;
+                validCount++;
+                bytesFetched += recovered.entry.data.length;
+                onImageDone?.({
+                  fetchedCount,
+                  totalCount,
+                  validCount,
+                  bytesFetched,
+                  filename: task.uniqueName,
+                });
+              }
+            })
+          )
+        );
+      }
+
+      const validEntries = resultsByIdx.filter((item): item is HashedArchiveEntry => item !== null);
+      const failedItems = Array.from(failureByIdx.values()).sort((a, b) => a.index - b.index);
+      return { validEntries, failedItems };
     };
 
     const appendChecksumManifestEntry = (
@@ -362,8 +441,27 @@ export async function POST(req: NextRequest) {
       return { entriesForArchive, checksumEntries };
     };
 
+    const verifyBuiltArchiveBuffer = async (
+      buffer: Buffer,
+      checksumEntries: ChecksumEntry[]
+    ): Promise<string> => {
+      const archiveSha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+      // Verify server-built ZIP container & entries match uncompressed lossless checksums before serving
+      const blob = new Blob([new Uint8Array(buffer)], { type: 'application/zip' });
+      const report = await verifyZipArchiveIntegrity({
+        archiveBlob: blob,
+        expectedEntries: checksumEntries,
+        expectedArchiveSha256: archiveSha256,
+        expectedTotalBytes: buffer.length,
+      });
+      if (!report.verified) {
+        throw new Error(report.error || 'Server archive self-verification failed');
+      }
+      return archiveSha256;
+    };
+
     if (!streamProgress) {
-      const validEntries = await fetchAllEntries(undefined, req.signal);
+      const { validEntries, failedItems } = await fetchAllEntries(undefined, req.signal);
       if (validEntries.length === 0) {
         return NextResponse.json(
           {
@@ -374,13 +472,13 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const { entriesForArchive } = appendChecksumManifestEntry(validEntries);
+      const { entriesForArchive, checksumEntries } = appendChecksumManifestEntry(validEntries);
       const { buffer, contentType, format } = await buildCompressedArchive(
         entriesForArchive,
         archiveFormat,
         { signal: req.signal }
       );
-      const archiveSha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+      const archiveSha256 = await verifyBuiltArchiveBuffer(buffer, checksumEntries);
 
       return new Response(new Uint8Array(buffer), {
         status: 200,
@@ -390,6 +488,7 @@ export async function POST(req: NextRequest) {
           'Content-Disposition': buildContentDispositionHeader(archiveFilename),
           'X-Archive-Format': format,
           'X-Archive-Count': validEntries.length.toString(),
+          'X-Archive-Missing': failedItems.length.toString(),
           'X-Archive-Sha256': archiveSha256,
           'Cache-Control': 'no-store',
         },
@@ -431,7 +530,7 @@ export async function POST(req: NextRequest) {
             percent: 2,
           });
 
-          const validEntries = await fetchAllEntries(
+          const { validEntries, failedItems } = await fetchAllEntries(
             ({ fetchedCount, totalCount, validCount, bytesFetched, filename }) => {
               const ratio = totalCount > 0 ? fetchedCount / totalCount : 1;
               const percent = Math.min(60, Math.max(2, Math.round(2 + ratio * 58)));
@@ -459,6 +558,7 @@ export async function POST(req: NextRequest) {
             sendEvent({
               stage: 'error',
               status: 502,
+              failedItems,
               error:
                 'Remote servers rejected or timed out image downloads. Use the in-browser direct download option.',
             });
@@ -492,7 +592,7 @@ export async function POST(req: NextRequest) {
                   compressPct - lastCompressSentPct >= 2
                 ) {
                   lastCompressSentPct = compressPct;
-                  const overallPct = Math.min(85, Math.max(60, Math.round(60 + (compressPct / 100) * 25)));
+                  const overallPct = Math.min(84, Math.max(60, Math.round(60 + (compressPct / 100) * 24)));
                   sendEvent({
                     stage: 'compressing',
                     format: archiveFormat,
@@ -512,7 +612,7 @@ export async function POST(req: NextRequest) {
             return;
           }
 
-          const archiveSha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+          const archiveSha256 = await verifyBuiltArchiveBuffer(buffer, checksumEntries);
           const stagedMeta = await saveStagedArchive(buffer, {
             filename: archiveFilename,
             format,
@@ -529,7 +629,8 @@ export async function POST(req: NextRequest) {
             contentType: stagedMeta.contentType,
             totalBytes: stagedMeta.totalBytes,
             fileCount: stagedMeta.fileCount,
-            skippedCount: plannedTasks.length - validEntries.length,
+            skippedCount: failedItems.length,
+            failedItems,
             archiveSha256,
             checksumEntries,
             percent: 85,

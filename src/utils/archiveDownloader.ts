@@ -1,9 +1,11 @@
 /**
  * @module archiveDownloader
- * Client-side orchestrator for compressed `.zip` archive downloads.
- * Reuses browser-cached images locally via `JSZip` when available, streams real-time
- * server progress via NDJSON (`POST /api/download-zip`) with byte-level pause/resume
- * over HTTP `Range` (`206 Partial Content`), and falls back seamlessly to in-browser `JSZip`.
+ * Client-side orchestrator for lossless `.zip` archive downloads.
+ * Reuses verified lossless browser-cached images via `JSZip` (`STORE`) when available,
+ * streams real-time server progress via NDJSON (`POST /api/download-zip`) with byte-level
+ * pause/resume over HTTP `Range` (`206 Partial Content`), automatically recovers skipped
+ * server items in-browser + retries transient errors, and verifies container structure,
+ * byte length, and every SHA-256 checksum BEFORE saving to disk.
  */
 import JSZip from 'jszip';
 import {
@@ -16,6 +18,7 @@ import {
   fetchImageBlobWithFallbacks,
   formatBytes,
   isCacheResolvedVia,
+  type FailedDownloadItem,
   type FetchLike,
 } from './progressiveDownloader';
 import {
@@ -32,6 +35,11 @@ import {
   formatSha256SumsText,
   type ChecksumEntry,
 } from './checksumUtils';
+import {
+  hasTruncatedContentLength,
+  validateImageBlob,
+  verifyZipArchiveIntegrity,
+} from './downloadIntegrity';
 import type { ScrapedImage } from './scraperLogic';
 
 export type ArchiveDownloadStage =
@@ -39,10 +47,21 @@ export type ArchiveDownloadStage =
   | 'fetching'
   | 'compressing'
   | 'downloading'
+  | 'verifying'
   | 'paused'
   | 'complete'
   | 'error'
   | 'cancelled';
+
+export interface ServerFailedArchiveItemMeta {
+  index: number;
+  id: string;
+  filename: string;
+  url: string;
+  fallbackUrl?: string;
+  linkedPageUrl?: string;
+  reason: string;
+}
 
 /** Snapshot captured when a transfer is paused so downloading can resume via HTTP `Range`. */
 export interface ResumableArchiveState {
@@ -69,6 +88,7 @@ export interface ArchiveDownloadProgress {
   percent: number;
   fetchedImages: number;
   validImages: number;
+  verifiedImages?: number;
   totalImages: number;
   bytesLoaded: number;
   bytesTotal?: number;
@@ -81,6 +101,7 @@ export interface ArchiveDownloadProgress {
   archiveSha256?: string;
   checksumEntries?: ChecksumEntry[];
   skippedCount?: number;
+  failedItems?: FailedDownloadItem[];
   error?: string | null;
 }
 
@@ -106,6 +127,7 @@ export interface ArchiveDownloadResult {
   filename: string;
   format: ArchiveFormat;
   fileCount: number;
+  verifiedImages?: number;
   totalBytes: number;
   usedFallback?: boolean;
   usedBrowserCache?: boolean;
@@ -113,10 +135,11 @@ export interface ArchiveDownloadResult {
   archiveSha256?: string;
   checksumEntries?: ChecksumEntry[];
   skippedCount?: number;
+  failedItems?: FailedDownloadItem[];
   error?: string;
 }
 
-/** Maps byte transfer progress onto a bounded percentage band (defaults to 85–100%). */
+/** Maps byte transfer progress onto a bounded percentage band (defaults to 85–97%). */
 export function computeTransferProgressPercent(
   receivedBytes: number,
   totalBytes?: number,
@@ -181,9 +204,9 @@ export function cleanupStagedArchiveToken(token?: string): void {
 const SERVER_ARCHIVE_CACHED_UPLOAD_BUDGET_BYTES = 48 * 1024 * 1024; // 48 MB cap for multipart cached uploads
 
 /**
- * Collects full-resolution `Blob`s already loaded in the browser (memory cache, HTTP force-cache,
- * or untainted DOM `<img>`) up to a bounded byte budget so server-side `.zip` packaging can skip
- * duplicate remote downloads when browser packaging is not used.
+ * Collects verified lossless full-resolution `Blob`s already loaded in the browser
+ * (memory cache, HTTP force-cache, or local/same-origin DOM `<img>`) up to a bounded byte
+ * budget so server-side `.zip` packaging skips duplicate remote downloads without quality loss.
  */
 async function collectReusableBrowserBlobsForServerArchive(
   images: ScrapedImage[],
@@ -214,9 +237,14 @@ async function collectReusableBrowserBlobsForServerArchive(
             const resp = await fetcher(previewUrl, init);
             if (resp.ok) {
               const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
-              if (!ct.includes('text/html') && !ct.includes('application/json')) {
-                const candidate = await resp.blob();
-                if (candidate && candidate.size > 0) {
+              const candidate = await resp.blob();
+              if (
+                candidate &&
+                candidate.size > 0 &&
+                !hasTruncatedContentLength(resp.headers, candidate.size).truncated
+              ) {
+                const check = await validateImageBlob(candidate, ct || candidate.type);
+                if (check.valid) {
                   setCachedImageBlob(img.fullUrl, candidate);
                   blob = candidate;
                 }
@@ -319,9 +347,8 @@ async function readResponseWithDownloadProgress(
 }
 
 /**
- * Executes or resumes a compressed `.zip` download with live stage & byte progress,
- * packaging cached browser blobs directly with `JSZip` or streaming server builds via
- * `AbortController` (`signal.abort('PAUSED')`) with HTTP `Range` resume support.
+ * Executes or resumes a lossless `.zip` download with live stage & byte progress,
+ * hybrid browser+server recovery for skipped files, and mandatory pre-save ZIP & SHA-256 verification.
  */
 export async function downloadCompressedArchiveWithProgress(
   options: DownloadCompressedArchiveOptions
@@ -393,12 +420,12 @@ export async function downloadCompressedArchiveWithProgress(
     archiveSha256?: string;
     checksumEntries?: ChecksumEntry[];
     skippedCount?: number;
+    failedItems?: ServerFailedArchiveItemMeta[];
   } | null = null;
 
   let transferChunks: Uint8Array<ArrayBuffer>[] = [];
   let transferBytesLoaded = 0;
 
-  // Check if we can resume directly at HTTP Range download phase
   if (resumeState?.token) {
     readyPayload = {
       token: resumeState.token,
@@ -420,7 +447,7 @@ export async function downloadCompressedArchiveWithProgress(
     !readyPayload && format === 'zip' ? countReusableBrowserImages(images) : null;
   const shouldPackageLocallyFromCache = Boolean(cacheStats && cacheStats.reusableCount > 0);
 
-  // Phase 1 & 2: Server streaming NDJSON (skipped when resuming token or packaging browser-cached .ZIP!)
+  // Phase 1 & 2: Server streaming NDJSON (skipped when resuming token or packaging browser-cached .ZIP)
   if (!readyPayload && !shouldPackageLocallyFromCache) {
     emit({
       stage: 'connecting',
@@ -432,7 +459,7 @@ export async function downloadCompressedArchiveWithProgress(
 
     try {
       const streamController = new AbortController();
-      const timeoutId = setTimeout(() => streamController.abort(new Error('Server timed out')), 120000);
+      const timeoutId = setTimeout(() => streamController.abort(new Error('Server timed out')), 150000);
       const onOuterAbort = () => streamController.abort(signal?.reason);
       if (signal) {
         if (signal.aborted) {
@@ -455,6 +482,7 @@ export async function downloadCompressedArchiveWithProgress(
         serverReusedCacheCount = cachedForServer.blobsByIndex.size;
         const metadataPayload = {
           images: images.map((img) => ({
+            id: img.id,
             url: img.fullUrl,
             fallbackUrl: img.fallbackUrl,
             linkedPageUrl: img.linkedPageUrl,
@@ -537,7 +565,7 @@ export async function downloadCompressedArchiveWithProgress(
                 percent: pct,
                 fetchedImages: Number(evt.totalCount || images.length),
                 validImages: valid,
-                message: `Compressing .ZIP (${compPct}%)`,
+                message: `Packaging lossless .ZIP (${compPct}%)`,
               });
             } else if (evt.stage === 'ready') {
               readyPayload = {
@@ -554,6 +582,9 @@ export async function downloadCompressedArchiveWithProgress(
                   : undefined,
                 skippedCount:
                   typeof evt.skippedCount === 'number' ? evt.skippedCount : undefined,
+                failedItems: Array.isArray(evt.failedItems)
+                  ? (evt.failedItems as ServerFailedArchiveItemMeta[])
+                  : undefined,
               };
               emit({
                 stage: 'downloading',
@@ -595,13 +626,13 @@ export async function downloadCompressedArchiveWithProgress(
             }
           }
         } else {
-          // Fallback if proxy/server returned direct binary blob directly
+          // Fallback if proxy/server returned direct binary blob
           const resData = await readResponseWithDownloadProgress(
             response,
             contentType || 'application/octet-stream',
             undefined,
             (received, total) => {
-              const pct = computeTransferProgressPercent(received, total, 50, 99);
+              const pct = computeTransferProgressPercent(received, total, 50, 96);
               emit({
                 stage: 'downloading',
                 percent: pct,
@@ -614,9 +645,21 @@ export async function downloadCompressedArchiveWithProgress(
             }
           );
           if (resData.blob.size > 0) {
-            const archiveSha256 =
-              response.headers.get('x-archive-sha256') ||
-              (await computeSha256Hex(resData.blob).catch(() => undefined));
+            emit({
+              stage: 'verifying',
+              percent: 98,
+              message: `Verifying lossless .${formatUpper} integrity before saving...`,
+            });
+            const expectedSha = response.headers.get('x-archive-sha256') || undefined;
+            const integrity = await verifyZipArchiveIntegrity({
+              archiveBlob: resData.blob,
+              expectedArchiveSha256: expectedSha,
+              expectedTotalBytes: resData.totalBytes,
+            });
+            if (!integrity.verified) {
+              throw new Error(integrity.error || 'Downloaded archive failed pre-save integrity check');
+            }
+            const archiveSha256 = integrity.actualArchiveSha256 || expectedSha;
             if (saveBlobFn) {
               saveBlobFn(resData.blob, archiveFilename);
             } else {
@@ -627,18 +670,20 @@ export async function downloadCompressedArchiveWithProgress(
               percent: 100,
               fetchedImages: images.length,
               validImages: images.length,
+              verifiedImages: images.length,
               bytesLoaded: resData.blob.size,
               bytesTotal: resData.blob.size,
               archiveSha256,
               isRunning: false,
               isPaused: false,
-              message: `Downloaded ${archiveFilename} (${formatBytes(resData.blob.size)})`,
+              message: `Verified & saved ${archiveFilename} (${formatBytes(resData.blob.size)})`,
             });
             return {
               success: true,
               filename: archiveFilename,
               format,
               fileCount: images.length,
+              verifiedImages: images.length,
               totalBytes: resData.blob.size,
               archiveSha256,
             };
@@ -700,7 +745,7 @@ export async function downloadCompressedArchiveWithProgress(
     }
   }
 
-  // Phase 3: Download staged file with real byte-transfer progress & Range 206 resumption (85% -> 100%)
+  // Phase 3: Download staged file with byte-transfer progress, optional hybrid browser recovery, & mandatory verification
   if (readyPayload) {
     let activeChunkBuffer: Uint8Array<ArrayBuffer>[] = [...transferChunks];
     let currentReceived = transferBytesLoaded;
@@ -717,7 +762,6 @@ export async function downloadCompressedArchiveWithProgress(
       );
 
       if (fileResp.status === 404 || fileResp.status === 410 || fileResp.status === 416) {
-        // Staged token expired on server (e.g. after long pause or restart) — cleanly rebuild
         if (resumeState?.token) {
           return downloadCompressedArchiveWithProgress({
             ...options,
@@ -766,7 +810,7 @@ export async function downloadCompressedArchiveWithProgress(
           if (value && value.byteLength > 0) {
             activeChunkBuffer.push(new Uint8Array(value));
             currentReceived += value.byteLength;
-            const pct = computeTransferProgressPercent(currentReceived, totalBytes, 85, 100);
+            const pct = computeTransferProgressPercent(currentReceived, totalBytes, 85, 96);
             emit({
               stage: 'downloading',
               filename: readyPayload.filename,
@@ -784,56 +828,213 @@ export async function downloadCompressedArchiveWithProgress(
         }
       }
 
-      const finalBlob = new Blob(activeChunkBuffer, { type: readyPayload.contentType });
-      if (finalBlob.size > 0) {
-        const computedArchiveSha =
-          readyPayload.archiveSha256 ||
-          fileResp.headers.get('x-archive-sha256') ||
-          (await computeSha256Hex(finalBlob).catch(() => undefined));
-        if (saveBlobFn) {
-          saveBlobFn(finalBlob, readyPayload.filename);
-        } else {
-          triggerBlobDownload(finalBlob, readyPayload.filename);
-        }
-        cleanupStagedArchiveToken(readyPayload.token);
-        emit({
-          stage: 'complete',
-          filename: readyPayload.filename,
-          percent: 100,
-          fetchedImages: images.length,
-          validImages: readyPayload.fileCount,
-          bytesLoaded: finalBlob.size,
-          bytesTotal: finalBlob.size,
-          usedBrowserCache: serverReusedCacheCount > 0 ? true : undefined,
-          reusedFromCacheCount: serverReusedCacheCount > 0 ? serverReusedCacheCount : undefined,
-          archiveSha256: computedArchiveSha,
-          checksumEntries: readyPayload.checksumEntries,
-          skippedCount: readyPayload.skippedCount ?? Math.max(0, images.length - readyPayload.fileCount),
-          isRunning: false,
-          isPaused: false,
-          message: `Downloaded ${readyPayload.filename} (${formatBytes(finalBlob.size)})`,
-        });
-        return {
-          success: true,
-          filename: readyPayload.filename,
-          format: readyPayload.format,
-          fileCount: readyPayload.fileCount,
-          totalBytes: finalBlob.size,
-          usedBrowserCache: serverReusedCacheCount > 0 ? true : undefined,
-          reusedFromCacheCount: serverReusedCacheCount > 0 ? serverReusedCacheCount : undefined,
-          archiveSha256: computedArchiveSha,
-          checksumEntries: readyPayload.checksumEntries,
-          skippedCount: readyPayload.skippedCount ?? Math.max(0, images.length - readyPayload.fileCount),
-        };
+      let finalBlob = new Blob(activeChunkBuffer, { type: readyPayload.contentType });
+      if (finalBlob.size === 0) {
+        throw new Error('Downloaded archive file was empty');
       }
-      throw new Error('Downloaded archive file was empty');
+
+      let finalChecksums: ChecksumEntry[] = [...(readyPayload.checksumEntries || [])];
+      let finalValidCount = readyPayload.fileCount;
+      const headerArchiveSha =
+        readyPayload.archiveSha256 || fileResp.headers.get('x-archive-sha256') || undefined;
+
+      emit({
+        stage: 'verifying',
+        filename: readyPayload.filename,
+        percent: 97,
+        fetchedImages: images.length,
+        validImages: finalValidCount,
+        bytesLoaded: finalBlob.size,
+        bytesTotal: finalBlob.size,
+        message: 'Verifying lossless archive & SHA-256 checksums...',
+      });
+
+      const initialVerification = await verifyZipArchiveIntegrity({
+        archiveBlob: finalBlob,
+        expectedEntries: finalChecksums,
+        expectedArchiveSha256: headerArchiveSha,
+        expectedTotalBytes: totalBytes,
+      });
+      if (!initialVerification.verified) {
+        throw new Error(initialVerification.error || 'Archive verification failed before saving');
+      }
+
+      let remainingFailedItems: FailedDownloadItem[] = (readyPayload.failedItems || []).map((f) => ({
+        id: f.id,
+        filename: f.filename,
+        url: f.url,
+        fallbackUrl: f.fallbackUrl,
+        linkedPageUrl: f.linkedPageUrl,
+        reason: f.reason,
+      }));
+      let verifiedCount =
+        initialVerification.verifiedEntriesCount > 0
+          ? initialVerification.verifiedEntriesCount
+          : finalValidCount;
+      let finalArchiveSha256 = initialVerification.actualArchiveSha256 || headerArchiveSha;
+
+      // Hybrid Recovery: if the server missed any images (e.g. IP block), attempt browser CORS/fallback recovery
+      // and patch recovered lossless files directly into the ZIP before saving!
+      if (remainingFailedItems.length > 0 && !signal?.aborted) {
+        emit({
+          stage: 'verifying',
+          filename: readyPayload.filename,
+          percent: 98,
+          message: `Recovering ${remainingFailedItems.length} missed image(s) via browser before finishing...`,
+        });
+
+        const stillMissing: FailedDownloadItem[] = [];
+        const recoveredPatches: Array<{
+          zipPath: string;
+          blob: Blob;
+          checksum: ChecksumEntry;
+        }> = [];
+
+        for (const missed of remainingFailedItems) {
+          if (signal?.aborted) break;
+          const imgMeta = images[
+            readyPayload.failedItems?.find((sf) => sf.id === missed.id || sf.filename === missed.filename)
+              ?.index ?? -1
+          ] || images.find((im) => im.id === missed.id || im.fullUrl === missed.url);
+
+          const targetUrl = imgMeta?.fullUrl || missed.url;
+          if (!targetUrl) {
+            stillMissing.push(missed);
+            continue;
+          }
+
+          const recovered = await fetchImageBlobWithFallbacks(
+            {
+              id: missed.id,
+              url: targetUrl,
+              filename: missed.filename,
+              fallbackUrl: imgMeta?.fallbackUrl || missed.fallbackUrl,
+              linkedPageUrl: imgMeta?.linkedPageUrl || missed.linkedPageUrl,
+              referer: sourceUrl,
+              relayUrl: relayUrl.trim() || undefined,
+            },
+            {
+              fetchFn,
+              timeoutMs: 16000,
+              maxAttempts: 2,
+              signal,
+              useCache: true,
+            }
+          );
+
+          if (recovered.blob && recovered.blob.size > 0) {
+            const sha256 = await computeSha256Hex(recovered.blob);
+            const baseFilename = missed.filename.includes('/')
+              ? missed.filename.slice(missed.filename.lastIndexOf('/') + 1)
+              : missed.filename;
+            recoveredPatches.push({
+              zipPath: missed.filename,
+              blob: recovered.blob,
+              checksum: {
+                id: missed.id,
+                filename: baseFilename,
+                relativePath: missed.filename,
+                sha256,
+                bytes: recovered.blob.size,
+                url: targetUrl,
+                resolvedVia: recovered.resolvedVia,
+              },
+            });
+          } else {
+            stillMissing.push({
+              ...missed,
+              reason: recovered.error || missed.reason,
+            });
+          }
+        }
+
+        if (recoveredPatches.length > 0 && !signal?.aborted) {
+          const patchedZip = await JSZip.loadAsync(await finalBlob.arrayBuffer());
+          for (const patch of recoveredPatches) {
+            patchedZip.file(patch.zipPath, patch.blob, { compression: 'STORE' });
+            finalChecksums.push(patch.checksum);
+            finalValidCount++;
+          }
+          const updatedSums = formatSha256SumsText(finalChecksums, [
+            `Ultimate Image Processor Archive Checksums (${readyPayload.filename})`,
+            `Images included: ${finalChecksums.length} of ${images.length}`,
+            `Verify after extraction with: sha256sum -c SHA256SUMS.txt`,
+          ]);
+          patchedZip.file('SHA256SUMS.txt', updatedSums, { compression: 'DEFLATE' });
+          finalBlob = await patchedZip.generateAsync({ type: 'blob', compression: 'STORE' });
+
+          // Re-verify the patched archive end-to-end before saving
+          const patchedVerify = await verifyZipArchiveIntegrity({
+            archiveBlob: finalBlob,
+            expectedEntries: finalChecksums,
+          });
+          if (!patchedVerify.verified) {
+            throw new Error(patchedVerify.error || 'Patched archive failed verification');
+          }
+          finalArchiveSha256 = patchedVerify.actualArchiveSha256;
+          verifiedCount = patchedVerify.verifiedEntriesCount;
+          remainingFailedItems = stillMissing;
+        }
+      }
+
+      if (saveBlobFn) {
+        saveBlobFn(finalBlob, readyPayload.filename);
+      } else {
+        triggerBlobDownload(finalBlob, readyPayload.filename);
+      }
+      cleanupStagedArchiveToken(readyPayload.token);
+
+      const finalSkippedCount =
+        remainingFailedItems.length > 0
+          ? remainingFailedItems.length
+          : readyPayload.skippedCount !== undefined
+            ? Math.max(0, images.length - finalValidCount)
+            : Math.max(0, images.length - finalValidCount);
+
+      emit({
+        stage: 'complete',
+        filename: readyPayload.filename,
+        percent: 100,
+        fetchedImages: images.length,
+        validImages: finalValidCount,
+        verifiedImages: verifiedCount,
+        bytesLoaded: finalBlob.size,
+        bytesTotal: finalBlob.size,
+        usedBrowserCache: serverReusedCacheCount > 0 ? true : undefined,
+        reusedFromCacheCount: serverReusedCacheCount > 0 ? serverReusedCacheCount : undefined,
+        archiveSha256: finalArchiveSha256,
+        checksumEntries: finalChecksums,
+        skippedCount: finalSkippedCount,
+        failedItems: remainingFailedItems,
+        isRunning: false,
+        isPaused: false,
+        message:
+          finalSkippedCount === 0
+            ? `Verified all ${verifiedCount} lossless images · ${readyPayload.filename} (${formatBytes(finalBlob.size)})`
+            : `Verified ${verifiedCount}/${images.length} images (${finalSkippedCount} missing) · ${readyPayload.filename}`,
+      });
+
+      return {
+        success: true,
+        filename: readyPayload.filename,
+        format: readyPayload.format,
+        fileCount: finalValidCount,
+        verifiedImages: verifiedCount,
+        totalBytes: finalBlob.size,
+        usedBrowserCache: serverReusedCacheCount > 0 ? true : undefined,
+        reusedFromCacheCount: serverReusedCacheCount > 0 ? serverReusedCacheCount : undefined,
+        archiveSha256: finalArchiveSha256,
+        checksumEntries: finalChecksums,
+        skippedCount: finalSkippedCount,
+        failedItems: remainingFailedItems,
+      };
     } catch (downloadErr: any) {
       if (isPausedSignal()) {
         const pausedPct = computeTransferProgressPercent(
           currentReceived,
           readyPayload.totalBytes,
           85,
-          99
+          97
         );
         onPauseSnapshot?.({
           token: readyPayload.token,
@@ -889,11 +1090,13 @@ export async function downloadCompressedArchiveWithProgress(
           totalBytes: 0,
         };
       }
+      // If staged stream or verification failed, fall back cleanly to in-browser ZIP packaging
+      cleanupStagedArchiveToken(readyPayload.token);
       serverError = downloadErr?.message || 'Transfer interrupted';
     }
   }
 
-  // Fallback: In-browser ZIP packaging with granular fetch + JSZip progress (0% -> 100%)
+  // Fallback / Browser Cache Packaging: Lossless JSZip with automatic recovery pass & pre-save verification
   if (isPausedSignal()) {
     onPauseSnapshot?.({
       filename: archiveFilename,
@@ -950,8 +1153,8 @@ export async function downloadCompressedArchiveWithProgress(
       message: isCacheFirstZip
         ? `Reusing ${cacheStats?.reusableCount ?? 0}/${images.length} loaded webpage images for .ZIP...`
         : serverError
-          ? `Switching to browser .ZIP fallback (0/${images.length})...`
-          : `Fetching images in browser (0/${images.length})...`,
+          ? `Switching to browser .ZIP recovery (0/${images.length})...`
+          : `Fetching lossless images in browser (0/${images.length})...`,
     });
 
     const clientZip = new JSZip();
@@ -982,64 +1185,84 @@ export async function downloadCompressedArchiveWithProgress(
       }
       seenNames.add(uniqueName);
       return {
+        idx: overallIdx,
         img,
         uniqueName,
         zipEntryPath: folderKey ? `${folderKey}/${uniqueName}` : uniqueName,
       };
     });
 
-    let cursor = 0;
-    let completed = 0;
-    const workerCount = Math.min(6, resolvedPaths.length);
     const checksumByIndex: Array<ChecksumEntry | null> = new Array(resolvedPaths.length).fill(null);
+    const failedByIndex = new Map<number, FailedDownloadItem>();
+    let completed = 0;
 
+    const processSingleZipImage = async (
+      entryInfo: (typeof resolvedPaths)[number],
+      retryOpts?: { timeoutMs: number; maxAttempts: number; useCache?: boolean }
+    ): Promise<boolean> => {
+      const { idx, img, uniqueName, zipEntryPath } = entryInfo;
+      const { blob: imageBlob, resolvedVia, error } = await fetchImageBlobWithFallbacks(
+        {
+          id: img.id || `zip-${idx}`,
+          url: img.fullUrl,
+          filename: uniqueName,
+          fallbackUrl: img.fallbackUrl,
+          linkedPageUrl: img.linkedPageUrl,
+          referer: sourceUrl,
+          relayUrl: relayUrl.trim() || undefined,
+        },
+        {
+          fetchFn,
+          timeoutMs: retryOpts?.timeoutMs ?? 14000,
+          maxAttempts: retryOpts?.maxAttempts ?? 2,
+          signal,
+          useCache: retryOpts?.useCache ?? true,
+        }
+      );
+
+      if (imageBlob && imageBlob.size > 0) {
+        const sha256 = await computeSha256Hex(imageBlob).catch(() => '');
+        clientZip.file(zipEntryPath, imageBlob, { compression: 'STORE' });
+        checksumByIndex[idx] = {
+          id: img.id,
+          filename: uniqueName,
+          relativePath: zipEntryPath,
+          sha256,
+          bytes: imageBlob.size,
+          url: img.fullUrl,
+          resolvedVia,
+        };
+        failedByIndex.delete(idx);
+        addedCount++;
+        bytesFetched += imageBlob.size;
+        if (isCacheResolvedVia(resolvedVia)) {
+          reusedFromCacheCount++;
+        }
+        return true;
+      }
+
+      failedByIndex.set(idx, {
+        id: img.id || `zip-${idx}`,
+        filename: uniqueName,
+        url: img.fullUrl,
+        fallbackUrl: img.fallbackUrl,
+        linkedPageUrl: img.linkedPageUrl,
+        reason: error || 'Remote host blocked or timed out',
+      });
+      return false;
+    };
+
+    // Pass 1: Concurrent browser fetch
+    let cursor = 0;
+    const workerCount = Math.min(4, resolvedPaths.length);
     await Promise.all(
       Array.from({ length: workerCount }, async () => {
         while (!signal?.aborted) {
-          const idx = cursor++;
-          if (idx >= resolvedPaths.length) break;
-          const { img, uniqueName, zipEntryPath } = resolvedPaths[idx];
-
-          const { blob: imageBlob, resolvedVia } = await fetchImageBlobWithFallbacks(
-            {
-              id: img.id || `zip-${idx}`,
-              url: img.fullUrl,
-              filename: uniqueName,
-              fallbackUrl: img.fallbackUrl,
-              linkedPageUrl: img.linkedPageUrl,
-              referer: sourceUrl,
-              relayUrl: relayUrl.trim() || undefined,
-            },
-            {
-              fetchFn,
-              timeoutMs: 12000,
-              signal,
-              useCache: true,
-            }
-          );
-
-          if (imageBlob && imageBlob.size > 0) {
-            const sha256 = await computeSha256Hex(imageBlob).catch(() => '');
-            clientZip.file(zipEntryPath, imageBlob, { compression: 'STORE' });
-            if (sha256) {
-              checksumByIndex[idx] = {
-                id: img.id,
-                filename: uniqueName,
-                relativePath: zipEntryPath,
-                sha256,
-                bytes: imageBlob.size,
-                url: img.fullUrl,
-                resolvedVia,
-              };
-            }
-            addedCount++;
-            bytesFetched += imageBlob.size;
-            if (isCacheResolvedVia(resolvedVia)) {
-              reusedFromCacheCount++;
-            }
-          }
+          const i = cursor++;
+          if (i >= resolvedPaths.length) break;
+          await processSingleZipImage(resolvedPaths[i]);
           completed++;
-          const fetchPct = Math.min(70, Math.max(2, Math.round(2 + (completed / resolvedPaths.length) * 68)));
+          const fetchPct = Math.min(64, Math.max(2, Math.round(2 + (completed / resolvedPaths.length) * 62)));
           emit({
             format: 'zip',
             filename: fallbackFilename,
@@ -1052,12 +1275,46 @@ export async function downloadCompressedArchiveWithProgress(
             usedBrowserCache: isCacheFirstZip || reusedFromCacheCount > 0,
             reusedFromCacheCount,
             message: isCacheFirstZip
-              ? `Reading webpage data (${completed}/${resolvedPaths.length} · ${reusedFromCacheCount} cached · ${formatBytes(bytesFetched)})`
-              : `Browser fallback: fetching ${completed}/${resolvedPaths.length} (${formatBytes(bytesFetched)})`,
+              ? `Reading lossless webpage data (${completed}/${resolvedPaths.length} · ${reusedFromCacheCount} cached · ${formatBytes(bytesFetched)})`
+              : `Fetching lossless images (${completed}/${resolvedPaths.length} · ${formatBytes(bytesFetched)})`,
           });
         }
       })
     );
+
+    // Pass 2: Automatic slow retry for any missed items before finalizing ZIP
+    if (failedByIndex.size > 0 && !signal?.aborted) {
+      const retryQueue = Array.from(failedByIndex.keys())
+        .sort((a, b) => a - b)
+        .map((idx) => resolvedPaths[idx]);
+      let retryCursor = 0;
+      const retryWorkers = Math.min(2, retryQueue.length);
+
+      emit({
+        format: 'zip',
+        filename: fallbackFilename,
+        stage: 'fetching',
+        percent: 66,
+        fetchedImages: completed,
+        validImages: addedCount,
+        bytesLoaded: bytesFetched,
+        message: `Retrying ${retryQueue.length} missed image(s) before packaging...`,
+      });
+
+      await Promise.all(
+        Array.from({ length: retryWorkers }, async () => {
+          while (!signal?.aborted) {
+            const rIdx = retryCursor++;
+            if (rIdx >= retryQueue.length) break;
+            await processSingleZipImage(retryQueue[rIdx], {
+              timeoutMs: 18000,
+              maxAttempts: 2,
+              useCache: false,
+            });
+          }
+        })
+      );
+    }
 
     if (isPausedSignal()) {
       onPauseSnapshot?.({
@@ -1122,6 +1379,7 @@ export async function downloadCompressedArchiveWithProgress(
       };
     }
 
+    const remainingFailedItems = Array.from(failedByIndex.values());
     if (addedCount === 0) {
       throw new Error(
         serverError ||
@@ -1151,17 +1409,18 @@ export async function downloadCompressedArchiveWithProgress(
       usedBrowserCache: isCacheFirstZip || reusedFromCacheCount > 0,
       reusedFromCacheCount,
       checksumEntries,
-      skippedCount: Math.max(0, resolvedPaths.length - addedCount),
+      skippedCount: remainingFailedItems.length,
+      failedItems: remainingFailedItems,
       message: isCacheFirstZip
-        ? 'Packaging .ZIP from cached webpage images (0%)...'
-        : 'Generating browser .ZIP archive (0%)...',
+        ? 'Packaging lossless .ZIP from cached webpage images (0%)...'
+        : 'Generating lossless .ZIP archive (0%)...',
     });
 
     const zipBlob = await clientZip.generateAsync(
       { type: 'blob', compression: 'STORE' },
       (meta) => {
         const compPct = Math.min(100, Math.max(0, Math.round(meta.percent)));
-        const overall = Math.min(99, Math.max(70, Math.round(70 + (compPct / 100) * 29)));
+        const overall = Math.min(95, Math.max(70, Math.round(70 + (compPct / 100) * 25)));
         emit({
           format: 'zip',
           filename: fallbackFilename,
@@ -1174,19 +1433,49 @@ export async function downloadCompressedArchiveWithProgress(
           usedBrowserCache: isCacheFirstZip || reusedFromCacheCount > 0,
           reusedFromCacheCount,
           message: isCacheFirstZip
-            ? `Packaging .ZIP from cached webpage images (${compPct}%)`
-            : `Generating browser .ZIP archive (${compPct}%)`,
+            ? `Packaging lossless .ZIP from cached webpage images (${compPct}%)`
+            : `Generating lossless .ZIP archive (${compPct}%)`,
         });
       }
     );
 
-    const archiveSha256 = await computeSha256Hex(zipBlob).catch(() => undefined);
+    // Pre-completion verification: verify ZIP container central directory + every packed entry SHA-256
+    emit({
+      format: 'zip',
+      filename: fallbackFilename,
+      stage: 'verifying',
+      percent: 98,
+      fetchedImages: resolvedPaths.length,
+      validImages: addedCount,
+      bytesLoaded: zipBlob.size,
+      bytesTotal: zipBlob.size,
+      isFallback: !isCacheFirstZip,
+      usedBrowserCache: isCacheFirstZip || reusedFromCacheCount > 0,
+      reusedFromCacheCount,
+      checksumEntries,
+      skippedCount: remainingFailedItems.length,
+      failedItems: remainingFailedItems,
+      message: `Verifying all ${addedCount} lossless file(s) & SHA-256 inside .ZIP before saving...`,
+    });
+
+    const integrity = await verifyZipArchiveIntegrity({
+      archiveBlob: zipBlob,
+      expectedEntries: checksumEntries,
+      expectedTotalBytes: zipBlob.size,
+    });
+
+    if (!integrity.verified) {
+      throw new Error(integrity.error || 'Pre-save archive verification failed');
+    }
+
+    const archiveSha256 = integrity.actualArchiveSha256;
 
     if (saveBlobFn) {
       saveBlobFn(zipBlob, fallbackFilename);
     } else {
       triggerBlobDownload(zipBlob, fallbackFilename);
     }
+
     emit({
       format: 'zip',
       filename: fallbackFilename,
@@ -1194,6 +1483,7 @@ export async function downloadCompressedArchiveWithProgress(
       percent: 100,
       fetchedImages: resolvedPaths.length,
       validImages: addedCount,
+      verifiedImages: integrity.verifiedEntriesCount || addedCount,
       bytesLoaded: zipBlob.size,
       bytesTotal: zipBlob.size,
       isRunning: false,
@@ -1202,8 +1492,12 @@ export async function downloadCompressedArchiveWithProgress(
       reusedFromCacheCount,
       archiveSha256,
       checksumEntries,
-      skippedCount: Math.max(0, resolvedPaths.length - addedCount),
-      message: `Downloaded ${fallbackFilename} (${formatBytes(zipBlob.size)})`,
+      skippedCount: remainingFailedItems.length,
+      failedItems: remainingFailedItems,
+      message:
+        remainingFailedItems.length === 0
+          ? `Verified all ${integrity.verifiedEntriesCount || addedCount} lossless images · ${fallbackFilename} (${formatBytes(zipBlob.size)})`
+          : `Verified ${integrity.verifiedEntriesCount || addedCount}/${resolvedPaths.length} images (${remainingFailedItems.length} missing) · ${fallbackFilename}`,
     });
 
     return {
@@ -1211,13 +1505,15 @@ export async function downloadCompressedArchiveWithProgress(
       filename: fallbackFilename,
       format: 'zip',
       fileCount: addedCount,
+      verifiedImages: integrity.verifiedEntriesCount || addedCount,
       totalBytes: zipBlob.size,
       usedFallback: !isCacheFirstZip,
       usedBrowserCache: isCacheFirstZip || reusedFromCacheCount > 0,
       reusedFromCacheCount,
       archiveSha256,
       checksumEntries,
-      skippedCount: Math.max(0, resolvedPaths.length - addedCount),
+      skippedCount: remainingFailedItems.length,
+      failedItems: remainingFailedItems,
     };
   } catch (err: any) {
     const errMsg = err?.message || 'Batch download failed';

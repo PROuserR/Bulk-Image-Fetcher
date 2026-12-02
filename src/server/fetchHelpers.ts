@@ -6,6 +6,12 @@ import {
   isGettyIncompleteShellHtml,
   buildGettyMirrorFallbackUrl,
 } from '../utils/gettyExtractor.ts';
+import {
+  hasTruncatedContentLength,
+  isRetryableHttpStatus,
+  parseRetryAfterMs,
+  validateBinaryImageBytes,
+} from '../utils/downloadIntegrity.ts';
 
 export const DEFAULT_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
@@ -421,23 +427,14 @@ export async function fetchImageWithRefererFallback(
 }
 
 /**
- * Validates that a downloaded payload is non-empty binary image data rather than an HTML/JSON error page.
+ * Validates that a downloaded payload is non-empty binary image data rather than an HTML/JSON/XML error page.
  */
 export function isValidImageBuffer(
   buf: Buffer,
   contentType = 'image/jpeg',
   minBytes = 1
 ): boolean {
-  if (buf.byteLength < minBytes) return false;
-  const lowerType = contentType.toLowerCase();
-  if (lowerType.includes('text/html') || lowerType.includes('application/json')) {
-    return false;
-  }
-  const headStr = buf.subarray(0, 32).toString('ascii').toLowerCase();
-  if (headStr.includes('<!doc') || headStr.includes('<html')) {
-    return false;
-  }
-  return true;
+  return validateBinaryImageBytes(buf, contentType, minBytes).valid;
 }
 
 export interface CachedImageBufferResult {
@@ -539,6 +536,7 @@ export async function fetchValidImageBuffer(
     timeoutMs?: number;
     minBytes?: number;
     useCache?: boolean;
+    maxAttempts?: number;
     fetcher?: (url: string, referer: string, timeoutMs: number) => Promise<globalThis.Response>;
   } = {}
 ): Promise<CachedImageBufferResult | null> {
@@ -546,9 +544,10 @@ export async function fetchValidImageBuffer(
   const {
     explicitReferer,
     relayUrl = '',
-    timeoutMs = 8500,
+    timeoutMs = 11000,
     minBytes = 1,
     useCache,
+    maxAttempts = 3,
     fetcher,
   } = options;
 
@@ -577,16 +576,39 @@ export async function fetchValidImageBuffer(
 
   const task = (async (): Promise<CachedImageBufferResult | null> => {
     try {
-      const resp = await effectiveFetcher(fetchTarget, referer, timeoutMs);
-      if (!resp.ok) return null;
-      const contentType = resp.headers.get('content-type') || 'application/octet-stream';
-      const buf = Buffer.from(await resp.arrayBuffer());
-      if (!isValidImageBuffer(buf, contentType, minBytes)) return null;
-      const etag = shouldCache
-        ? setCachedImageBufferEntry(cacheKey, buf, contentType)
-        : computeBufferEtag(buf);
-      return { buf, contentType, etag, fromCache: false };
-    } catch {
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        let shouldRetry = false;
+        let retryDelayMs = 250 * Math.pow(2, attempt);
+        try {
+          const resp = await effectiveFetcher(fetchTarget, referer, timeoutMs);
+          if (!resp.ok) {
+            shouldRetry = isRetryableHttpStatus(resp.status);
+            retryDelayMs = parseRetryAfterMs(resp.headers) ?? retryDelayMs;
+          } else {
+            const contentType = resp.headers.get('content-type') || 'application/octet-stream';
+            const buf = Buffer.from(await resp.arrayBuffer());
+            const truncCheck = hasTruncatedContentLength(resp.headers, buf.byteLength);
+            if (truncCheck.truncated) {
+              shouldRetry = true;
+            } else if (isValidImageBuffer(buf, contentType, minBytes)) {
+              const etag = shouldCache
+                ? setCachedImageBufferEntry(cacheKey, buf, contentType)
+                : computeBufferEtag(buf);
+              return { buf, contentType, etag, fromCache: false };
+            } else {
+              // Deterministic non-image payload (HTML/JSON/XML/undersized)
+              return null;
+            }
+          }
+        } catch {
+          shouldRetry = true;
+        }
+
+        if (!shouldRetry || attempt >= maxAttempts - 1) {
+          return null;
+        }
+        await new Promise((r) => setTimeout(r, retryDelayMs));
+      }
       return null;
     } finally {
       if (shouldCache) {
@@ -610,6 +632,8 @@ export interface ImageBufferFallbackParams {
   minBytes?: number;
   allowFallbackUrl?: boolean;
   useCache?: boolean;
+  maxAttempts?: number;
+  timeoutMs?: number;
   resolveDetailPageUrl?: (detailUrl: string) => Promise<string | null>;
   fetcher?: (url: string, referer: string, timeoutMs: number) => Promise<globalThis.Response>;
 }
@@ -630,6 +654,8 @@ export async function resolveImageBufferWithFallbacks(
     minBytes = 1,
     allowFallbackUrl = true,
     useCache,
+    maxAttempts = 3,
+    timeoutMs = 11000,
     resolveDetailPageUrl,
     fetcher,
   } = params;
@@ -639,9 +665,10 @@ export async function resolveImageBufferWithFallbacks(
   let result = await fetchValidImageBuffer(imageUrl, {
     explicitReferer,
     relayUrl,
-    timeoutMs: 8500,
+    timeoutMs,
     minBytes,
     useCache: shouldCache,
+    maxAttempts,
     fetcher,
   });
 
@@ -654,9 +681,10 @@ export async function resolveImageBufferWithFallbacks(
         result = await fetchValidImageBuffer(resolvedUrl, {
           explicitReferer,
           relayUrl,
-          timeoutMs: 8000,
+          timeoutMs: Math.max(9000, timeoutMs - 1000),
           minBytes,
           useCache: shouldCache,
+          maxAttempts,
           fetcher,
         });
       }
@@ -669,9 +697,10 @@ export async function resolveImageBufferWithFallbacks(
     result = await fetchValidImageBuffer(fallbackUrl, {
       explicitReferer,
       relayUrl,
-      timeoutMs: 6000,
+      timeoutMs: Math.max(8500, timeoutMs - 2000),
       minBytes,
       useCache: shouldCache,
+      maxAttempts,
       fetcher,
     });
   }
@@ -684,9 +713,10 @@ export async function resolveImageBufferWithFallbacks(
       result = await fetchValidImageBuffer(IFAP_MIRROR_FALLBACKS[idMatch], {
         explicitReferer,
         relayUrl: '',
-        timeoutMs: 6000,
+        timeoutMs: 8500,
         minBytes,
         useCache: shouldCache,
+        maxAttempts,
         fetcher,
       });
     }

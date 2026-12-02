@@ -88,6 +88,7 @@ interface GalleryViewProps {
   onResumeArchiveDownload?: () => void;
   onCancelArchiveDownload?: () => void;
   onDismissArchiveDownload?: () => void;
+  onRetryMissingArchive?: () => void;
   faceScanMap?: Record<string, FaceScanResult>;
   faceScanStatus?: FaceScanStatusSummary;
   onScanHumanFaces?: (targetImages: ScrapedImage[]) => Promise<boolean>;
@@ -450,6 +451,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   onResumeArchiveDownload,
   onCancelArchiveDownload,
   onDismissArchiveDownload,
+  onRetryMissingArchive,
   faceScanMap,
   faceScanStatus,
   onScanHumanFaces,
@@ -1500,6 +1502,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
         onResumeArchiveDownload={onResumeArchiveDownload}
         onCancelArchiveDownload={onCancelArchiveDownload}
         onDismissArchiveDownload={onDismissArchiveDownload}
+        onRetryMissingArchive={onRetryMissingArchive}
         initialFilters={filters}
         previewMap={previewMap}
         faceScanMap={faceScanMap}

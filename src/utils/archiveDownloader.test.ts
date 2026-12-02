@@ -252,3 +252,149 @@ test('downloadCompressedArchiveWithProgress streams server-packaged .zip when im
   }
 });
 
+test('downloadCompressedArchiveWithProgress recovers server-failed items in browser, patches ZIP losslessly, and verifies checksums before saving', async () => {
+  clearClientImageCache();
+  const JSZipMod = (await import('jszip')).default;
+  const { computeSha256Hex, formatSha256SumsText } = await import('./checksumUtils.ts');
+
+  const png1 = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 10, 20, 30, 40]);
+  const png2 = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 50, 60, 70, 80]);
+  const sha1 = await computeSha256Hex(png1);
+
+  const serverEntries = [
+    { id: 'img-1', filename: 'photo_1.png', relativePath: 'photo_1.png', sha256: sha1, bytes: png1.byteLength },
+  ];
+
+  const partialZip = new JSZipMod();
+  partialZip.file('photo_1.png', png1, { compression: 'STORE' });
+  partialZip.file('SHA256SUMS.txt', formatSha256SumsText(serverEntries), { compression: 'DEFLATE' });
+  const partialZipBuffer = new Uint8Array(
+    await partialZip.generateAsync({ type: 'uint8array', compression: 'STORE' })
+  );
+  const partialZipSha = await computeSha256Hex(partialZipBuffer);
+
+  const prevFetch = globalThis.fetch;
+  let savedBlob: Blob | null = null;
+  let savedFilename = '';
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const u = String(input);
+    if (u === '/api/download-zip' && init?.method === 'POST') {
+      const ndjson =
+        JSON.stringify({
+          stage: 'ready',
+          token: '22222222-2222-4222-8222-222222222222',
+          filename: 'HybridRecovery.zip',
+          format: 'zip',
+          contentType: 'application/zip',
+          totalBytes: partialZipBuffer.byteLength,
+          fileCount: 1,
+          skippedCount: 1,
+          failedItems: [
+            {
+              index: 1,
+              id: 'img-2',
+              filename: 'photo_2.png',
+              url: 'https://browser-only.example.com/photo_2.png',
+              reason: 'HTTP 403 from server IP',
+            },
+          ],
+          archiveSha256: partialZipSha,
+          checksumEntries: serverEntries,
+          percent: 85,
+        }) + '\n';
+      return new Response(ndjson, {
+        status: 200,
+        headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8' },
+      });
+    }
+    if (u.includes('/api/download-zip?token=')) {
+      return new Response(partialZipBuffer, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/zip',
+          'Content-Length': String(partialZipBuffer.byteLength),
+        },
+      });
+    }
+    return new Response(null, { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const result = await downloadCompressedArchiveWithProgress({
+      images: [
+        {
+          id: 'img-1',
+          fullUrl: 'https://cdn.example.com/photo_1.png',
+          thumbnailUrl: 'https://cdn.example.com/photo_1.png',
+          filename: 'photo_1.png',
+          altText: 'Photo 1',
+          format: 'png',
+          resolutionTier: 'hd',
+          isUnshrunk: true,
+          unshrinkMethod: 'Direct Master',
+        },
+        {
+          id: 'img-2',
+          fullUrl: 'https://browser-only.example.com/photo_2.png',
+          thumbnailUrl: 'https://browser-only.example.com/photo_2.png',
+          filename: 'photo_2.png',
+          altText: 'Photo 2',
+          format: 'png',
+          resolutionTier: 'hd',
+          isUnshrunk: true,
+          unshrinkMethod: 'Direct Master',
+        },
+      ],
+      pageTitle: 'HybridRecovery',
+      sourceUrl: 'https://example.com',
+      format: 'zip',
+      fetchFn: async (url) => {
+        if (url === 'https://browser-only.example.com/photo_2.png') {
+          return {
+            ok: true,
+            status: 200,
+            headers: new Headers({
+              'content-type': 'image/png',
+              'content-length': String(png2.byteLength),
+            }),
+            blob: async () => new Blob([png2], { type: 'image/png' }),
+          };
+        }
+        return {
+          ok: false,
+          status: 403,
+          headers: new Headers(),
+          blob: async () => new Blob([]),
+        };
+      },
+      saveBlobFn: (blob, filename) => {
+        savedBlob = blob;
+        savedFilename = filename;
+      },
+    });
+
+    assert.equal(result.success, true);
+    assert.equal(savedFilename, 'HybridRecovery.zip');
+    assert.equal(result.fileCount, 2);
+    assert.equal(result.verifiedImages, 2);
+    assert.equal(result.skippedCount, 0);
+    assert.equal(result.failedItems?.length ?? 0, 0);
+    assert.ok(savedBlob);
+
+    const verifiedZip = await JSZipMod.loadAsync(await savedBlob!.arrayBuffer());
+    const recoveredFile = verifiedZip.file('photo_2.png');
+    assert.ok(recoveredFile, 'Expected browser-recovered photo_2.png to be patched into final ZIP');
+    const recoveredBytes = await recoveredFile!.async('uint8array');
+    assert.deepEqual(Array.from(recoveredBytes), Array.from(png2), 'Patched bytes must remain 100% lossless');
+
+    const sumsText = await verifiedZip.file('SHA256SUMS.txt')!.async('string');
+    const sha2 = await computeSha256Hex(png2);
+    assert.ok(sumsText.includes(sha2), 'Expected updated SHA256SUMS.txt to contain patched file hash');
+  } finally {
+    globalThis.fetch = prevFetch;
+    clearClientImageCache();
+  }
+});
+
+

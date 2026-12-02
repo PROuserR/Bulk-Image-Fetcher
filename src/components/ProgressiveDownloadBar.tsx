@@ -60,8 +60,10 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
     completed,
     saved,
     failed,
+    verifiedCount,
     percent,
     bytesSaved,
+    phase,
     currentItems,
     isRunning,
     isPaused,
@@ -74,6 +76,18 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
   const remaining = Math.max(0, total - saved - failed);
   const isCompleteSuccess = !isRunning && !isPaused && !isCancelled && !hasFailures && saved > 0;
   const hasChecksums = (checksumEntries?.length ?? 0) > 0;
+  const runningLabel =
+    phase === 'retrying'
+      ? 'Retrying missed files...'
+      : phase === 'verifying'
+        ? 'Verifying lossless files...'
+        : 'Lossless parallel save';
+  const activeVerb =
+    phase === 'retrying'
+      ? 'Retrying'
+      : phase === 'verifying'
+        ? 'Verifying'
+        : 'Downloading';
 
   return (
     <section
@@ -114,7 +128,15 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
                 <>
                   <span className="text-zinc-300 dark:text-zinc-700">·</span>
                   <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400">
-                    4 parallel workers
+                    {runningLabel}
+                  </span>
+                </>
+              )}
+              {isCompleteSuccess && (
+                <>
+                  <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    {verifiedCount || saved}/{total} lossless verified
                   </span>
                 </>
               )}
@@ -146,7 +168,7 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
 
             {!isCollapsed && isRunning && currentItems.length > 0 && (
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5 font-mono max-w-[320px]">
-                Downloading: {currentItems.join(', ')}
+                {activeVerb}: {currentItems.join(', ')}
               </p>
             )}
           </div>

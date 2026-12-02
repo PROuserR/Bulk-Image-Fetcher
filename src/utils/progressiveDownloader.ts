@@ -2,8 +2,8 @@
  * @module progressiveDownloader
  * Concurrent, pausable, zero-double-fetch image download queue for saving masters individually
  * or directly into a user-selected directory via the File System Access API.
- * Reuses Blobs already cached in memory or HTTP preview cache before hitting `/api/download-file`
- * or CORS-direct master URLs.
+ * Enforces lossless original bytes, retries transient HTTP/network errors automatically,
+ * and verifies payload integrity + disk writes before finishing.
  */
 import { buildDownloadFileUrl, triggerBlobDownload } from './downloader';
 import {
@@ -15,6 +15,12 @@ import {
   setCachedImageBlob,
 } from './clientImageCache';
 import { computeSha256Hex, type ChecksumEntry } from './checksumUtils';
+import {
+  hasTruncatedContentLength,
+  isRetryableHttpStatus,
+  parseRetryAfterMs,
+  validateImageBlob,
+} from './downloadIntegrity';
 
 export function isCacheResolvedVia(via?: string): boolean {
   return (
@@ -35,12 +41,22 @@ export interface DownloadItemInput {
   relayUrl?: string;
 }
 
-export type DownloadItemStatus = 'pending' | 'downloading' | 'saved' | 'failed';
+export type DownloadItemStatus = 'pending' | 'downloading' | 'verifying' | 'saved' | 'failed';
+
+export type ProgressiveDownloadPhase =
+  | 'downloading'
+  | 'retrying'
+  | 'verifying'
+  | 'complete'
+  | 'paused'
+  | 'cancelled';
 
 export interface FailedDownloadItem {
   id: string;
   filename: string;
   url: string;
+  fallbackUrl?: string;
+  linkedPageUrl?: string;
   reason: string;
 }
 
@@ -48,6 +64,7 @@ export interface ItemProgressEntry {
   status: DownloadItemStatus;
   bytes?: number;
   sha256?: string;
+  verified?: boolean;
   error?: string;
   resolvedVia?: string;
 }
@@ -57,10 +74,12 @@ export interface ProgressiveDownloadProgress {
   completed: number;
   saved: number;
   failed: number;
+  verifiedCount: number;
   activeCount: number;
   percent: number;
   bytesSaved: number;
   cacheReusedCount: number;
+  phase: ProgressiveDownloadPhase;
   currentItems: string[];
   isRunning: boolean;
   isPaused: boolean;
@@ -78,6 +97,12 @@ export type FetchLike = (
 
 export type SaveBlobLike = (blob: Blob, filename: string) => Promise<void> | void;
 
+export type VerifySavedBlobLike = (
+  blob: Blob,
+  filename: string,
+  expectedSha256: string
+) => Promise<boolean> | boolean;
+
 export interface ProgressiveResumeState {
   savedItemIds?: string[];
   bytesSaved?: number;
@@ -93,6 +118,7 @@ export interface ProgressiveDownloadOptions {
   skipChecksum?: boolean;
   fetchFn?: FetchLike;
   saveBlobFn?: SaveBlobLike;
+  verifySavedBlobFn?: VerifySavedBlobLike;
   onProgress?: (progress: ProgressiveDownloadProgress) => void;
 }
 
@@ -130,9 +156,9 @@ async function fetchValidBlobWithTimeout(
   init: RequestInit,
   timeoutMs: number,
   outerSignal?: AbortSignal
-): Promise<{ blob: Blob | null; status?: number; reason?: string }> {
+): Promise<{ blob: Blob | null; status?: number; retryable?: boolean; reason?: string }> {
   if (outerSignal?.aborted) {
-    return { blob: null, reason: 'Cancelled' };
+    return { blob: null, retryable: false, reason: 'Cancelled' };
   }
 
   const controller = new AbortController();
@@ -145,22 +171,50 @@ async function fetchValidBlobWithTimeout(
   try {
     const resp = await fetchFn(targetUrl, { ...init, signal: controller.signal });
     if (!resp.ok) {
-      return { blob: null, status: resp.status, reason: `HTTP ${resp.status}` };
+      const retryAfter = parseRetryAfterMs(resp.headers, 1500);
+      return {
+        blob: null,
+        status: resp.status,
+        retryable: isRetryableHttpStatus(resp.status),
+        reason: retryAfter ? `HTTP ${resp.status} (retry ${retryAfter}ms)` : `HTTP ${resp.status}`,
+      };
     }
     const contentType = (resp.headers?.get?.('content-type') || '').toLowerCase();
-    if (contentType.includes('text/html') || contentType.includes('application/json')) {
-      return { blob: null, status: resp.status, reason: `Unexpected ${contentType} response` };
-    }
     const blob = await resp.blob();
     if (!blob || blob.size === 0) {
-      return { blob: null, status: resp.status, reason: 'Empty file received' };
+      return { blob: null, status: resp.status, retryable: true, reason: 'Empty file received' };
     }
+
+    const truncCheck = hasTruncatedContentLength(resp.headers, blob.size);
+    if (truncCheck.truncated) {
+      return {
+        blob: null,
+        status: resp.status,
+        retryable: true,
+        reason: `Truncated transfer (${blob.size} of ${truncCheck.expectedBytes} bytes)`,
+      };
+    }
+
+    const check = await validateImageBlob(blob, contentType || blob.type);
+    if (!check.valid) {
+      return {
+        blob: null,
+        status: resp.status,
+        retryable: false,
+        reason: check.reason || `Unexpected ${contentType || 'non-image'} response`,
+      };
+    }
+
     return { blob, status: resp.status };
   } catch (err: any) {
     if (outerSignal?.aborted) {
-      return { blob: null, reason: 'Cancelled' };
+      return { blob: null, retryable: false, reason: 'Cancelled' };
     }
-    return { blob: null, reason: err?.message || 'Network fetch failed' };
+    return {
+      blob: null,
+      retryable: true,
+      reason: err?.message || 'Network fetch failed',
+    };
   } finally {
     clearTimeout(timer);
     if (outerSignal) {
@@ -169,8 +223,38 @@ async function fetchValidBlobWithTimeout(
   }
 }
 
+async function fetchWithTransientRetries(
+  fetchFn: FetchLike,
+  targetUrl: string,
+  init: RequestInit,
+  timeoutMs: number,
+  outerSignal: AbortSignal | undefined,
+  maxAttempts = 2
+): Promise<{ blob: Blob | null; status?: number; reason?: string }> {
+  let lastResult: { blob: Blob | null; status?: number; retryable?: boolean; reason?: string } = {
+    blob: null,
+  };
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (outerSignal?.aborted) {
+      return { blob: null, reason: 'Cancelled' };
+    }
+    lastResult = await fetchValidBlobWithTimeout(fetchFn, targetUrl, init, timeoutMs, outerSignal);
+    if (lastResult.blob) {
+      return lastResult;
+    }
+    if (!lastResult.retryable || attempt >= maxAttempts - 1) {
+      break;
+    }
+    const backoffMs = 150 * Math.pow(2, attempt);
+    await new Promise((r) => setTimeout(r, backoffMs));
+  }
+
+  return lastResult;
+}
+
 /**
- * Resolves a single image `Blob` through layered fallbacks:
+ * Resolves a single lossless image `Blob` through layered fallbacks with transient retries:
  * 1) In-memory LRU Blob cache -> 2) Reusable full-res preview HTTP cache ->
  * 3) Same-origin `/api/download-file` proxy -> 4) Direct & fallback CORS fetches.
  */
@@ -179,12 +263,14 @@ export async function fetchImageBlobWithFallbacks(
   options: {
     fetchFn?: FetchLike;
     timeoutMs?: number;
+    maxAttempts?: number;
     signal?: AbortSignal;
     useCache?: boolean;
   } = {}
 ): Promise<{ blob: Blob | null; resolvedVia?: string; error?: string }> {
   const fetchFn: FetchLike = options.fetchFn || (fetch as unknown as FetchLike);
-  const timeoutMs = options.timeoutMs ?? 12000;
+  const timeoutMs = options.timeoutMs ?? 14000;
+  const maxAttempts = options.maxAttempts ?? 2;
   const signal = options.signal;
   const shouldUseCache = options.useCache !== undefined ? options.useCache : !options.fetchFn;
 
@@ -239,7 +325,14 @@ export async function fetchImageBlobWithFallbacks(
     });
 
     // Attempt 1: Same-origin /api/download-file proxy (handles Referer, linkedPageUrl, fallbackUrl, relayUrl)
-    const proxyAttempt = await fetchValidBlobWithTimeout(fetchFn, proxyUrl, {}, timeoutMs, signal);
+    const proxyAttempt = await fetchWithTransientRetries(
+      fetchFn,
+      proxyUrl,
+      {},
+      timeoutMs,
+      signal,
+      maxAttempts
+    );
     if (proxyAttempt.blob) {
       resolvedViaResult = 'proxy';
       return proxyAttempt.blob;
@@ -251,12 +344,13 @@ export async function fetchImageBlobWithFallbacks(
 
     // Attempt 2: Direct browser CORS fetch (bypasses server IP blocks / rate limits when host supports CORS)
     if (item.url && /^https?:\/\//i.test(item.url)) {
-      const directAttempt = await fetchValidBlobWithTimeout(
+      const directAttempt = await fetchWithTransientRetries(
         fetchFn,
         item.url,
         { mode: 'cors' },
-        Math.min(timeoutMs, 10000),
-        signal
+        Math.min(timeoutMs, 12000),
+        signal,
+        maxAttempts
       );
       if (directAttempt.blob) {
         resolvedViaResult = 'direct-cors';
@@ -270,12 +364,13 @@ export async function fetchImageBlobWithFallbacks(
 
     // Attempt 3: Fallback URL direct CORS fetch
     if (item.fallbackUrl && item.fallbackUrl !== item.url && /^https?:\/\//i.test(item.fallbackUrl)) {
-      const fallbackAttempt = await fetchValidBlobWithTimeout(
+      const fallbackAttempt = await fetchWithTransientRetries(
         fetchFn,
         item.fallbackUrl,
         { mode: 'cors' },
-        Math.min(timeoutMs, 10000),
-        signal
+        Math.min(timeoutMs, 12000),
+        signal,
+        maxAttempts
       );
       if (fallbackAttempt.blob) {
         resolvedViaResult = 'fallback-cors';
@@ -317,8 +412,9 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
- * Runs a bounded worker pool that fetches image blobs in parallel and serializes disk/browser
- * save triggers with configurable stagger so downloads never drop or collide.
+ * Runs a bounded worker pool that fetches lossless image blobs in parallel, automatically
+ * runs a low-concurrency retry pass for any missed files, verifies checksums/disk writes,
+ * and serializes browser save triggers so no images are dropped.
  */
 export async function runProgressiveDownloads(
   rawItems: DownloadItemInput[],
@@ -327,12 +423,13 @@ export async function runProgressiveDownloads(
   const items = dedupeDownloadItems(rawItems);
   const total = items.length;
   const concurrency = Math.max(1, Math.min(8, options.concurrency ?? 4));
-  const staggerMs = Math.max(0, options.staggerMs ?? 120);
-  const timeoutMs = options.timeoutMs ?? 12000;
+  const staggerMs = Math.max(0, options.staggerMs ?? 150);
+  const timeoutMs = options.timeoutMs ?? 14000;
   const signal = options.signal;
   const fetchFn: FetchLike = options.fetchFn || (fetch as unknown as FetchLike);
   const saveBlobFn: SaveBlobLike =
     options.saveBlobFn || ((blob, filename) => triggerBlobDownload(blob, filename));
+  const verifySavedBlobFn = options.verifySavedBlobFn;
 
   const alreadySavedSet = new Set<string>(options.initialProgress?.savedItemIds || []);
   const itemStatuses: Record<string, ItemProgressEntry> = {};
@@ -342,7 +439,8 @@ export async function runProgressiveDownloads(
   for (const item of items) {
     if (alreadySavedSet.has(item.id)) {
       const prior = options.initialProgress?.itemStatuses?.[item.id];
-      itemStatuses[item.id] = prior?.status === 'saved' ? prior : { status: 'saved' };
+      itemStatuses[item.id] =
+        prior?.status === 'saved' ? { ...prior, verified: prior.verified ?? true } : { status: 'saved', verified: true };
       saved++;
     } else {
       itemStatuses[item.id] = { status: 'pending' };
@@ -351,24 +449,28 @@ export async function runProgressiveDownloads(
   }
 
   const activeSet = new Set<string>();
-  const failedItems: FailedDownloadItem[] = [];
+  const failedItemsMap = new Map<string, FailedDownloadItem>();
   const savedItemIdsSet = new Set<string>(
     items.filter((it) => alreadySavedSet.has(it.id)).map((it) => it.id)
   );
-  let failed = 0;
   let bytesSaved = options.initialProgress?.bytesSaved ?? 0;
+  let phase: ProgressiveDownloadPhase = 'downloading';
 
   const isPausedSignal = () => Boolean(signal?.aborted && signal.reason === 'PAUSED');
   const isCancelledSignal = () => Boolean(signal?.aborted && signal.reason !== 'PAUSED');
 
   const buildSnapshot = (isRunning: boolean): ProgressiveDownloadProgress => {
+    const failed = failedItemsMap.size;
     const completed = saved + failed;
     const percent = total === 0 ? 100 : Math.round((completed / total) * 100);
     let cacheReusedCount = 0;
+    let verifiedCount = 0;
     const checksumEntries: ChecksumEntry[] = [];
+
     for (const item of items) {
       const entry = itemStatuses[item.id];
       if (entry?.status === 'saved') {
+        if (entry.verified) verifiedCount++;
         if (isCacheResolvedVia(entry.resolvedVia)) {
           cacheReusedCount++;
         }
@@ -385,21 +487,30 @@ export async function runProgressiveDownloads(
         }
       }
     }
+
     return {
       total,
       completed,
       saved,
       failed,
+      verifiedCount,
       activeCount: activeSet.size,
       percent,
       bytesSaved,
       cacheReusedCount,
+      phase: isRunning
+        ? phase
+        : isPausedSignal()
+          ? 'paused'
+          : isCancelledSignal()
+            ? 'cancelled'
+            : 'complete',
       currentItems: Array.from(activeSet),
       isRunning,
       isPaused: !isRunning && isPausedSignal(),
       isCancelled: !isRunning && isCancelledSignal(),
       savedItemIds: Array.from(savedItemIdsSet),
-      failedItems: [...failedItems],
+      failedItems: Array.from(failedItemsMap.values()),
       itemStatuses: { ...itemStatuses },
       checksumEntries,
     };
@@ -410,6 +521,7 @@ export async function runProgressiveDownloads(
   };
 
   if (total === 0 || pendingItems.length === 0) {
+    phase = 'complete';
     const emptySnapshot = buildSnapshot(false);
     options.onProgress?.(emptySnapshot);
     return emptySnapshot;
@@ -417,111 +529,198 @@ export async function runProgressiveDownloads(
 
   emit(true);
 
-  // Serialize disk-save triggers with a small stagger so browsers queue every file cleanly
-  // while the concurrent fetch pool continues fetching ahead without blocking.
   let saveChain: Promise<void> = Promise.resolve();
   let savedTriggers = 0;
 
-  const enqueueDiskSave = (blob: Blob, filename: string): Promise<void> => {
+  const enqueueDiskSave = (blob: Blob, filename: string, expectedSha256: string): Promise<void> => {
     const nextTask = saveChain.then(async () => {
       if (signal?.aborted) return;
       if (savedTriggers > 0 && staggerMs > 0) {
         await new Promise((resolve) => setTimeout(resolve, staggerMs));
       }
       if (signal?.aborted) return;
+
       await saveBlobFn(blob, filename);
+
+      if (verifySavedBlobFn) {
+        let verified = await verifySavedBlobFn(blob, filename, expectedSha256);
+        if (!verified && !signal?.aborted) {
+          // Retry disk write once if initial read-back verification mismatched
+          await saveBlobFn(blob, filename);
+          verified = await verifySavedBlobFn(blob, filename, expectedSha256);
+        }
+        if (!verified) {
+          throw new Error('Saved file failed post-write SHA-256 verification');
+        }
+      }
       savedTriggers++;
     });
     saveChain = nextTask.catch(() => {});
     return nextTask;
   };
 
-  let cursor = 0;
+  const processBatch = async (
+    batch: DownloadItemInput[],
+    poolConcurrency: number,
+    fetchOpts: { timeoutMs: number; maxAttempts: number; useCache?: boolean }
+  ) => {
+    let cursor = 0;
 
-  const worker = async () => {
-    while (true) {
-      if (signal?.aborted) return;
-      const myIndex = cursor++;
-      if (myIndex >= pendingItems.length) return;
+    const worker = async () => {
+      while (true) {
+        if (signal?.aborted) return;
+        const myIndex = cursor++;
+        if (myIndex >= batch.length) return;
 
-      const item = pendingItems[myIndex];
-      itemStatuses[item.id] = { status: 'downloading' };
-      activeSet.add(item.filename);
-      emit(true);
+        const item = batch[myIndex];
+        failedItemsMap.delete(item.id);
+        itemStatuses[item.id] = { status: 'downloading' };
+        activeSet.add(item.filename);
+        emit(true);
 
-      const { blob, resolvedVia, error } = await fetchImageBlobWithFallbacks(item, {
-        fetchFn,
-        timeoutMs,
-        signal,
-      });
+        const { blob, resolvedVia, error } = await fetchImageBlobWithFallbacks(item, {
+          fetchFn,
+          timeoutMs: fetchOpts.timeoutMs,
+          maxAttempts: fetchOpts.maxAttempts,
+          useCache: fetchOpts.useCache,
+          signal,
+        });
 
-      activeSet.delete(item.filename);
+        activeSet.delete(item.filename);
 
-      if (signal?.aborted) {
-        // When paused, leave unfinished items as 'pending' so resuming picks them up seamlessly
-        itemStatuses[item.id] = isPausedSignal()
-          ? { status: 'pending' }
-          : { status: 'failed', error: 'Cancelled' };
-        if (isPausedSignal()) {
-          // Wait for outer termination to emit final paused snapshot
-        } else {
-          emit(true);
-        }
-        return;
-      }
-
-      if (blob && blob.size > 0) {
-        try {
-          const sha256 = options.skipChecksum
-            ? undefined
-            : await computeSha256Hex(blob).catch(() => undefined);
-          await enqueueDiskSave(blob, item.filename);
-          if (signal?.aborted) {
-            itemStatuses[item.id] = isPausedSignal()
-              ? { status: 'pending' }
-              : { status: 'failed', error: 'Cancelled' };
-            return;
+        if (signal?.aborted) {
+          itemStatuses[item.id] = isPausedSignal()
+            ? { status: 'pending' }
+            : { status: 'failed', error: 'Cancelled' };
+          if (!isPausedSignal()) {
+            emit(true);
           }
-          saved++;
-          bytesSaved += blob.size;
-          savedItemIdsSet.add(item.id);
-          itemStatuses[item.id] = {
-            status: 'saved',
-            bytes: blob.size,
-            sha256,
-            resolvedVia,
-          };
-        } catch (saveErr: any) {
-          failed++;
-          const reason = saveErr?.message || 'Browser refused file save';
-          itemStatuses[item.id] = { status: 'failed', error: reason };
-          failedItems.push({
+          return;
+        }
+
+        if (blob && blob.size > 0) {
+          try {
+            const payloadCheck = await validateImageBlob(blob, blob.type || 'image/jpeg');
+            if (!payloadCheck.valid) {
+              throw new Error(payloadCheck.reason || 'Invalid or corrupted image bytes');
+            }
+
+            const sha256 =
+              (await computeSha256Hex(blob).catch(() => '')) || '';
+            if (!options.skipChecksum && !sha256) {
+              throw new Error('Could not compute integrity checksum');
+            }
+
+            itemStatuses[item.id] = {
+              status: 'verifying',
+              bytes: blob.size,
+              sha256: sha256 || undefined,
+              resolvedVia,
+            };
+            emit(true);
+
+            await enqueueDiskSave(blob, item.filename, sha256);
+
+            if (signal?.aborted) {
+              itemStatuses[item.id] = isPausedSignal()
+                ? { status: 'pending' }
+                : { status: 'failed', error: 'Cancelled' };
+              return;
+            }
+
+            saved++;
+            bytesSaved += blob.size;
+            savedItemIdsSet.add(item.id);
+            itemStatuses[item.id] = {
+              status: 'saved',
+              bytes: blob.size,
+              sha256: sha256 || undefined,
+              verified: true,
+              resolvedVia,
+            };
+          } catch (saveErr: any) {
+            const reason = saveErr?.message || 'Browser refused file save';
+            itemStatuses[item.id] = { status: 'failed', verified: false, error: reason };
+            failedItemsMap.set(item.id, {
+              id: item.id,
+              filename: item.filename,
+              url: item.url,
+              fallbackUrl: item.fallbackUrl,
+              linkedPageUrl: item.linkedPageUrl,
+              reason,
+            });
+          }
+        } else {
+          const reason = error || 'Download failed';
+          itemStatuses[item.id] = { status: 'failed', verified: false, error: reason };
+          failedItemsMap.set(item.id, {
             id: item.id,
             filename: item.filename,
             url: item.url,
+            fallbackUrl: item.fallbackUrl,
+            linkedPageUrl: item.linkedPageUrl,
             reason,
           });
         }
-      } else {
-        failed++;
-        const reason = error || 'Download failed';
-        itemStatuses[item.id] = { status: 'failed', error: reason };
-        failedItems.push({
+
+        emit(true);
+      }
+    };
+
+    const workerCount = Math.min(poolConcurrency, batch.length);
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  };
+
+  // Pass 1: Concurrent download + pre-save validation + checksum/disk verify
+  await processBatch(pendingItems, concurrency, {
+    timeoutMs,
+    maxAttempts: 2,
+  });
+
+  // Pass 2: Automatic low-concurrency recovery pass for any files missed in Pass 1
+  if (failedItemsMap.size > 0 && !signal?.aborted) {
+    const retryBatch = pendingItems.filter((it) => failedItemsMap.has(it.id));
+    if (retryBatch.length > 0) {
+      phase = 'retrying';
+      emit(true);
+      await processBatch(retryBatch, Math.min(2, retryBatch.length), {
+        timeoutMs: Math.max(timeoutMs, 18000),
+        maxAttempts: 2,
+        useCache: false,
+      });
+    }
+  }
+
+  await saveChain;
+
+  // Final pre-completion verification pass across all saved entries
+  if (!signal?.aborted && saved > 0) {
+    phase = 'verifying';
+    emit(true);
+    for (const item of items) {
+      const st = itemStatuses[item.id];
+      if (st?.status === 'saved' && (!st.bytes || (!options.skipChecksum && !st.sha256))) {
+        itemStatuses[item.id] = {
+          ...st,
+          status: 'failed',
+          verified: false,
+          error: 'Missing pre-completion verification metadata',
+        };
+        saved = Math.max(0, saved - 1);
+        savedItemIdsSet.delete(item.id);
+        failedItemsMap.set(item.id, {
           id: item.id,
           filename: item.filename,
           url: item.url,
-          reason,
+          fallbackUrl: item.fallbackUrl,
+          linkedPageUrl: item.linkedPageUrl,
+          reason: 'Pre-completion verification failed',
         });
       }
-
-      emit(true);
     }
-  };
+  }
 
-  const workerCount = Math.min(concurrency, pendingItems.length);
-  await Promise.all(Array.from({ length: workerCount }, () => worker()));
-  await saveChain;
-
+  phase = isPausedSignal() ? 'paused' : isCancelledSignal() ? 'cancelled' : 'complete';
   const finalSnapshot = buildSnapshot(false);
   options.onProgress?.(finalSnapshot);
   return finalSnapshot;

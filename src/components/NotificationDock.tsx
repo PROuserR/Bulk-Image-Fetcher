@@ -32,6 +32,7 @@ interface NotificationDockProps {
   onResumeArchiveDownload?: () => void;
   onCancelArchiveDownload?: () => void;
   onDismissArchiveDownload?: () => void;
+  onRetryMissingArchive?: () => void;
   onDownloadArchiveChecksum?: () => void;
   onOpenArchiveChecksumVerifier?: () => void;
   progressiveState: ProgressiveDownloadProgress | null;
@@ -222,6 +223,7 @@ export const NotificationDock: React.FC<NotificationDockProps> = ({
   onResumeArchiveDownload,
   onCancelArchiveDownload,
   onDismissArchiveDownload,
+  onRetryMissingArchive,
   onDownloadArchiveChecksum,
   onOpenArchiveChecksumVerifier,
   progressiveState,
@@ -284,6 +286,7 @@ export const NotificationDock: React.FC<NotificationDockProps> = ({
               onResume={onResumeArchiveDownload}
               onCancel={onCancelArchiveDownload}
               onDismiss={onDismissArchiveDownload}
+              onRetryMissing={onRetryMissingArchive}
               onDownloadChecksum={onDownloadArchiveChecksum}
               onOpenChecksumVerifier={onOpenArchiveChecksumVerifier}
             />

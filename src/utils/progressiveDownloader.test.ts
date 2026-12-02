@@ -317,3 +317,122 @@ test('runProgressiveDownloads reuses memory-cache and preview-http-cache without
 
   clearClientImageCache();
 });
+
+test('runProgressiveDownloads recovers transient 503 and truncated Content-Length errors via automatic retries and Pass 2', async () => {
+  const items: DownloadItemInput[] = [
+    { id: 'flaky-transient', url: 'https://cdn.example.com/flaky.png', filename: 'flaky.png' },
+    { id: 'pass2-recovery', url: 'https://cdn.example.com/slow-recover.png', filename: 'slow-recover.png' },
+  ];
+
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8]);
+  let flakyCalls = 0;
+  let pass2Calls = 0;
+  const phasesSeen = new Set<string>();
+
+  const mockFetch: FetchLike = async (url) => {
+    if (url.includes('flaky.png') && url.startsWith('/api/download-file')) {
+      flakyCalls++;
+      // Attempt 1 returns 503, Attempt 2 returns truncated Content-Length, Attempt 3 (or CORS retry) returns full PNG
+      if (flakyCalls === 1) {
+        return makeMockResponse(0, 'text/html', 503);
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'image/png', 'content-length': '9999' }),
+        blob: async () => new Blob([pngBytes], { type: 'image/png' }),
+      };
+    }
+    if (url === 'https://cdn.example.com/flaky.png') {
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'content-type': 'image/png',
+          'content-length': String(pngBytes.byteLength),
+        }),
+        blob: async () => new Blob([pngBytes], { type: 'image/png' }),
+      };
+    }
+    if (url.includes('slow-recover.png')) {
+      pass2Calls++;
+      // Fail all 4 attempts in Pass 1 (2 proxy + 2 direct CORS), then succeed on Pass 2!
+      if (pass2Calls <= 4) {
+        return makeMockResponse(0, 'text/html', 502);
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'content-type': 'image/png',
+          'content-length': String(pngBytes.byteLength),
+        }),
+        blob: async () => new Blob([pngBytes], { type: 'image/png' }),
+      };
+    }
+    return makeMockResponse(0, 'text/html', 404);
+  };
+
+  const saved: string[] = [];
+  const result = await runProgressiveDownloads(items, {
+    concurrency: 2,
+    staggerMs: 0,
+    fetchFn: mockFetch,
+    saveBlobFn: (_blob, name) => {
+      saved.push(name);
+    },
+    onProgress: (p) => {
+      phasesSeen.add(p.phase);
+    },
+  });
+
+  assert.equal(result.saved, 2);
+  assert.equal(result.failed, 0);
+  assert.equal(result.verifiedCount, 2);
+  assert.deepEqual(saved.sort(), ['flaky.png', 'slow-recover.png']);
+  assert.ok(phasesSeen.has('retrying'), 'Expected Pass 2 retrying phase to run');
+  assert.ok(phasesSeen.has('verifying'), 'Expected pre-completion verifying phase to run');
+});
+
+test('runProgressiveDownloads verifies disk writes via verifySavedBlobFn and retries write once on mismatch', async () => {
+  const items: DownloadItemInput[] = [
+    { id: 'ok-after-retry', url: 'https://cdn.example.com/ok.png', filename: 'ok.png' },
+    { id: 'corrupt-disk', url: 'https://cdn.example.com/bad-disk.png', filename: 'bad-disk.png' },
+  ];
+
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 8, 7, 6]);
+  const writeCounts: Record<string, number> = {};
+  const verifyCounts: Record<string, number> = {};
+
+  const result = await runProgressiveDownloads(items, {
+    concurrency: 2,
+    staggerMs: 0,
+    fetchFn: async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'image/png' }),
+      blob: async () => new Blob([pngBytes], { type: 'image/png' }),
+    }),
+    saveBlobFn: (_blob, filename) => {
+      writeCounts[filename] = (writeCounts[filename] || 0) + 1;
+    },
+    verifySavedBlobFn: (_blob, filename, expectedSha) => {
+      verifyCounts[filename] = (verifyCounts[filename] || 0) + 1;
+      assert.match(expectedSha, /^[a-f0-9]{64}$/);
+      if (filename === 'ok.png') {
+        // First read-back fails, second write succeeds
+        return verifyCounts[filename] >= 2;
+      }
+      // Persistent disk write mismatch
+      return false;
+    },
+  });
+
+  assert.equal(result.saved, 1);
+  assert.equal(result.failed, 1);
+  assert.equal(result.verifiedCount, 1);
+  assert.equal(writeCounts['ok.png'], 2, 'Expected disk write retry on first verification mismatch');
+  assert.equal(result.failedItems[0]?.id, 'corrupt-disk');
+  assert.match(result.failedItems[0]?.reason || '', /SHA-256 verification/i);
+});
+

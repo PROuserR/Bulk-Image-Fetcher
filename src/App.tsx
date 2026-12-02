@@ -62,6 +62,7 @@ import {
 } from './utils/progressiveDownloader';
 import {
   buildChecksumManifestFilename,
+  computeSha256Hex,
   formatArchiveSidecarSha256Text,
   formatSha256SumsText,
   type ChecksumEntry,
@@ -1542,12 +1543,24 @@ export default function App() {
       pausedArchiveResumeRef.current = null;
       pausedArchiveContextRef.current = null;
       clearPersistedArchivePause();
-      const label = result.usedBrowserCache
-        ? `ZIP "${result.filename}" packaged from webpage data (${result.reusedFromCacheCount ?? result.fileCount}/${result.fileCount} reused without re-downloading)!`
-        : result.usedFallback
-          ? `Browser ZIP fallback "${result.filename}" downloaded with ${result.fileCount} full-size images!`
-          : `${result.format.toUpperCase()} package "${result.filename}" downloaded with ${result.fileCount} full-size images!`;
-      showToast(label);
+      const verifiedTotal = result.verifiedImages ?? result.fileCount;
+      const missingCount = result.skippedCount ?? 0;
+      if (missingCount > 0) {
+        showToast(
+          `ZIP "${result.filename}" verified ${verifiedTotal} lossless image(s), while ${missingCount} failed to download. Use Retry Missing in the download bar.`,
+          {
+            variant: 'warning',
+            title: 'Archive Completed With Missing Files',
+          }
+        );
+      } else {
+        const label = result.usedBrowserCache
+          ? `ZIP "${result.filename}" verified (${verifiedTotal}/${result.fileCount} lossless images packaged from cache)!`
+          : result.usedFallback
+            ? `Browser ZIP "${result.filename}" verified with all ${verifiedTotal} lossless images!`
+            : `${result.format.toUpperCase()} "${result.filename}" verified with all ${verifiedTotal} lossless images!`;
+        showToast(label);
+      }
     } else if (result.error) {
       pausedArchiveResumeRef.current = null;
       clearPersistedArchivePause();
@@ -1690,9 +1703,21 @@ export default function App() {
         }
       : undefined;
 
+    const verifySavedBlobFn = directoryHandle
+      ? async (blob: Blob, filename: string, expectedSha256: string) => {
+          const fileHandle = await directoryHandle.getFileHandle(filename, { create: false });
+          const writtenFile = await fileHandle.getFile();
+          if (writtenFile.size !== blob.size) {
+            return false;
+          }
+          const actualSha256 = await computeSha256Hex(writtenFile);
+          return actualSha256 === expectedSha256;
+        }
+      : undefined;
+
     const finalResult = await runProgressiveDownloads(downloadItems, {
-      concurrency: 6,
-      staggerMs: directoryHandle ? 0 : 60,
+      concurrency: directoryHandle ? 6 : 4,
+      staggerMs: directoryHandle ? 0 : 180,
       timeoutMs: 12000,
       signal: abortController.signal,
       initialProgress: options?.resumeFrom
@@ -1703,6 +1728,7 @@ export default function App() {
           }
         : undefined,
       saveBlobFn,
+      verifySavedBlobFn,
       onProgress: (snapshot) => {
         setProgressiveState(snapshot);
       },
@@ -1752,19 +1778,24 @@ export default function App() {
     } else if (finalResult.saved > 0 && finalResult.failed === 0) {
       pausedDirectContextRef.current = null;
       clearPersistedDirectPause();
+      const verifiedTotal = finalResult.verifiedCount || finalResult.saved;
       const cacheNote =
         finalResult.cacheReusedCount > 0
           ? ` (${finalResult.cacheReusedCount} reused from webpage cache)`
           : '';
       showToast(
         directoryHandle
-          ? `Saved all ${finalResult.saved} full-size images + SHA256SUMS.txt directly to folder${cacheNote}!`
-          : `Progressive direct save completed for ${finalResult.saved} image(s)${cacheNote}!`
+          ? `Verified all ${verifiedTotal} lossless images + SHA256SUMS.txt written to folder${cacheNote}!`
+          : `Verified all ${verifiedTotal} lossless image(s) for direct save${cacheNote}!`
       );
     } else if (finalResult.saved > 0) {
       clearPersistedDirectPause();
       showToast(
-        `Saved ${finalResult.saved} of ${finalResult.total} images (${finalResult.failed} failed — use Retry Failed to re-attempt).`
+        `Verified ${finalResult.verifiedCount || finalResult.saved} of ${finalResult.total} images (${finalResult.failed} missed — click Retry Failed to re-attempt).`,
+        {
+          variant: 'warning',
+          title: 'Direct Save Incomplete',
+        }
       );
     } else {
       clearPersistedDirectPause();
@@ -1814,6 +1845,35 @@ export default function App() {
     );
     if (retryTargets.length > 0) {
       void handleDownloadIndividually(retryTargets);
+    }
+  };
+
+  const handleRetryMissingArchive = () => {
+    if (!archiveProgress?.failedItems?.length || progressiveState?.isRunning) return;
+    const pool = lastArchiveImagesRef.current.length > 0 ? lastArchiveImagesRef.current : images;
+    const failedIds = new Set(archiveProgress.failedItems.map((f) => f.id));
+    const failedUrls = new Set(archiveProgress.failedItems.map((f) => f.url));
+    const missingTargets = pool.filter(
+      (img, idx) => failedIds.has(img.id || `img-${idx}`) || failedUrls.has(img.fullUrl)
+    );
+    const targetsToDownload: ScrapedImage[] =
+      missingTargets.length > 0
+        ? missingTargets
+        : archiveProgress.failedItems.map((f, idx) => ({
+            id: f.id || `missing-${idx}`,
+            fullUrl: f.url,
+            fallbackUrl: f.fallbackUrl,
+            linkedPageUrl: f.linkedPageUrl,
+            thumbnailUrl: f.url,
+            filename: f.filename,
+            altText: f.filename,
+            format: 'jpg',
+            resolutionTier: 'unknown',
+            isUnshrunk: false,
+            unshrinkMethod: 'Recovery retry',
+          }));
+    if (targetsToDownload.length > 0) {
+      void handleDownloadIndividually(targetsToDownload);
     }
   };
 
@@ -2115,6 +2175,7 @@ export default function App() {
                     onResumeArchiveDownload={handleResumeArchiveDownload}
                     onCancelArchiveDownload={handleCancelArchiveDownload}
                     onDismissArchiveDownload={handleDismissArchiveDownload}
+                    onRetryMissingArchive={handleRetryMissingArchive}
                     faceScanMap={faceScanMap}
                     faceScanStatus={faceScanStatus}
                     onScanHumanFaces={handleScanHumanFaces}
@@ -2391,6 +2452,7 @@ export default function App() {
             onResumeArchiveDownload={handleResumeArchiveDownload}
             onCancelArchiveDownload={handleCancelArchiveDownload}
             onDismissArchiveDownload={handleDismissArchiveDownload}
+            onRetryMissingArchive={handleRetryMissingArchive}
             onDownloadArchiveChecksum={handleDownloadArchiveChecksum}
             onOpenArchiveChecksumVerifier={handleOpenArchiveChecksumVerifier}
             progressiveState={progressiveState}

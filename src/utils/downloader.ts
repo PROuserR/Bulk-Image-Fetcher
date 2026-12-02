@@ -10,6 +10,12 @@ import {
   getFullResReusablePreviewUrl,
   isSameOriginOrLocalImageUrl,
 } from './clientImageCache';
+import {
+  hasTruncatedContentLength,
+  isRetryableHttpStatus,
+  parseRetryAfterMs,
+  validateImageBlob,
+} from './downloadIntegrity';
 
 export interface DownloadUrlOptions {
   fallbackUrl?: string;
@@ -29,7 +35,7 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
     if (typeof window !== 'undefined' && window.URL?.revokeObjectURL) {
       window.URL.revokeObjectURL(blobUrl);
     }
-  }, 5000);
+  }, 15000);
 }
 
 export function triggerTextDownload(
@@ -148,42 +154,58 @@ export function buildViewImageUrl(params: {
 
 async function fetchValidImageBlob(
   targetUrl: string,
-  options: RequestInit & { timeoutMs?: number } = {}
+  options: RequestInit & { timeoutMs?: number; maxAttempts?: number } = {}
 ): Promise<Blob | null> {
-  const { timeoutMs = 12000, signal: outerSignal, ...fetchInit } = options;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error('Request timed out')), timeoutMs);
+  const { timeoutMs = 15000, maxAttempts = 2, signal: outerSignal, ...fetchInit } = options;
 
-  const onOuterAbort = () => controller.abort(outerSignal?.reason);
-  if (outerSignal) {
-    if (outerSignal.aborted) {
-      clearTimeout(timer);
-      return null;
-    }
-    outerSignal.addEventListener('abort', onOuterAbort, { once: true });
-  }
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (outerSignal?.aborted) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error('Request timed out')), timeoutMs);
 
-  try {
-    const resp = await fetch(targetUrl, {
-      ...fetchInit,
-      signal: controller.signal,
-    });
-    if (!resp.ok) return null;
-    const contentType = (resp.headers.get('content-type') || '').toLowerCase();
-    if (contentType.includes('text/html') || contentType.includes('application/json')) {
-      return null;
-    }
-    const blob = await resp.blob();
-    if (!blob || blob.size === 0) return null;
-    return blob;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+    const onOuterAbort = () => controller.abort(outerSignal?.reason);
     if (outerSignal) {
-      outerSignal.removeEventListener('abort', onOuterAbort);
+      outerSignal.addEventListener('abort', onOuterAbort, { once: true });
     }
+
+    let retryable = false;
+    let waitMs = 300 * Math.pow(2, attempt);
+
+    try {
+      const resp = await fetch(targetUrl, {
+        ...fetchInit,
+        signal: controller.signal,
+      });
+      if (!resp.ok) {
+        retryable = isRetryableHttpStatus(resp.status);
+        waitMs = parseRetryAfterMs(resp.headers) ?? waitMs;
+      } else {
+        const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+        const blob = await resp.blob();
+        const truncCheck = hasTruncatedContentLength(resp.headers, blob?.size || 0);
+        if (!blob || blob.size === 0 || truncCheck.truncated) {
+          retryable = true;
+        } else {
+          const check = await validateImageBlob(blob, contentType || blob.type);
+          if (check.valid) return blob;
+          retryable = false;
+        }
+      }
+    } catch {
+      if (outerSignal?.aborted) return null;
+      retryable = true;
+    } finally {
+      clearTimeout(timer);
+      if (outerSignal) {
+        outerSignal.removeEventListener('abort', onOuterAbort);
+      }
+    }
+
+    if (!retryable || attempt >= maxAttempts - 1) break;
+    await new Promise((r) => setTimeout(r, waitMs));
   }
+
+  return null;
 }
 
 export async function downloadFileToDisk(

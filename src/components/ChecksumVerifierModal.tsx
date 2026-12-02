@@ -118,6 +118,15 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
     setFailedEntryNames([]);
   }, [isOpen, initialTab, initialEntries]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   // Attach non-standard webkitdirectory attribute safely without TS warnings
   useEffect(() => {
     if (localFolderInputRef.current) {

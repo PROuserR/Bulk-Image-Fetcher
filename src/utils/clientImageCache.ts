@@ -2,7 +2,9 @@
  * Client-side in-memory LRU Blob cache, in-flight fetch deduplication,
  * and working preview URL registry so viewed gallery images are not
  * downloaded a second time when inspecting in Lightbox or saving to disk.
+ * Strictly preserves original untouched lossless bytes.
  */
+import { hasTruncatedContentLength, validateImageBlob } from './downloadIntegrity';
 
 const BLOB_CACHE_MAX_ENTRIES = 80;
 const BLOB_CACHE_MAX_BYTES = 120 * 1024 * 1024; // 120 MB
@@ -243,18 +245,16 @@ export async function warmImageBlobCacheFromLoadedPreview(
         return null;
       }
       const blob = await resp.blob();
-      return blob && blob.size > 0 ? blob : null;
+      if (!blob || blob.size === 0) return null;
+      if (hasTruncatedContentLength(resp.headers, blob.size).truncated) {
+        return null;
+      }
+      const validation = await validateImageBlob(blob, contentType || blob.type);
+      return validation.valid ? blob : null;
     } catch {
       return null;
     }
   });
-}
-
-function inferExportMimeFromUrl(url: string): string {
-  const clean = (url || '').split('?')[0].toLowerCase();
-  if (clean.endsWith('.png')) return 'image/png';
-  if (clean.endsWith('.webp')) return 'image/webp';
-  return 'image/jpeg';
 }
 
 export function findLoadedFullResDomImage(
@@ -303,10 +303,9 @@ export function findLoadedFullResDomImage(
 }
 
 /**
- * Extracts a full-resolution `Blob` directly from an already-loaded `<img>` element
- * on the webpage (first reading exact original bytes via `force-cache` for same-origin,
- * blob, or data URLs; otherwise extracting from an untainted canvas without hitting
- * the network), and stores the result in `IMAGE_BLOB_CACHE`.
+ * Extracts exact lossless original `Blob` bytes directly from an already-loaded `<img>`
+ * element via `force-cache` when backed by same-origin, proxy, blob, or data URLs.
+ * Never re-encodes through HTML `<canvas>`, guaranteeing 100% bit-identical lossless downloads.
  */
 export async function captureFullResBlobFromLoadedDomImage(
   fullUrl: string,
@@ -328,45 +327,22 @@ export async function captureFullResBlobFromLoadedDomImage(
         const contentType = (resp.headers?.get?.('content-type') || '').toLowerCase();
         if (!contentType.includes('text/html') && !contentType.includes('application/json')) {
           const blob = await resp.blob();
-          if (blob && blob.size > 0) {
-            setCachedImageBlob(fullUrl, blob);
-            return blob;
+          if (
+            blob &&
+            blob.size > 0 &&
+            !hasTruncatedContentLength(resp.headers, blob.size).truncated
+          ) {
+            const validation = await validateImageBlob(blob, contentType || blob.type);
+            if (validation.valid) {
+              setCachedImageBlob(fullUrl, blob);
+              return blob;
+            }
           }
         }
       }
     } catch {
-      // Fall through to canvas check
+      return null;
     }
-  }
-
-  // Never rasterize animated GIFs via single-frame canvas
-  if (/\.gif(?:[?#]|$)/i.test(fullUrl)) {
-    return null;
-  }
-
-  // Only works if the image is untainted (same-origin, blob, data, or CORS-enabled)
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = domImg.naturalWidth;
-    canvas.height = domImg.naturalHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    ctx.drawImage(domImg, 0, 0, domImg.naturalWidth, domImg.naturalHeight);
-    const mime = inferExportMimeFromUrl(fullUrl);
-    const canvasBlob = await new Promise<Blob | null>((resolve) => {
-      try {
-        canvas.toBlob((b) => resolve(b), mime, mime === 'image/png' ? undefined : 0.94);
-      } catch {
-        resolve(null);
-      }
-    });
-    if (canvasBlob && canvasBlob.size > 0) {
-      setCachedImageBlob(fullUrl, canvasBlob);
-      return canvasBlob;
-    }
-  } catch {
-    // Tainted cross-origin canvas — silently fall back to download strategies
-    return null;
   }
 
   return null;
@@ -376,7 +352,11 @@ export function hasReusableBrowserImageData(fullUrl: string, imageId?: string): 
   if (!fullUrl) return false;
   if (getCachedImageBlob(fullUrl)) return true;
   if (getFullResReusablePreviewUrl(fullUrl)) return true;
-  if (findLoadedFullResDomImage(fullUrl, imageId)) return true;
+  const domImg = findLoadedFullResDomImage(fullUrl, imageId);
+  if (domImg) {
+    const activeSrc = domImg.currentSrc || domImg.getAttribute('src') || '';
+    return isSameOriginOrLocalImageUrl(activeSrc);
+  }
   return false;
 }
 
@@ -398,7 +378,9 @@ export function countReusableBrowserImages(
     if (!img.fullUrl) continue;
     const inMemory = Boolean(getCachedImageBlob(img.fullUrl));
     const inPreview = Boolean(getFullResReusablePreviewUrl(img.fullUrl));
-    const inDom = Boolean(findLoadedFullResDomImage(img.fullUrl, img.id));
+    const domImg = findLoadedFullResDomImage(img.fullUrl, img.id);
+    const activeDomSrc = domImg ? domImg.currentSrc || domImg.getAttribute('src') || '' : '';
+    const inDom = Boolean(domImg && isSameOriginOrLocalImageUrl(activeDomSrc));
     if (inMemory) memoryCount++;
     else if (inPreview) previewCacheCount++;
     else if (inDom) domLoadedCount++;
