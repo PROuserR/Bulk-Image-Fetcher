@@ -16,13 +16,25 @@ import {
   consumeOpenAiChatResponse,
   CustomLlmSettings,
   DiscoveredLlmModel,
+  getActiveEngineDisplayName,
+  isOnlineLlmProvider,
   LlmProviderMode,
   ONLINE_GEMINI_VISION_MODELS,
   parseOllamaTagsResponse,
   parseOpenAiModelsResponse,
   resolveEffectiveTransport,
+  usesCustomEndpointLlm,
   validateLlmEndpointUrl,
 } from './customLlmConfig';
+import {
+  buildPromptDirectorSystemInstruction,
+  buildPromptDirectorUserPrompt,
+  parsePromptDirectorOutput,
+  type PromptArchitectAction,
+  type PromptDirectorResult,
+} from './promptArchitectLogic';
+import type { ImageGenStyleIntensity } from './imageGenStyles';
+import type { ImageGenGenerationMode } from './localImageGenConfig';
 
 export interface CustomLlmModelDiscoveryResult {
   ok: boolean;
@@ -561,4 +573,191 @@ export async function scanHumanFaceWithCustomLlm(
       error: err?.message || 'Custom LLM face scan failed',
     };
   }
+}
+
+async function readNdjsonChatReply(response: Response): Promise<string> {
+  if (!response.body) {
+    throw new Error('Streaming response body missing');
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let assembled = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      let ev: any;
+      try {
+        ev = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (ev.type === 'delta' && typeof ev.text === 'string') {
+        assembled += ev.text;
+      } else if (ev.type === 'done' && typeof ev.reply === 'string' && ev.reply.trim()) {
+        assembled = ev.reply;
+      } else if (ev.type === 'error') {
+        throw new Error(ev.error || 'Chat LLM error');
+      }
+    }
+  }
+  const tail = buffer.trim();
+  if (tail) {
+    try {
+      const ev = JSON.parse(tail);
+      if (ev.type === 'done' && typeof ev.reply === 'string' && ev.reply.trim()) {
+        assembled = ev.reply;
+      } else if (ev.type === 'error') {
+        throw new Error(ev.error || 'Chat LLM error');
+      }
+    } catch (err: any) {
+      if (err?.message && !/JSON/i.test(err.message)) throw err;
+    }
+  }
+  return assembled.trim();
+}
+
+export interface RunPromptArchitectParams {
+  action: PromptArchitectAction;
+  seedPrompt: string;
+  negativePrompt?: string;
+  selectedStyleIds?: string[];
+  intensity?: ImageGenStyleIntensity;
+  mode: ImageGenGenerationMode;
+  targetBackendLabel?: string;
+  initImageDataUrl?: string;
+  signal?: AbortSignal;
+  onStatus?: (message: string) => void;
+}
+
+export async function runPromptArchitectWithLlm(
+  settings: CustomLlmSettings,
+  params: RunPromptArchitectParams
+): Promise<{
+  result: PromptDirectorResult;
+  sourceLabel: string;
+  durationMs: number;
+}> {
+  const startedAt = Date.now();
+  const systemInstruction = buildPromptDirectorSystemInstruction();
+  const userMessage = buildPromptDirectorUserPrompt({
+    action: params.action,
+    seedPrompt: params.seedPrompt,
+    negativePrompt: params.negativePrompt,
+    selectedStyleIds: params.selectedStyleIds,
+    mode: params.mode,
+    targetBackendLabel: params.targetBackendLabel,
+    hasReferenceImage: Boolean(params.initImageDataUrl),
+  });
+
+  const userImages = params.initImageDataUrl
+    ? [{ id: 'img2img-ref', filename: 'reference.jpg', dataUrl: params.initImageDataUrl }]
+    : [];
+
+  let rawOutput = '';
+  let sourceLabel = getActiveEngineDisplayName(settings);
+
+  const callOnlineGemini = async () => {
+    params.onStatus?.('Drafting visual direction with Online Gemini...');
+    const resp = await fetch('/api/ai/gemini/vision', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'chat',
+        model: isOnlineLlmProvider(settings.provider)
+          ? settings.model
+          : 'gemini-4-hydrogen',
+        history: [],
+        userText: userMessage,
+        userImages,
+        systemPrompt: systemInstruction,
+      }),
+      signal: params.signal,
+    });
+    if (!resp.ok) {
+      const errJson = await resp.json().catch(() => ({}));
+      throw new Error(errJson?.error || `Online Gemini HTTP ${resp.status}`);
+    }
+    const text = await readNdjsonChatReply(resp);
+    sourceLabel =
+      isOnlineLlmProvider(settings.provider)
+        ? getActiveEngineDisplayName(settings)
+        : 'Online · Gemini 4 Hydrogen';
+    return text;
+  };
+
+  if (isOnlineLlmProvider(settings.provider)) {
+    rawOutput = await callOnlineGemini();
+  } else if (usesCustomEndpointLlm(settings.provider)) {
+    params.onStatus?.(`Drafting prompt with ${sourceLabel}...`);
+    const messages: OpenAiChatMessage[] = [
+      { role: 'system', content: systemInstruction },
+      userImages.length > 0
+        ? {
+            role: 'user',
+            content: [
+              { type: 'image_url', image_url: { url: userImages[0].dataUrl } },
+              { type: 'text', text: userMessage },
+            ],
+          }
+        : { role: 'user', content: userMessage },
+    ];
+    rawOutput = await runCustomLlmCompletion(settings, {
+      messages,
+      temperature: params.action === 'variations' ? 0.65 : 0.45,
+      maxTokens: params.action === 'variations' ? 1100 : 520,
+      signal: params.signal,
+    });
+  } else {
+    // Built-in Gemma 4 E2B selected: try local Gemma first, or fall back to configured Online Gemini if local Gemma runtime isn't installed
+    params.onStatus?.('Connecting to Gemma 4 E2B prompt director...');
+    try {
+      const resp = await fetch('/api/ai/gemma/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          history: [],
+          userText: userMessage,
+          userImages,
+          systemPrompt: systemInstruction,
+          temperature: params.action === 'variations' ? 0.6 : 0.45,
+          maxTokens: params.action === 'variations' ? 1050 : 520,
+        }),
+        signal: params.signal,
+      });
+      if (!resp.ok) {
+        const errJson = await resp.json().catch(() => ({}));
+        throw new Error(errJson?.error || `HTTP ${resp.status}`);
+      }
+      rawOutput = await readNdjsonChatReply(resp);
+    } catch (gemmaErr: any) {
+      if (gemmaErr?.name === 'AbortError') throw gemmaErr;
+      const onlineStatus = await fetchOnlineGeminiVisionStatus(params.signal);
+      if (onlineStatus.configured) {
+        rawOutput = await callOnlineGemini();
+      } else {
+        throw gemmaErr;
+      }
+    }
+  }
+
+  const parsed = parsePromptDirectorOutput(rawOutput, {
+    fallbackPrompt: params.seedPrompt,
+    fallbackNegative: params.negativePrompt,
+    fallbackStyleIds: params.selectedStyleIds,
+    fallbackIntensity: params.intensity,
+  });
+
+  return {
+    result: parsed,
+    sourceLabel,
+    durationMs: Date.now() - startedAt,
+  };
 }

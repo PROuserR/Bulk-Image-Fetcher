@@ -97,6 +97,7 @@ import {
   resolveWorkspaceTabFromUrlParam,
   type UnifiedEditorTool,
 } from './utils/unifiedEditorLogic';
+import type { ImageGenPromptDraft } from './utils/promptArchitectLogic';
 
 const PAUSED_DIRECT_STORAGE_KEY = 'fullres_paused_direct_v1';
 const PAUSED_ARCHIVE_STORAGE_KEY = 'fullres_paused_archive_v1';
@@ -137,6 +138,14 @@ export default function App() {
   const [isAssistantOpen, setIsAssistantOpen] = useState<boolean>(false);
   const [imageGenSeedImage, setImageGenSeedImage] = useState<ScrapedImage | null>(null);
   const handleClearImageGenSeed = useCallback(() => setImageGenSeedImage(null), []);
+  const [pendingImageGenDraft, setPendingImageGenDraft] = useState<ImageGenPromptDraft | null>(null);
+  const handleClearPendingImageGenDraft = useCallback(() => setPendingImageGenDraft(null), []);
+  const [seededChatPrompt, setSeededChatPrompt] = useState<{
+    id: string;
+    text: string;
+    imageDataUrl?: string;
+  } | null>(null);
+  const handleClearSeededChatPrompt = useCallback(() => setSeededChatPrompt(null), []);
   const [images, setImages] = useState<ScrapedImage[]>([]);
   const [pageTitle, setPageTitle] = useState<string>('');
   const [sourceUrl, setSourceUrl] = useState<string>('');
@@ -2346,6 +2355,16 @@ export default function App() {
                   <ImageGenStudio
                     seededInitImage={imageGenSeedImage}
                     onClearSeededInit={handleClearImageGenSeed}
+                    pendingPromptDraft={pendingImageGenDraft}
+                    onClearPendingPromptDraft={handleClearPendingImageGenDraft}
+                    onOpenChatForPrompt={(seedPrompt, initImageDataUrl) => {
+                      setSeededChatPrompt({
+                        id: `seed-${Date.now()}`,
+                        text: seedPrompt,
+                        imageDataUrl: initImageDataUrl,
+                      });
+                      setIsAssistantOpen(true);
+                    }}
                     onNotify={showToast}
                     onSendToImageEditor={(targets) => {
                       setEditorSeedImages(targets);
@@ -2466,6 +2485,12 @@ export default function App() {
             trayCount={trayImages.length}
             seededImages={gemmaSeedImages}
             onClearSeeded={handleClearGemmaSeed}
+            seededChatPrompt={seededChatPrompt}
+            onClearSeededChatPrompt={handleClearSeededChatPrompt}
+            onSendPromptToImageGen={(draft) => {
+              setPendingImageGenDraft(draft);
+              handleSelectTab('generate');
+            }}
             onNavigateToStudio={(tab, editorTool) => {
               if (editorTool) {
                 setEditorRequestedTool(editorTool);

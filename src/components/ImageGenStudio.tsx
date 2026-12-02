@@ -28,6 +28,7 @@ import {
   Loader2,
   Lock,
   Maximize2,
+  MessageCircle,
   Palette,
   RefreshCw,
   RotateCcw,
@@ -36,6 +37,7 @@ import {
   SplitSquareHorizontal,
   Layers,
   Trash2,
+  Undo2,
   Upload,
   Wand2,
   WifiOff,
@@ -106,13 +108,30 @@ import {
   toggleStyleSelection,
 } from '../utils/imageGenStyles';
 import { triggerBlobDownload } from '../utils/downloader';
-import { ensureImageDataUrlInBrowser } from '../utils/customLlmClient';
+import {
+  ensureImageDataUrlInBrowser,
+  runPromptArchitectWithLlm,
+} from '../utils/customLlmClient';
+import {
+  CUSTOM_LLM_SETTINGS_EVENT,
+  CustomLlmSettings,
+  getActiveEngineDisplayName,
+  loadCustomLlmSettings,
+} from '../utils/customLlmConfig';
+import {
+  getDimensionsForAspectRatio,
+  type ImageGenPromptDraft,
+  type PromptVariationItem,
+} from '../utils/promptArchitectLogic';
 import { resolveSeededPreviewUrl } from '../utils/folderGalleryLogic';
 import type { ScrapedImage } from '../utils/scraperLogic';
 
 interface ImageGenStudioProps {
   seededInitImage?: ScrapedImage | null;
   onClearSeededInit?: () => void;
+  pendingPromptDraft?: ImageGenPromptDraft | null;
+  onClearPendingPromptDraft?: () => void;
+  onOpenChatForPrompt?: (seedPrompt: string, initImageDataUrl?: string) => void;
   onNotify?: (message: string) => void;
   onStageInTray?: (targets: ScrapedImage[]) => void;
   onSendToImageEditor?: (targets: ScrapedImage[]) => void;
@@ -185,6 +204,9 @@ const SAMPLE_QWEN_EDIT_COMFY_WORKFLOW = JSON.stringify(
 export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   seededInitImage = null,
   onClearSeededInit,
+  pendingPromptDraft = null,
+  onClearPendingPromptDraft,
+  onOpenChatForPrompt,
   onNotify,
   onStageInTray,
   onSendToImageEditor,
@@ -254,7 +276,29 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [compareMode, setCompareMode] = useState<boolean>(false);
   const [splitPercent, setSplitPercent] = useState<number>(50);
 
+  // Linked Chat LLM Prompt Director state
+  const [llmSettings, setLlmSettings] = useState<CustomLlmSettings>(() =>
+    loadCustomLlmSettings()
+  );
+  const [isEnhancingPrompt, setIsEnhancingPrompt] = useState<boolean>(false);
+  const [promptEnhanceStatus, setPromptEnhanceStatus] = useState<string>('');
+  const [promptDirectorError, setPromptDirectorError] = useState<string | null>(null);
+  const [promptDirectorNotice, setPromptDirectorNotice] = useState<{
+    sourceLabel: string;
+    rationale: string;
+  } | null>(null);
+  const [promptVariations, setPromptVariations] = useState<PromptVariationItem[]>([]);
+  const promptUndoSnapshotRef = useRef<{
+    prompt: string;
+    negativePrompt: string;
+    styleIds: string[];
+    intensity: ImageGenStyleIntensity;
+    width: number;
+    height: number;
+  } | null>(null);
+
   const abortRef = useRef<AbortController | null>(null);
+  const promptAbortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const workflowFileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -315,6 +359,66 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     };
     img.src = dataUrl;
   }, []);
+
+  useEffect(() => {
+    const onLlmChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<CustomLlmSettings>).detail;
+      if (detail) setLlmSettings(detail);
+    };
+    window.addEventListener(CUSTOM_LLM_SETTINGS_EVENT, onLlmChanged);
+    return () => {
+      window.removeEventListener(CUSTOM_LLM_SETTINGS_EVENT, onLlmChanged);
+    };
+  }, []);
+
+  const onClearPendingDraftRef = useRef(onClearPendingPromptDraft);
+  useEffect(() => {
+    onClearPendingDraftRef.current = onClearPendingPromptDraft;
+  }, [onClearPendingPromptDraft]);
+
+  useEffect(() => {
+    if (!pendingPromptDraft) return;
+    promptUndoSnapshotRef.current = {
+      prompt,
+      negativePrompt,
+      styleIds: [...selectedStyleIds],
+      intensity: styleIntensity,
+      width,
+      height,
+    };
+    setPrompt(pendingPromptDraft.prompt);
+    if (pendingPromptDraft.negativePrompt !== undefined) {
+      setNegativePrompt(pendingPromptDraft.negativePrompt);
+    }
+    if (pendingPromptDraft.styleIds) {
+      setSelectedStyleIds(pendingPromptDraft.styleIds);
+    }
+    if (pendingPromptDraft.intensity) {
+      setStyleIntensity(pendingPromptDraft.intensity);
+    }
+    if (pendingPromptDraft.aspectRatio) {
+      const dims = getDimensionsForAspectRatio(pendingPromptDraft.aspectRatio);
+      setWidth(dims.width);
+      setHeight(dims.height);
+    }
+    if (pendingPromptDraft.initImageDataUrl) {
+      setInitImageDataUrl(pendingPromptDraft.initImageDataUrl);
+      setMode('img2img');
+    } else if (pendingPromptDraft.mode) {
+      setMode(pendingPromptDraft.mode);
+    }
+    setPromptDirectorError(null);
+    setPromptDirectorNotice({
+      sourceLabel: pendingPromptDraft.sourceLabel,
+      rationale:
+        pendingPromptDraft.rationale ||
+        'Loaded crafted prompt and visual styles from Chat & Guide.',
+    });
+    onNotify?.(`Applied prompt from ${pendingPromptDraft.sourceLabel}`);
+    onClearPendingDraftRef.current?.();
+    // Only trigger when a new draft ID arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPromptDraft?.id]);
 
   useEffect(() => {
     if (!seededInitImage) return;
@@ -633,6 +737,119 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     }
     setSelectedStyleIds([]);
     onNotify?.('Applied full stylized prompt into the Prompt editor.');
+  };
+
+  const activeChatLlmLabel = getActiveEngineDisplayName(llmSettings);
+
+  const applyDirectorSuggestion = (suggestion: {
+    prompt: string;
+    negativePrompt?: string;
+    styleIds?: string[];
+    intensity?: ImageGenStyleIntensity;
+    aspectRatio?: '1:1' | '4:3' | '3:4' | '16:9' | '9:16';
+    rationale?: string;
+    sourceLabel: string;
+  }) => {
+    promptUndoSnapshotRef.current = {
+      prompt,
+      negativePrompt,
+      styleIds: [...selectedStyleIds],
+      intensity: styleIntensity,
+      width,
+      height,
+    };
+    setPrompt(suggestion.prompt);
+    if (suggestion.negativePrompt) {
+      setNegativePrompt(suggestion.negativePrompt);
+    }
+    if (suggestion.styleIds && suggestion.styleIds.length > 0) {
+      setSelectedStyleIds(suggestion.styleIds);
+    }
+    if (suggestion.intensity) {
+      setStyleIntensity(suggestion.intensity);
+    }
+    if (suggestion.aspectRatio && mode === 'txt2img') {
+      const dims = getDimensionsForAspectRatio(suggestion.aspectRatio);
+      setWidth(dims.width);
+      setHeight(dims.height);
+    }
+    setPromptDirectorNotice({
+      sourceLabel: suggestion.sourceLabel,
+      rationale: suggestion.rationale || 'Upgraded prompt, lighting cues, and matched styles.',
+    });
+  };
+
+  const handleRunPromptArchitect = async (action: 'expand' | 'variations') => {
+    if (isEnhancingPrompt || isGenerating) return;
+    const effectiveAction =
+      action === 'expand' && mode === 'img2img' && initImageDataUrl ? 'img2img-brief' : action;
+
+    setPromptDirectorError(null);
+    setIsEnhancingPrompt(true);
+    setPromptEnhanceStatus(`Connecting to ${activeChatLlmLabel}...`);
+
+    const controller = new AbortController();
+    promptAbortRef.current = controller;
+
+    try {
+      const activeBackendMeta = IMAGE_GEN_BACKEND_PRESETS.find((b) => b.id === settings.backend);
+      const res = await runPromptArchitectWithLlm(llmSettings, {
+        action: effectiveAction,
+        seedPrompt: prompt,
+        negativePrompt,
+        selectedStyleIds,
+        intensity: styleIntensity,
+        mode,
+        targetBackendLabel: activeBackendMeta?.label || settings.backend,
+        initImageDataUrl: mode === 'img2img' ? initImageDataUrl : undefined,
+        signal: controller.signal,
+        onStatus: setPromptEnhanceStatus,
+      });
+
+      if (effectiveAction === 'variations' && res.result.variations && res.result.variations.length > 0) {
+        setPromptVariations(res.result.variations);
+        onNotify?.(
+          `Generated ${res.result.variations.length} prompt concepts via ${res.sourceLabel}`
+        );
+      } else {
+        setPromptVariations([]);
+        applyDirectorSuggestion({
+          prompt: res.result.prompt,
+          negativePrompt: res.result.negativePrompt,
+          styleIds: res.result.styleIds,
+          intensity: res.result.intensity,
+          aspectRatio: res.result.aspectRatio,
+          rationale: res.result.rationale,
+          sourceLabel: res.sourceLabel,
+        });
+        onNotify?.(`Prompt supercharged by ${res.sourceLabel}`);
+      }
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        setPromptDirectorError(
+          err?.message ||
+            'Could not reach your Chat LLM. Check AI Engines in the top bar or try again.'
+        );
+      }
+    } finally {
+      promptAbortRef.current = null;
+      setIsEnhancingPrompt(false);
+      setPromptEnhanceStatus('');
+    }
+  };
+
+  const handleUndoPromptEnhancement = () => {
+    const snap = promptUndoSnapshotRef.current;
+    if (!snap) return;
+    setPrompt(snap.prompt);
+    setNegativePrompt(snap.negativePrompt);
+    setSelectedStyleIds(snap.styleIds);
+    setStyleIntensity(snap.intensity);
+    setWidth(snap.width);
+    setHeight(snap.height);
+    promptUndoSnapshotRef.current = null;
+    setPromptDirectorNotice(null);
+    onNotify?.('Restored previous prompt.');
   };
 
   const handleGenerate = async () => {
@@ -1854,25 +2071,41 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             </div>
           )}
 
-          {/* Prompt */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
+          {/* Prompt & Chat LLM Director */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="img-gen-prompt"
                 className="text-xs font-semibold text-[#0F141F] dark:text-slate-200 whitespace-nowrap"
               >
                 Prompt
               </label>
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={handleSurpriseMix}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
                   title="Load an unexpected scene prompt paired with curated artistic styles"
                 >
-                  <Wand2 className="w-3 h-3" />
+                  <Dices className="w-3 h-3" />
                   <span>Surprise Mix</span>
                 </button>
+                {onOpenChatForPrompt && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenChatForPrompt(
+                        prompt.trim(),
+                        mode === 'img2img' ? initImageDataUrl : undefined
+                      )
+                    }
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
+                    title="Brainstorm and refine prompts inside the floating Chat drawer"
+                  >
+                    <MessageCircle className="w-3 h-3" />
+                    <span>Ask Chat</span>
+                  </button>
+                )}
                 {prompt && (
                   <button
                     type="button"
@@ -1884,6 +2117,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 )}
               </div>
             </div>
+
             <textarea
               id="img-gen-prompt"
               rows={3}
@@ -1895,9 +2129,151 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   void handleGenerate();
                 }
               }}
-              placeholder="Describe your subject, scene, or action... (Ctrl/Cmd + Enter to generate)"
+              placeholder="Describe your subject or short idea, or let the Chat LLM write one... (Ctrl/Cmd + Enter)"
               className="w-full p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs sm:text-[13px] leading-relaxed text-[#0F141F] dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
             />
+
+            {/* Chat LLM Prompt Director Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {isEnhancingPrompt ? (
+                  <button
+                    type="button"
+                    onClick={() => promptAbortRef.current?.abort()}
+                    className="h-7 px-2.5 rounded-lg border border-red-500/35 bg-red-500/10 text-[11px] font-semibold text-red-600 dark:text-red-300 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Cancel</span>
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="llm-enhance-prompt-btn"
+                      onClick={() => void handleRunPromptArchitect('expand')}
+                      disabled={isGenerating}
+                      title="Expand your idea (or Img2Img reference photo) into an art-directed prompt + matching styles via the linked Chat LLM"
+                      className="h-7 px-2.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
+                    >
+                      <Wand2 className="w-3 h-3" />
+                      <span>
+                        {mode === 'img2img' && initImageDataUrl
+                          ? 'Describe Photo Prompt'
+                          : 'AI Enhance Prompt'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="llm-3-ideas-btn"
+                      onClick={() => void handleRunPromptArchitect('variations')}
+                      disabled={isGenerating}
+                      title="Generate 3 distinct prompt & style concepts using the linked Chat LLM"
+                      className="h-7 px-2.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] hover:border-blue-500/40 text-[11px] font-semibold text-[#0F141F] dark:text-slate-200 inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
+                    >
+                      <Sparkles className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                      <span>3 Concepts</span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate max-w-full">
+                {promptEnhanceStatus || `LLM: ${activeChatLlmLabel}`}
+              </span>
+            </div>
+
+            {promptDirectorError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 px-3 py-2 rounded-lg bg-red-500/8 border border-red-500/25 text-[11px] text-red-700 dark:text-red-300"
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{promptDirectorError}</span>
+              </div>
+            )}
+
+            {promptDirectorNotice && (
+              <div className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-blue-600/8 border border-blue-600/20 text-[11px] text-[#0F141F] dark:text-slate-200">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="font-semibold text-blue-700 dark:text-blue-300 truncate">
+                    {promptDirectorNotice.sourceLabel}
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300 leading-snug">
+                    {promptDirectorNotice.rationale}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {promptUndoSnapshotRef.current && (
+                    <button
+                      type="button"
+                      onClick={handleUndoPromptEnhancement}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#DCE1EB] dark:border-white/[0.12] bg-white dark:bg-[#131823] text-[10px] font-semibold hover:border-blue-500/40 cursor-pointer"
+                    >
+                      <Undo2 className="w-2.5 h-2.5" />
+                      <span>Undo</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPromptDirectorNotice(null)}
+                    aria-label="Dismiss prompt note"
+                    className="p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {promptVariations.length > 0 && (
+              <div className="p-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#0F141F] dark:text-slate-200">
+                    LLM Prompt Concepts (Click to load)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPromptVariations([])}
+                    className="text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div className="space-y-1.5">
+                  {promptVariations.map((variant, idx) => (
+                    <button
+                      key={`${variant.title}-${idx}`}
+                      type="button"
+                      data-testid={`llm-variation-card-${idx}`}
+                      onClick={() => {
+                        applyDirectorSuggestion({
+                          ...variant,
+                          rationale: `Loaded concept "${variant.title}".`,
+                          sourceLabel: activeChatLlmLabel,
+                        });
+                        setPromptVariations([]);
+                      }}
+                      className="w-full p-2 rounded-lg border border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823] hover:border-blue-500/50 text-left transition-colors cursor-pointer space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[#0F141F] dark:text-white truncate">
+                          {variant.title}
+                        </span>
+                        {variant.aspectRatio && (
+                          <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                            {variant.aspectRatio}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 leading-snug">
+                        {variant.prompt}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Prompt Styles Workbench */}

@@ -20,6 +20,7 @@ import {
   SlidersHorizontal,
   Square,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
 import type { ScrapedImage } from '../utils/scraperLogic';
@@ -29,6 +30,7 @@ import type { GemmaChatTurn, GemmaImageAttachment } from '../utils/gemmaCaptionL
 import {
   CUSTOM_LLM_SETTINGS_EVENT,
   CustomLlmSettings,
+  DEFAULT_ONLINE_GEMINI_VISION_MODEL,
   getActiveEngineDisplayName,
   isOnlineLlmProvider,
   loadCustomLlmSettings,
@@ -46,6 +48,10 @@ import {
   STUDIO_DIRECTORY_META,
   suggestAssistantActions,
 } from '../utils/assistantGuideLogic';
+import {
+  extractImagePromptFromChatMessage,
+  type ImageGenPromptDraft,
+} from '../utils/promptArchitectLogic';
 
 interface FloatingAssistantProps {
   isOpen: boolean;
@@ -55,6 +61,9 @@ interface FloatingAssistantProps {
   trayCount: number;
   seededImages?: ScrapedImage[];
   onClearSeeded?: () => void;
+  seededChatPrompt?: { id: string; text: string; imageDataUrl?: string } | null;
+  onClearSeededChatPrompt?: () => void;
+  onSendPromptToImageGen?: (draft: ImageGenPromptDraft) => void;
   onNavigateToStudio: (tab: WorkspaceTabId, editorTool?: UnifiedEditorTool) => void;
   onNotify?: (message: string) => void;
 }
@@ -87,6 +96,7 @@ interface AssistantDisplayMessage extends GemmaChatTurn {
   id: string;
   sourceLabel?: string;
   userPromptContext?: string;
+  sourceAttachmentDataUrl?: string;
 }
 
 async function consumeNdjsonStream(
@@ -109,19 +119,26 @@ async function consumeNdjsonStream(
     for (const rawLine of lines) {
       const trimmed = rawLine.trim();
       if (!trimmed) continue;
+      let parsed: any;
       try {
-        onEvent(JSON.parse(trimmed));
+        parsed = JSON.parse(trimmed);
       } catch {
         // ignore partial line
+        continue;
       }
+      onEvent(parsed);
     }
   }
   const trailing = buffer.trim();
   if (trailing) {
+    let parsed: any = null;
     try {
-      onEvent(JSON.parse(trailing));
+      parsed = JSON.parse(trailing);
     } catch {
-      // ignore trailing chunk
+      // ignore trailing incomplete chunk
+    }
+    if (parsed) {
+      onEvent(parsed);
     }
   }
 }
@@ -272,6 +289,9 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
   trayCount,
   seededImages = [],
   onClearSeeded,
+  seededChatPrompt = null,
+  onClearSeededChatPrompt,
+  onSendPromptToImageGen,
   onNavigateToStudio,
   onNotify,
 }) => {
@@ -307,7 +327,7 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!isOpen || !isOnlineLlmProvider(llmSettings.provider)) return;
+    if (!isOpen) return;
     let cancelled = false;
     void fetchOnlineGeminiVisionStatus().then((res) => {
       if (!cancelled) setOnlineGeminiReady(res.configured);
@@ -342,6 +362,43 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
   useEffect(() => {
     onClearSeededRef.current = onClearSeeded;
   }, [onClearSeeded]);
+
+  const onClearSeededChatPromptRef = useRef(onClearSeededChatPrompt);
+  useEffect(() => {
+    onClearSeededChatPromptRef.current = onClearSeededChatPrompt;
+  }, [onClearSeededChatPrompt]);
+
+  useEffect(() => {
+    if (!seededChatPrompt) return;
+    const seedText = seededChatPrompt.text.trim();
+    const nextPrompt = seedText
+      ? seededChatPrompt.imageDataUrl
+        ? `Transform this reference image and write a rich AI Image Gen prompt expanding on: "${seedText}"`
+        : `Write a vivid, art-directed image generation prompt expanding on: "${seedText}"`
+      : seededChatPrompt.imageDataUrl
+        ? 'Inspect this reference image and write a detailed Prompt, Negative prompt, and style ideas for AI Image Gen.'
+        : 'Write a creative, detailed image generation prompt with matching FrameVault style presets.';
+
+    setInput(nextPrompt);
+    if (seededChatPrompt.imageDataUrl) {
+      const refDataUrl = seededChatPrompt.imageDataUrl;
+      setAttachments((prev) => {
+        if (prev.some((item) => item.dataUrl === refDataUrl)) return prev;
+        return [
+          ...prev,
+          {
+            id: `seed-chat-${seededChatPrompt.id}`,
+            filename: 'reference-image.jpg',
+            dataUrl: refDataUrl,
+          },
+        ].slice(0, 6);
+      });
+    }
+    setErrorMsg(null);
+    onClearSeededChatPromptRef.current?.();
+    const timer = setTimeout(() => inputRef.current?.focus(), 80);
+    return () => clearTimeout(timer);
+  }, [seededChatPrompt]);
 
   useEffect(() => {
     if (!seededImages || seededImages.length === 0) return;
@@ -497,39 +554,44 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
       const controller = new AbortController();
       abortRef.current = controller;
       let assembled = '';
+      let usedSourceLabel = getActiveEngineDisplayName(llmSettings);
+
+      const streamOnlineGemini = async (modelOverride?: string) => {
+        const resp = await fetch('/api/ai/gemini/vision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'chat',
+            model: modelOverride || llmSettings.model,
+            history: prevHistory,
+            userText,
+            userImages: outgoingImages,
+            systemPrompt: systemContextPrompt,
+          }),
+          signal: controller.signal,
+        });
+        if (!resp.ok) {
+          const errPayload = await resp.json().catch(() => ({}));
+          throw new Error(errPayload?.error || `HTTP ${resp.status}`);
+        }
+        await consumeNdjsonStream(resp, (ev) => {
+          if (ev.type === 'status' && typeof ev.message === 'string') {
+            setStatusLine(ev.message);
+          } else if (ev.type === 'delta' && typeof ev.text === 'string') {
+            setStatusLine('');
+            assembled += ev.text;
+            setStreamingText(assembled);
+          } else if (ev.type === 'done' && typeof ev.reply === 'string' && ev.reply.trim()) {
+            assembled = ev.reply;
+          } else if (ev.type === 'error') {
+            throw new Error(ev.error || 'Online Gemini request failed');
+          }
+        });
+      };
 
       try {
         if (isOnlineLlmProvider(llmSettings.provider)) {
-          const resp = await fetch('/api/ai/gemini/vision', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'chat',
-              model: llmSettings.model,
-              history: prevHistory,
-              userText,
-              userImages: outgoingImages,
-              systemPrompt: systemContextPrompt,
-            }),
-            signal: controller.signal,
-          });
-          if (!resp.ok) {
-            const errPayload = await resp.json().catch(() => ({}));
-            throw new Error(errPayload?.error || `HTTP ${resp.status}`);
-          }
-          await consumeNdjsonStream(resp, (ev) => {
-            if (ev.type === 'status' && typeof ev.message === 'string') {
-              setStatusLine(ev.message);
-            } else if (ev.type === 'delta' && typeof ev.text === 'string') {
-              setStatusLine('');
-              assembled += ev.text;
-              setStreamingText(assembled);
-            } else if (ev.type === 'done' && typeof ev.reply === 'string' && ev.reply.trim()) {
-              assembled = ev.reply;
-            } else if (ev.type === 'error') {
-              throw new Error(ev.error || 'Online Gemini request failed');
-            }
-          });
+          await streamOnlineGemini();
         } else if (usesCustomEndpointLlm(llmSettings.provider)) {
           const effectiveSettings: CustomLlmSettings = {
             ...llmSettings,
@@ -550,33 +612,51 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
             assembled = res.reply;
           }
         } else {
-          const resp = await fetch('/api/ai/gemma/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              history: prevHistory,
-              userText,
-              userImages: outgoingImages,
-            }),
-            signal: controller.signal,
-          });
-          if (!resp.ok) {
-            const errPayload = await resp.json().catch(() => ({}));
-            throw new Error(errPayload?.error || `HTTP ${resp.status}`);
-          }
-          await consumeNdjsonStream(resp, (ev) => {
-            if (ev.type === 'status' && typeof ev.message === 'string') {
-              setStatusLine(ev.message);
-            } else if (ev.type === 'delta' && typeof ev.text === 'string') {
-              setStatusLine('');
-              assembled += ev.text;
-              setStreamingText(assembled);
-            } else if (ev.type === 'done' && typeof ev.reply === 'string' && ev.reply.trim()) {
-              assembled = ev.reply;
-            } else if (ev.type === 'error') {
-              throw new Error(ev.error || 'Chat request failed');
+          try {
+            const resp = await fetch('/api/ai/gemma/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                history: prevHistory,
+                userText,
+                userImages: outgoingImages,
+              }),
+              signal: controller.signal,
+            });
+            if (!resp.ok) {
+              const errPayload = await resp.json().catch(() => ({}));
+              throw new Error(errPayload?.error || `HTTP ${resp.status}`);
             }
-          });
+            await consumeNdjsonStream(resp, (ev) => {
+              if (ev.type === 'status' && typeof ev.message === 'string') {
+                setStatusLine(ev.message);
+              } else if (ev.type === 'delta' && typeof ev.text === 'string') {
+                setStatusLine('');
+                assembled += ev.text;
+                setStreamingText(assembled);
+              } else if (ev.type === 'done' && typeof ev.reply === 'string' && ev.reply.trim()) {
+                assembled = ev.reply;
+              } else if (ev.type === 'error') {
+                throw new Error(ev.error || 'Chat request failed');
+              }
+            });
+          } catch (gemmaErr: any) {
+            if (gemmaErr?.name === 'AbortError') {
+              throw gemmaErr;
+            }
+            const hasOnlineGemini =
+              onlineGeminiReady === true
+                ? true
+                : (await fetchOnlineGeminiVisionStatus()).configured;
+            if (!hasOnlineGemini) {
+              throw gemmaErr;
+            }
+            assembled = '';
+            setStreamingText('');
+            setStatusLine('Switching to Online Gemini...');
+            usedSourceLabel = 'Online · Gemini 4 Hydrogen';
+            await streamOnlineGemini(DEFAULT_ONLINE_GEMINI_VISION_MODEL);
+          }
         }
 
         if (assembled.trim()) {
@@ -586,10 +666,13 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
               id: `msg-${Date.now()}-a`,
               role: 'assistant',
               text: assembled.trim(),
-              sourceLabel: getActiveEngineDisplayName(llmSettings),
+              sourceLabel: usedSourceLabel,
               userPromptContext: userText,
+              sourceAttachmentDataUrl: outgoingImages[0]?.dataUrl,
             },
           ]);
+        } else {
+          setErrorMsg('The AI model returned an empty response. Please try again.');
         }
       } catch (err: any) {
         if (err?.name === 'AbortError') {
@@ -600,7 +683,9 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                 id: `msg-${Date.now()}-a`,
                 role: 'assistant',
                 text: `${assembled.trim()} [stopped]`,
+                sourceLabel: usedSourceLabel,
                 userPromptContext: userText,
+                sourceAttachmentDataUrl: outgoingImages[0]?.dataUrl,
               },
             ]);
           }
@@ -838,11 +923,15 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
               ) : (
                 messages.map((msg) => {
                   const isUser = msg.role === 'user';
+                  const canSendToImageGen =
+                    !isUser &&
+                    msg.sourceLabel !== 'App Guide' &&
+                    Boolean(onSendPromptToImageGen);
                   const navActions = !isUser
                     ? suggestAssistantActions(
                         `${msg.userPromptContext || ''} ${msg.text}`,
                         activeTab
-                      )
+                      ).filter((act) => !(canSendToImageGen && act.tab === 'generate'))
                     : [];
                   return (
                     <div
@@ -877,8 +966,36 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                         )}
                       </div>
 
-                      {navActions.length > 0 && (
+                      {(canSendToImageGen || navActions.length > 0) && (
                         <div className="flex flex-wrap gap-1.5 max-w-[92%]">
+                          {canSendToImageGen && onSendPromptToImageGen && (
+                            <button
+                              type="button"
+                              data-testid="chat-use-in-image-gen-btn"
+                              onClick={() => {
+                                const extracted = extractImagePromptFromChatMessage(msg.text);
+                                onSendPromptToImageGen({
+                                  id: `chat-draft-${Date.now()}`,
+                                  prompt: extracted.prompt,
+                                  negativePrompt: extracted.negativePrompt || undefined,
+                                  styleIds: extracted.styleIds,
+                                  intensity: extracted.intensity,
+                                  aspectRatio: extracted.aspectRatio,
+                                  initImageDataUrl: msg.sourceAttachmentDataUrl,
+                                  mode: msg.sourceAttachmentDataUrl ? 'img2img' : 'txt2img',
+                                  rationale: extracted.rationale,
+                                  sourceLabel: msg.sourceLabel || 'Chat & Guide',
+                                });
+                                if (typeof window !== 'undefined' && window.innerWidth < 640) {
+                                  onOpenChange(false);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-blue-600/35 bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <Wand2 className="w-3 h-3 shrink-0" />
+                              <span>Use in AI Image Gen</span>
+                            </button>
+                          )}
                           {navActions.slice(0, 2).map((act) => (
                             <button
                               key={act.id}

@@ -4,6 +4,8 @@
  */
 
 import type { UnifiedEditorTool, WorkspaceTabId } from './unifiedEditorLogic';
+import { IMAGE_GEN_STYLES } from './imageGenStyles';
+import { isCreativePromptRequest } from './promptArchitectLogic';
 
 export interface AssistantActionTarget {
   id: string;
@@ -176,6 +178,12 @@ export function getAssistantQuickPrompts(
     case 'generate':
       return [
         {
+          id: 'gen-craft-prompt',
+          label: 'Write a detailed image prompt for me',
+          prompt:
+            'Write a vivid image prompt for an atmospheric architectural greenhouse at sunrise, plus suggest negative keywords and style.',
+        },
+        {
           id: 'gen-styles',
           label: 'How do Prompt Styles work?',
           prompt: 'How do I combine Prompt Styles, adjust Style Strength, or use Surprise Mix in AI Image Gen?',
@@ -184,11 +192,6 @@ export function getAssistantQuickPrompts(
           id: 'gen-img2img',
           label: 'Restyle an existing photo (Img2Img)',
           prompt: 'How do I load an image into Image-to-Image and transform its style?',
-        },
-        {
-          id: 'gen-engines',
-          label: 'Connect Gemini or local ComfyUI',
-          prompt: 'How do I switch between Online Gemini AI and local SD WebUI or ComfyUI?',
         },
       ];
     case 'docs':
@@ -225,6 +228,7 @@ export function buildAssistantSystemPrompt(ctx: AssistantAppContext): string {
     '- Working Tray stages selected images so you can pass them between Folder Gallery, Photo Editor, GIF89a Motion, Face & ID Sort, AI Image Gen (Img2Img), and the AI Assistant.',
     '- Capture Studio supports lossless verified .ZIP and direct folder downloads with SHA-256 verification and automatic missing-file retries.',
     '- AI Engines in the top header lets users pick Online Gemini AI, Ollama, or OpenAI-compatible endpoints.',
+    `- AI Image Gen supports mixing visual style presets (${IMAGE_GEN_STYLES.map((s) => s.name).join(', ')}). When the user asks you to write or improve an image generation prompt (or attaches an image to restyle), format your answer with crisp "Prompt:" and "Negative:" lines and optionally name 1-2 matching style presets so they can click "Use in AI Image Gen" right away.`,
     'Always give clear, step-by-step guidance referencing exact studio and button names. If the user attaches images, analyze them directly and suggest helpful next studios (e.g., Photo Editor, Img2Img, GIF89a).',
   ].join('\n');
 }
@@ -328,6 +332,7 @@ export function answerAppGuideOffline(
 ): { reply: string; matchedTopic: string } | null {
   const q = question.trim();
   if (!q) return null;
+  if (isCreativePromptRequest(q)) return null;
 
   for (const rule of APP_GUIDE_RULES) {
     if (rule.keywords.test(q)) {
