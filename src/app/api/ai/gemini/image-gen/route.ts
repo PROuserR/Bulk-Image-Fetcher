@@ -47,6 +47,18 @@ export async function POST(req: NextRequest) {
     const batchCount = Number(body?.batchCount || 1);
     const initImageDataUrl =
       typeof body?.initImageDataUrl === 'string' ? body.initImageDataUrl : undefined;
+    const extraReferences = Array.isArray(body?.extraReferences)
+      ? body.extraReferences
+          .filter(
+            (ref: any) =>
+              ref && typeof ref === 'object' && typeof ref.dataUrl === 'string' && ref.dataUrl.trim()
+          )
+          .slice(0, 4)
+          .map((ref: any) => ({
+            label: typeof ref.label === 'string' ? ref.label.trim().slice(0, 48) : undefined,
+            dataUrl: String(ref.dataUrl),
+          }))
+      : undefined;
 
     const result = await generateImagesWithGeminiOnline({
       model,
@@ -57,6 +69,7 @@ export async function POST(req: NextRequest) {
       imageSize,
       batchCount,
       initImageDataUrl,
+      extraReferences,
     });
 
     return NextResponse.json(result);

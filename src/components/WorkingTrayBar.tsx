@@ -108,11 +108,11 @@ export const WorkingTrayBar: React.FC<WorkingTrayBarProps> = ({
             <button
               type="button"
               onClick={() => onSendToImageGen(items)}
-              title="Use first tray image as Img2Img reference"
+              title="Send staged tray images to Img2Img (single or Batch Queue)"
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
             >
               <ImagePlus className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-              <span>Img2Img</span>
+              <span>{items.length > 1 ? 'Batch Img2Img' : 'Img2Img'}</span>
             </button>
           )}
 

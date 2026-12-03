@@ -21,6 +21,7 @@ import {
   DEFAULT_ONLINE_GEMINI_IMAGE_MODEL,
   GeminiAspectRatio,
   GeminiImageSize,
+  MAX_EXTRA_REFERENCE_IMAGES,
   ONLINE_GEMINI_IMAGE_MODELS,
 } from '../utils/localImageGenConfig';
 import { normalizeIncomingDataUrl } from './gemmaChatService';
@@ -363,6 +364,62 @@ export async function captionSingleImageWithGeminiOnline(params: {
   }
 }
 
+export function buildGeminiImageGenerationParts(params: {
+  mode: 'txt2img' | 'img2img';
+  effectivePrompt: string;
+  initImageDataUrl?: string;
+  extraReferences?: Array<{ label?: string; dataUrl: string }>;
+}): GeminiContentPart[] {
+  const parts: GeminiContentPart[] = [];
+  const cleanExtra = (params.extraReferences || [])
+    .filter((ref) => ref && typeof ref.dataUrl === 'string' && ref.dataUrl.trim())
+    .slice(0, MAX_EXTRA_REFERENCE_IMAGES);
+
+  if (params.mode === 'img2img') {
+    if (!params.initImageDataUrl) {
+      throw new GeminiOnlineError(
+        'Upload or select a reference image for Image-to-Image generation.',
+        400
+      );
+    }
+    const initPart = parseDataUrlToInlinePart(params.initImageDataUrl);
+    if (!initPart) {
+      throw new GeminiOnlineError('Invalid reference image format.', 400);
+    }
+
+    if (cleanExtra.length > 0) {
+      parts.push({ text: 'Image 1 (Primary Subject / Base Photo):' });
+      parts.push(initPart);
+      cleanExtra.forEach((ref, idx) => {
+        const inlinePart = parseDataUrlToInlinePart(ref.dataUrl);
+        if (!inlinePart) {
+          throw new GeminiOnlineError(
+            `Invalid format on additional reference Image ${idx + 2}.`,
+            400
+          );
+        }
+        const roleLabel = (ref.label || '').trim() || `Reference ${idx + 2}`;
+        parts.push({ text: `Image ${idx + 2} (${roleLabel} Reference):` });
+        parts.push(inlinePart);
+      });
+    } else {
+      parts.push(initPart);
+    }
+  } else if (cleanExtra.length > 0) {
+    cleanExtra.forEach((ref, idx) => {
+      const inlinePart = parseDataUrlToInlinePart(ref.dataUrl);
+      if (inlinePart) {
+        const roleLabel = (ref.label || '').trim() || `Reference ${idx + 1}`;
+        parts.push({ text: `Reference ${idx + 1} (${roleLabel}):` });
+        parts.push(inlinePart);
+      }
+    });
+  }
+
+  parts.push({ text: params.effectivePrompt });
+  return parts;
+}
+
 export async function generateImagesWithGeminiOnline(params: {
   model?: string;
   mode: 'txt2img' | 'img2img';
@@ -372,6 +429,7 @@ export async function generateImagesWithGeminiOnline(params: {
   imageSize?: GeminiImageSize;
   batchCount?: number;
   initImageDataUrl?: string;
+  extraReferences?: Array<{ label?: string; dataUrl: string }>;
 }): Promise<{
   images: Array<{ dataUrl: string; text?: string }>;
   model: string;
@@ -405,21 +463,12 @@ export async function generateImagesWithGeminiOnline(params: {
     ? `${promptTrimmed}\n\nAvoid the following elements: ${neg}`
     : promptTrimmed;
 
-  const parts: GeminiContentPart[] = [];
-  if (params.mode === 'img2img') {
-    if (!params.initImageDataUrl) {
-      throw new GeminiOnlineError(
-        'Upload or select a reference image for Image-to-Image generation.',
-        400
-      );
-    }
-    const inlinePart = parseDataUrlToInlinePart(params.initImageDataUrl);
-    if (!inlinePart) {
-      throw new GeminiOnlineError('Invalid reference image format.', 400);
-    }
-    parts.push(inlinePart);
-  }
-  parts.push({ text: effectivePrompt });
+  const parts = buildGeminiImageGenerationParts({
+    mode: params.mode,
+    effectivePrompt,
+    initImageDataUrl: params.initImageDataUrl,
+    extraReferences: params.extraReferences,
+  });
 
   const count = Math.max(1, Math.min(4, Math.round(params.batchCount || 1)));
 

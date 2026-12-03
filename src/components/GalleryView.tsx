@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Image as ImageIcon,
   ImageOff,
+  ImagePlus,
   Check,
   Link2,
   RotateCcw,
@@ -100,6 +101,7 @@ interface GalleryViewProps {
   onSendToGifMaker?: (targetImages: ScrapedImage[]) => void;
   onSendToHumanClassifier?: (targetImages: ScrapedImage[]) => void;
   onSendToGemmaCaptioner?: (targetImages: ScrapedImage[]) => void;
+  onSendToImageGen?: (targetImages: ScrapedImage[]) => void;
   onStageInTray?: (targetImages: ScrapedImage[]) => void;
   onOpenChecksumVerifier?: (targetImages: ScrapedImage[]) => void;
 }
@@ -463,6 +465,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   onSendToGifMaker,
   onSendToHumanClassifier,
   onSendToGemmaCaptioner,
+  onSendToImageGen,
   onStageInTray,
   onOpenChecksumVerifier,
 }) => {
@@ -1309,6 +1312,23 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     >
                       <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>AI Assistant</span>
+                    </button>
+                  )}
+
+                  {onSendToImageGen && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        if (studioTargets.length > 0) onSendToImageGen(studioTargets);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>
+                        {studioTargets.length > 1 ? 'Batch AI Img2Img' : 'AI Img2Img Edit'}
+                      </span>
                     </button>
                   )}
 

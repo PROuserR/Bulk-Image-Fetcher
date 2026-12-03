@@ -633,6 +633,7 @@ export interface RunPromptArchitectParams {
   mode: ImageGenGenerationMode;
   targetBackendLabel?: string;
   initImageDataUrl?: string;
+  extraReferences?: Array<{ id: string; label: string; dataUrl: string }>;
   signal?: AbortSignal;
   onStatus?: (message: string) => void;
 }
@@ -647,6 +648,7 @@ export async function runPromptArchitectWithLlm(
 }> {
   const startedAt = Date.now();
   const systemInstruction = buildPromptDirectorSystemInstruction();
+  const extraRefs = (params.extraReferences || []).filter((r) => Boolean(r?.dataUrl));
   const userMessage = buildPromptDirectorUserPrompt({
     action: params.action,
     seedPrompt: params.seedPrompt,
@@ -655,11 +657,19 @@ export async function runPromptArchitectWithLlm(
     mode: params.mode,
     targetBackendLabel: params.targetBackendLabel,
     hasReferenceImage: Boolean(params.initImageDataUrl),
+    extraReferenceLabels: extraRefs.map((r) => r.label),
   });
 
-  const userImages = params.initImageDataUrl
-    ? [{ id: 'img2img-ref', filename: 'reference.jpg', dataUrl: params.initImageDataUrl }]
-    : [];
+  const userImages = [
+    ...(params.initImageDataUrl
+      ? [{ id: 'img2img-ref', filename: 'image-1-primary.jpg', dataUrl: params.initImageDataUrl }]
+      : []),
+    ...extraRefs.slice(0, 4).map((ref, idx) => ({
+      id: ref.id || `extra-ref-${idx + 2}`,
+      filename: `image-${idx + 2}-${ref.label.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'ref'}.jpg`,
+      dataUrl: ref.dataUrl,
+    })),
+  ];
 
   let rawOutput = '';
   let sourceLabel = getActiveEngineDisplayName(settings);
@@ -703,8 +713,11 @@ export async function runPromptArchitectWithLlm(
         ? {
             role: 'user',
             content: [
-              { type: 'image_url', image_url: { url: userImages[0].dataUrl } },
-              { type: 'text', text: userMessage },
+              ...userImages.map((img) => ({
+                type: 'image_url' as const,
+                image_url: { url: img.dataUrl },
+              })),
+              { type: 'text' as const, text: userMessage },
             ],
           }
         : { role: 'user', content: userMessage },

@@ -52,6 +52,25 @@ export interface ImageGenAspectPreset {
   height: number;
 }
 
+export const MAX_EXTRA_REFERENCE_IMAGES = 4;
+
+export const EXTRA_REFERENCE_ROLE_OPTIONS = [
+  'Outfit',
+  'Shoes',
+  'Accessory',
+  'Background',
+  'Style',
+  'Product',
+  'Subject',
+] as const;
+
+export interface ReferenceImageSlot {
+  id: string;
+  label: string;
+  dataUrl: string;
+  filename?: string;
+}
+
 export interface ImageGenRequestParams {
   mode: ImageGenGenerationMode;
   prompt: string;
@@ -65,6 +84,7 @@ export interface ImageGenRequestParams {
   batchCount: number;
   denoisingStrength: number;
   initImageDataUrl?: string;
+  extraReferences?: ReferenceImageSlot[];
   aspectRatio?: GeminiAspectRatio;
   imageSize?: GeminiImageSize;
 }
@@ -89,6 +109,7 @@ export interface GeneratedImageArtifact {
   durationMs: number;
   createdAt: number;
   sourceInitDataUrl?: string;
+  sourceReferenceCount?: number;
 }
 
 export interface ImageGenBackendPreset {
@@ -805,9 +826,33 @@ export function buildCustomRestPayload(
     payload.image = params.initImageDataUrl;
     payload.strength = Math.max(0.01, Math.min(1, Number(params.denoisingStrength ?? 0.65)));
     payload.denoising_strength = payload.strength;
+    if (params.extraReferences && params.extraReferences.length > 0) {
+      payload.extra_references = params.extraReferences
+        .slice(0, MAX_EXTRA_REFERENCE_IMAGES)
+        .map((ref, idx) => ({
+          index: idx + 2,
+          label: ref.label,
+          image: ref.dataUrl,
+        }));
+    }
   }
 
   return payload;
+}
+
+export function buildDefaultExtraReferenceRole(index: number): string {
+  const defaults = ['Outfit', 'Shoes', 'Accessory', 'Background'];
+  return defaults[index] || `Reference ${index + 2}`;
+}
+
+export function formatExtraReferenceRoleSummary(
+  extraReferences?: Array<Pick<ReferenceImageSlot, 'label'>>
+): string {
+  if (!extraReferences || extraReferences.length === 0) return '';
+  return extraReferences
+    .slice(0, MAX_EXTRA_REFERENCE_IMAGES)
+    .map((ref, idx) => `Image ${idx + 2} (${(ref.label || '').trim() || `Reference ${idx + 2}`})`)
+    .join(', ');
 }
 
 export function buildDefaultComfyPromptGraph(options: {
@@ -914,6 +959,7 @@ export function buildComfyPromptPayload(options: {
   model: string;
   customWorkflowTemplate?: string;
   uploadedInitFilename?: string;
+  uploadedExtraFilenames?: string[];
   clientId?: string;
   comfyPipeline?: ComfyPipelinePreset;
   comfyClipModel?: string;
@@ -941,6 +987,7 @@ export function buildComfyPromptPayload(options: {
       model: options.model,
       resolvedSeed,
       uploadedInitFilename: options.uploadedInitFilename,
+      uploadedExtraFilenames: options.uploadedExtraFilenames,
       bindOptions: options.comfyAutoBind,
       capabilities: options.comfyCapabilities,
       clientId,
@@ -975,6 +1022,7 @@ export function buildComfyPromptPayload(options: {
       vaeModel: options.comfyVaeModel,
       capabilities: options.comfyCapabilities,
       uploadedInitFilename: options.uploadedInitFilename,
+      uploadedExtraFilenames: options.uploadedExtraFilenames,
     }),
     client_id: clientId,
     resolvedSeed,

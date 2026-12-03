@@ -350,6 +350,11 @@ export async function POST(req: NextRequest) {
         uploadedInitFilename: body?.uploadedInitFilename
           ? String(body.uploadedInitFilename)
           : undefined,
+        uploadedExtraFilenames: Array.isArray(body?.uploadedExtraFilenames)
+          ? body.uploadedExtraFilenames
+              .map((entry: unknown) => String(entry || '').trim())
+              .filter(Boolean)
+          : undefined,
       });
       const resp = await fetch(`${baseUrl}/prompt`, {
         method: 'POST',

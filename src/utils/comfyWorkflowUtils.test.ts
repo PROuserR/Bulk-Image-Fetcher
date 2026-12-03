@@ -515,4 +515,108 @@ test('QUICK_EDIT_PRESETS provide categorized Qwen 2.1 work-order edits with pres
   assert.ok(filterQuickEditPresets('cleanup').some((p) => p.id === 'upscale-resolution'));
   assert.ok(filterQuickEditPresets('cutout').some((p) => p.id === 'extract-subject'));
   assert.ok(filterQuickEditPresets('relight').some((p) => p.id === 'replace-text'));
+  assert.ok(filterQuickEditPresets('relight').some((p) => p.id === 'swap-outfit-shoes-refs'));
 });
+
+test('buildSmartComfyGraph wires uploadedExtraFilenames into Qwen 2.1 TextEncodeQwenImageEditPlus image2/image3 nodes', () => {
+  const caps = {
+    unetModels: ['qwen_image_2.1_fp8.safetensors'],
+    ggufModels: [],
+    checkpointModels: [],
+    clipModels: ['qwen_2.5_vl_7b_fp8_scaled.safetensors'],
+    vaeModels: ['qwen_image_vae.safetensors'],
+    supportedClipTypes: ['qwen_image'],
+    schedulers: ['simple', 'normal'],
+    hasAuraFlow: true,
+    hasEmptySd3Latent: true,
+    qwenEditNode: 'TextEncodeQwenImageEditPlus' as const,
+  };
+
+  const graph = buildSmartComfyGraph({
+    pipeline: 'qwen-image',
+    params: {
+      ...BASE_PARAMS,
+      mode: 'img2img',
+      prompt: 'Dress the person from image 1 in the outfit from image 2 and shoes from image 3',
+    },
+    model: 'qwen_image_2.1_fp8.safetensors',
+    resolvedSeed: 123,
+    capabilities: caps,
+    uploadedInitFilename: 'person_01.png',
+    uploadedExtraFilenames: ['outfit_ref.png', 'shoes_ref.png'],
+  }) as Record<string, any>;
+
+  assert.equal(graph['5'].class_type, 'LoadImage');
+  assert.equal(graph['5'].inputs.image, 'person_01.png');
+  assert.equal(graph['13'].class_type, 'LoadImage');
+  assert.equal(graph['13'].inputs.image, 'outfit_ref.png');
+  assert.equal(graph['14'].class_type, 'LoadImage');
+  assert.equal(graph['14'].inputs.image, 'shoes_ref.png');
+
+  assert.deepEqual(graph['7'].inputs.image1, ['5', 0]);
+  assert.deepEqual(graph['7'].inputs.image2, ['13', 0]);
+  assert.deepEqual(graph['7'].inputs.image3, ['14', 0]);
+  assert.deepEqual(graph['8'].inputs.image2, ['13', 0]);
+  assert.deepEqual(graph['8'].inputs.image3, ['14', 0]);
+});
+
+test('injectUiControlsIntoComfyGraph binds multi-LoadImage workflows and synthesizes Qwen image2/image3 nodes when needed', () => {
+  const multiNodeWorkflow = JSON.stringify({
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: 'qwen.safetensors' } },
+    '5': { class_type: 'LoadImage', inputs: { image: 'slot1.png' } },
+    '13': { class_type: 'LoadImage', inputs: { image: 'slot2.png' } },
+    '14': { class_type: 'LoadImage', inputs: { image: 'slot3.png' } },
+    '7': {
+      class_type: 'TextEncodeQwenImageEditPlus',
+      inputs: { prompt: 'edit', image1: ['5', 0], image2: ['13', 0], image3: ['14', 0] },
+    },
+    '10': {
+      class_type: 'KSampler',
+      inputs: { seed: 1, steps: 20, cfg: 4, sampler_name: 'euler', positive: ['7', 0] },
+    },
+  });
+
+  const boundMulti = injectUiControlsIntoComfyGraph({
+    rawJson: multiNodeWorkflow,
+    params: { ...BASE_PARAMS, mode: 'img2img', prompt: 'Swap shoes & jacket' },
+    model: 'qwen.safetensors',
+    resolvedSeed: 42,
+    uploadedInitFilename: 'person.png',
+    uploadedExtraFilenames: ['jacket.png', 'sneakers.png'],
+  }).prompt as Record<string, any>;
+
+  assert.equal(boundMulti['5'].inputs.image, 'person.png');
+  assert.equal(boundMulti['13'].inputs.image, 'jacket.png');
+  assert.equal(boundMulti['14'].inputs.image, 'sneakers.png');
+
+  // Single LoadImage Qwen Edit template should synthesize uip_ref_2 / uip_ref_3 automatically
+  const singleNodeWorkflow = JSON.stringify({
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: 'qwen.safetensors' } },
+    '5': { class_type: 'LoadImage', inputs: { image: 'slot1.png' } },
+    '7': {
+      class_type: 'TextEncodeQwenImageEditPlus',
+      inputs: { prompt: 'edit', image1: ['5', 0] },
+    },
+    '10': {
+      class_type: 'KSampler',
+      inputs: { seed: 1, steps: 20, cfg: 4, sampler_name: 'euler', positive: ['7', 0] },
+    },
+  });
+
+  const injectedSingle = injectUiControlsIntoComfyGraph({
+    rawJson: singleNodeWorkflow,
+    params: { ...BASE_PARAMS, mode: 'img2img', prompt: 'Swap outfit' },
+    model: 'qwen.safetensors',
+    resolvedSeed: 99,
+    uploadedInitFilename: 'person_b.png',
+    uploadedExtraFilenames: ['outfit_b.png', 'shoes_b.png'],
+  }).prompt as Record<string, any>;
+
+  assert.equal(injectedSingle['5'].inputs.image, 'person_b.png');
+  assert.equal(injectedSingle.uip_ref_2.class_type, 'LoadImage');
+  assert.equal(injectedSingle.uip_ref_2.inputs.image, 'outfit_b.png');
+  assert.equal(injectedSingle.uip_ref_3.inputs.image, 'shoes_b.png');
+  assert.deepEqual(injectedSingle['7'].inputs.image2, ['uip_ref_2', 0]);
+  assert.deepEqual(injectedSingle['7'].inputs.image3, ['uip_ref_3', 0]);
+});
+

@@ -148,10 +148,12 @@ export function buildPromptDirectorUserPrompt(params: {
   mode: ImageGenGenerationMode;
   targetBackendLabel?: string;
   hasReferenceImage?: boolean;
+  extraReferenceLabels?: string[];
 }): string {
   const seed = params.seedPrompt.trim();
   const activeStyles = getSelectedStylePresets(params.selectedStyleIds || []);
   const styleNames = activeStyles.map((s) => `${s.name} (${s.id})`).join(', ');
+  const extraLabels = (params.extraReferenceLabels || []).map((l) => l.trim()).filter(Boolean);
 
   const lines: string[] = [];
   if (params.action === 'variations') {
@@ -159,9 +161,19 @@ export function buildPromptDirectorUserPrompt(params: {
       'Task: Create 1 primary upgraded prompt PLUS exactly 3 distinct creative "variations" offering contrasting lighting, framing, or stylistic directions. Keep each variation distinct and immediately usable.'
     );
   } else if (params.action === 'img2img-brief') {
-    lines.push(
-      'Task: Inspect the attached reference image carefully and craft a precise Image-to-Image (Qwen-Image-Edit / Gemini Edit) work-order prompt: state the exact modification, how exposed background/details should be seamlessly reconstructed, and end with an explicit preservation lock (e.g. "Keep the unedited subject identity, lighting, and framing unchanged.").'
-    );
+    if (extraLabels.length > 0) {
+      const mapping = [
+        'image 1 = Primary Subject / Base Photo',
+        ...extraLabels.map((lbl, idx) => `image ${idx + 2} = ${lbl} reference`),
+      ].join('; ');
+      lines.push(
+        `Task: Inspect the attached reference images (${mapping}) and craft a precise multi-reference Image-to-Image / Qwen-Image-Edit 2.1 swap prompt. Explicitly reference "image 1", "image 2"${extraLabels.length > 1 ? ', "image 3"' : ''} so the swapped items transfer cleanly while ending with an explicit preservation lock keeping subject face, pose, hands, lighting, and background from image 1 unchanged.`
+      );
+    } else {
+      lines.push(
+        'Task: Inspect the attached reference image carefully and craft a precise Image-to-Image (Qwen-Image-Edit / Gemini Edit) work-order prompt: state the exact modification, how exposed background/details should be seamlessly reconstructed, and end with an explicit preservation lock (e.g. "Keep the unedited subject identity, lighting, and framing unchanged.").'
+      );
+    }
   } else {
     lines.push(
       'Task: Upgrade and supercharge the user idea into a vivid, art-directed image generation prompt with matching negativePrompt, recommended styleIds, intensity, and aspectRatio. Omit the "variations" array.'
@@ -171,6 +183,11 @@ export function buildPromptDirectorUserPrompt(params: {
   lines.push(`Generation Mode: ${params.mode === 'img2img' ? 'Image-to-Image' : 'Text-to-Image'}`);
   if (params.targetBackendLabel) {
     lines.push(`Target Renderer: ${params.targetBackendLabel}`);
+  }
+  if (extraLabels.length > 0) {
+    lines.push(
+      `Additional Attached Swap References: ${extraLabels.map((lbl, idx) => `Image ${idx + 2} (${lbl})`).join(', ')}`
+    );
   }
   if (seed) {
     lines.push(`User Seed Idea: "${seed}"`);

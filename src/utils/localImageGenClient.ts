@@ -20,6 +20,7 @@ import {
   ImageGenEndpointSettings,
   ImageGenRequestParams,
   mapDimensionsToGeminiAspectRatio,
+  MAX_EXTRA_REFERENCE_IMAGES,
   ONLINE_GEMINI_IMAGE_MODELS,
   parseA1111Models,
   parseA1111Samplers,
@@ -427,6 +428,68 @@ function dataUrlToBlob(dataUrl: string): { blob: Blob; ext: string } {
   return { blob: new Blob([arr], { type: mime }), ext };
 }
 
+const comfyUploadFilenameCache = new Map<string, string>();
+
+async function uploadComfyReferenceImage(options: {
+  baseUrl: string;
+  transport: 'browser-direct' | 'server-proxy';
+  dataUrl: string;
+  prefix: string;
+  signal?: AbortSignal;
+  useCache?: boolean;
+}): Promise<string> {
+  const cacheKey = `${options.transport}::${options.baseUrl}::${options.dataUrl.length}::${options.dataUrl.slice(0, 96)}`;
+  if (options.useCache) {
+    const cached = comfyUploadFilenameCache.get(cacheKey);
+    if (cached) return cached;
+  }
+
+  let uploadedName = '';
+  if (options.transport === 'browser-direct') {
+    const { blob, ext } = dataUrlToBlob(options.dataUrl);
+    const form = new FormData();
+    form.append('image', blob, `${options.prefix}-${Date.now()}.${ext}`);
+    form.append('overwrite', 'true');
+    const upResp = await fetch(`${options.baseUrl}/upload/image`, {
+      method: 'POST',
+      body: form,
+      signal: options.signal,
+    });
+    if (!upResp.ok) {
+      throw new Error(`ComfyUI image upload failed (HTTP ${upResp.status})`);
+    }
+    const upJson = await upResp.json();
+    uploadedName = String(upJson?.name || upJson?.filename || '').trim();
+  } else {
+    const upResp = await fetch('/api/ai/local-image-gen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'comfy-upload',
+        backend: 'comfyui',
+        baseUrl: options.baseUrl,
+        initImageDataUrl: options.dataUrl,
+      }),
+      signal: options.signal,
+    });
+    const upJson = await upResp.json().catch(() => ({}));
+    if (!upResp.ok) {
+      throw new Error(upJson?.error || `ComfyUI upload failed (HTTP ${upResp.status})`);
+    }
+    uploadedName = String(upJson?.name || upJson?.filename || '').trim();
+  }
+
+  if (options.useCache && uploadedName) {
+    if (comfyUploadFilenameCache.size >= 32) {
+      const oldestKey = comfyUploadFilenameCache.keys().next().value;
+      if (oldestKey) comfyUploadFilenameCache.delete(oldestKey);
+    }
+    comfyUploadFilenameCache.set(cacheKey, uploadedName);
+  }
+
+  return uploadedName;
+}
+
 export async function generateImagesWithLocalBackend(
   settings: ImageGenEndpointSettings,
   params: ImageGenRequestParams,
@@ -447,10 +510,19 @@ export async function generateImagesWithLocalBackend(
       params.aspectRatio || mapDimensionsToGeminiAspectRatio(params.width, params.height);
     const imageSize = params.imageSize || settings.geminiImageSize || '1K';
     const isImg2Img = params.mode === 'img2img' && Boolean(params.initImageDataUrl);
+    const cleanExtraRefs =
+      isImg2Img && params.extraReferences?.length
+        ? params.extraReferences
+            .filter((r) => Boolean(r?.dataUrl?.trim()))
+            .slice(0, MAX_EXTRA_REFERENCE_IMAGES)
+            .map((r) => ({ label: r.label, dataUrl: r.dataUrl }))
+        : undefined;
 
     callbacks.onStatus?.(
       isImg2Img
-        ? `Editing reference image via Online ${modelName}...`
+        ? cleanExtraRefs?.length
+          ? `Blending ${cleanExtraRefs.length + 1} reference images via Online ${modelName}...`
+          : `Editing reference image via Online ${modelName}...`
         : `Generating via Online ${modelName}...`
     );
     callbacks.onProgress?.(0.2);
@@ -469,6 +541,7 @@ export async function generateImagesWithLocalBackend(
         imageSize,
         batchCount: params.batchCount,
         initImageDataUrl: isImg2Img ? params.initImageDataUrl : undefined,
+        ...(cleanExtraRefs?.length ? { extraReferences: cleanExtraRefs } : {}),
       }),
       signal: callbacks.signal,
     });
@@ -510,6 +583,7 @@ export async function generateImagesWithLocalBackend(
       ...(isImg2Img && params.initImageDataUrl
         ? { sourceInitDataUrl: params.initImageDataUrl }
         : {}),
+      ...(cleanExtraRefs?.length ? { sourceReferenceCount: cleanExtraRefs.length } : {}),
     }));
   }
 
@@ -557,6 +631,9 @@ export async function generateImagesWithLocalBackend(
       createdAt: Date.now(),
       ...(effectiveParams.mode === 'img2img' && effectiveParams.initImageDataUrl
         ? { sourceInitDataUrl: effectiveParams.initImageDataUrl }
+        : {}),
+      ...(effectiveParams.mode === 'img2img' && effectiveParams.extraReferences?.length
+        ? { sourceReferenceCount: effectiveParams.extraReferences.length }
         : {}),
     }));
   };
@@ -677,41 +754,41 @@ export async function generateImagesWithLocalBackend(
     }
 
     let uploadedInitFilename: string | undefined;
+    let uploadedExtraFilenames: string[] | undefined;
     if (effectiveParams.mode === 'img2img' && effectiveParams.initImageDataUrl) {
-      callbacks.onStatus?.('Uploading reference image to ComfyUI...');
+      const extraRefs = (effectiveParams.extraReferences || [])
+        .filter((r) => Boolean(r?.dataUrl?.trim()))
+        .slice(0, MAX_EXTRA_REFERENCE_IMAGES);
+
+      callbacks.onStatus?.(
+        extraRefs.length > 0
+          ? `Uploading ${extraRefs.length + 1} reference images to ComfyUI...`
+          : 'Uploading reference image to ComfyUI...'
+      );
       callbacks.onProgress?.(0.1);
-      if (transport === 'browser-direct') {
-        const { blob, ext } = dataUrlToBlob(effectiveParams.initImageDataUrl);
-        const form = new FormData();
-        form.append('image', blob, `uip-init-${Date.now()}.${ext}`);
-        form.append('overwrite', 'true');
-        const upResp = await fetch(`${baseUrl}/upload/image`, {
-          method: 'POST',
-          body: form,
-          signal: callbacks.signal,
-        });
-        if (!upResp.ok) {
-          throw new Error(`ComfyUI image upload failed (HTTP ${upResp.status})`);
-        }
-        const upJson = await upResp.json();
-        uploadedInitFilename = upJson?.name || upJson?.filename;
-      } else {
-        const upResp = await fetch('/api/ai/local-image-gen', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'comfy-upload',
-            backend: 'comfyui',
+
+      uploadedInitFilename = await uploadComfyReferenceImage({
+        baseUrl,
+        transport,
+        dataUrl: effectiveParams.initImageDataUrl,
+        prefix: 'uip-init',
+        signal: callbacks.signal,
+      });
+
+      if (extraRefs.length > 0) {
+        const extraNames: string[] = [];
+        for (let idx = 0; idx < extraRefs.length; idx++) {
+          const uploadedName = await uploadComfyReferenceImage({
             baseUrl,
-            initImageDataUrl: effectiveParams.initImageDataUrl,
-          }),
-          signal: callbacks.signal,
-        });
-        const upJson = await upResp.json().catch(() => ({}));
-        if (!upResp.ok) {
-          throw new Error(upJson?.error || `ComfyUI upload failed (HTTP ${upResp.status})`);
+            transport,
+            dataUrl: extraRefs[idx].dataUrl,
+            prefix: `uip-ref-${idx + 2}`,
+            signal: callbacks.signal,
+            useCache: true,
+          });
+          if (uploadedName) extraNames.push(uploadedName);
         }
-        uploadedInitFilename = upJson?.name || upJson?.filename;
+        uploadedExtraFilenames = extraNames;
       }
     }
 
@@ -727,6 +804,7 @@ export async function generateImagesWithLocalBackend(
         model: settings.model,
         customWorkflowTemplate: settings.comfyWorkflowTemplate,
         uploadedInitFilename,
+        uploadedExtraFilenames,
         comfyPipeline: settings.comfyPipeline,
         comfyClipModel: settings.comfyClipModel,
         comfyVaeModel: settings.comfyVaeModel,
@@ -772,6 +850,7 @@ export async function generateImagesWithLocalBackend(
           comfyAutoBind: settings.comfyAutoBind,
           comfyCapabilities: resolvedComfyCapabilities,
           uploadedInitFilename,
+          uploadedExtraFilenames,
           params: effectiveParams,
         }),
         signal: callbacks.signal,

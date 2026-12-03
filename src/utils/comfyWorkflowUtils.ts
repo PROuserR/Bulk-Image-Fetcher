@@ -319,6 +319,50 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     recommendedCfg: 5.0,
     recommendedSteps: 36,
   },
+  {
+    id: 'swap-outfit-shoes-refs',
+    label: 'Swap Outfit & Shoes (Multi-Ref)',
+    category: 'relight',
+    hint: 'Dresses the person in Image 1 with the outfit from Image 2 and shoes from Image 3.',
+    prompt:
+      "Dress the person from image 1 in the complete outfit shown in image 2 and the shoes shown in image 3, fitting garment drape, seams, and footwear perspective naturally to their body pose and ground contact. Keep the person's face, hair, skin tone, hands, body proportions, lighting, and background from image 1 strictly unchanged.",
+    negativePrompt: 'mismatched shoes, distorted hands, altered face, floating footwear, blurry fabric',
+    recommendedCfg: 5.0,
+    recommendedSteps: 36,
+  },
+  {
+    id: 'swap-outfit-ref',
+    label: 'Transfer Outfit (Ref 2)',
+    category: 'relight',
+    hint: 'Transfers the garment shown in Reference Image 2 onto the person in Image 1.',
+    prompt:
+      "Dress the person from image 1 in the outfit shown in image 2, matching natural fabric folds, collar fit, and scene lighting to their exact posture. Keep the subject's face, hair, hands, shoes, and original background from image 1 strictly unchanged.",
+    negativePrompt: 'altered face, changed background, smeared clothing texture, extra fingers',
+    recommendedCfg: 5.0,
+    recommendedSteps: 36,
+  },
+  {
+    id: 'swap-shoes-ref',
+    label: 'Transfer Shoes (Ref 2)',
+    category: 'relight',
+    hint: 'Replaces footwear on the person in Image 1 with the shoes shown in Reference Image 2.',
+    prompt:
+      "Replace the shoes worn by the person in image 1 with the exact footwear design, material, and color shown in image 2, aligned naturally to their feet, ankle angle, and floor shadow. Keep the person's face, outfit, pose, and background from image 1 strictly unchanged.",
+    negativePrompt: 'deformed feet, floating shoes, altered trousers or face, mismatched scale',
+    recommendedCfg: 5.5,
+    recommendedSteps: 36,
+  },
+  {
+    id: 'swap-product-bg-refs',
+    label: 'Place Subject in BG (Ref 2)',
+    category: 'relight',
+    hint: 'Composites the main subject from Image 1 cleanly into the background of Image 2.',
+    prompt:
+      "Place the main subject from image 1 naturally into the environment of image 2, matching directional shadows, color temperature, and scale to the new surroundings. Keep the subject's identity, wardrobe, and fine details from image 1 strictly unchanged.",
+    negativePrompt: 'pasted sticker border, mismatched shadow direction, edge halo',
+    recommendedCfg: 5.0,
+    recommendedSteps: 32,
+  },
 ];
 
 export function filterQuickEditPresets(category: QuickEditCategory): QuickEditPreset[] {
@@ -773,6 +817,7 @@ export function buildSmartComfyGraph(options: {
   vaeModel?: string;
   capabilities?: Partial<ComfyServerCapabilities> | null;
   uploadedInitFilename?: string;
+  uploadedExtraFilenames?: string[];
 }): Record<string, unknown> {
   const {
     pipeline,
@@ -783,6 +828,7 @@ export function buildSmartComfyGraph(options: {
     vaeModel,
     capabilities,
     uploadedInitFilename,
+    uploadedExtraFilenames,
   } = options;
 
   const width = clampDimForPipeline(params.width);
@@ -890,12 +936,36 @@ export function buildSmartComfyGraph(options: {
       };
 
       if (qwenEditClass === 'TextEncodeQwenImageEditPlus') {
+        const extraFiles = (uploadedExtraFilenames || [])
+          .map((f) => f.trim())
+          .filter(Boolean)
+          .slice(0, 2);
+
+        if (extraFiles[0]) {
+          graph['13'] = {
+            class_type: 'LoadImage',
+            inputs: {
+              image: extraFiles[0],
+            },
+          };
+        }
+        if (extraFiles[1]) {
+          graph['14'] = {
+            class_type: 'LoadImage',
+            inputs: {
+              image: extraFiles[1],
+            },
+          };
+        }
+
         graph['7'] = {
           class_type: 'TextEncodeQwenImageEditPlus',
           inputs: {
             clip: clipRef,
             vae: vaeRef,
             image1: ['5', 0],
+            ...(extraFiles[0] ? { image2: ['13', 0] } : {}),
+            ...(extraFiles[1] ? { image3: ['14', 0] } : {}),
             prompt: params.prompt,
           },
         };
@@ -905,6 +975,8 @@ export function buildSmartComfyGraph(options: {
             clip: clipRef,
             vae: vaeRef,
             image1: ['5', 0],
+            ...(extraFiles[0] ? { image2: ['13', 0] } : {}),
+            ...(extraFiles[1] ? { image3: ['14', 0] } : {}),
             prompt: params.negativePrompt,
           },
         };
@@ -1571,6 +1643,7 @@ export function injectUiControlsIntoComfyGraph(options: {
   model: string;
   resolvedSeed: number;
   uploadedInitFilename?: string;
+  uploadedExtraFilenames?: string[];
   bindOptions?: Partial<ComfyAutoBindOptions>;
   capabilities?: Partial<ComfyServerCapabilities> | null;
   clientId?: string;
@@ -1610,6 +1683,10 @@ export function injectUiControlsIntoComfyGraph(options: {
       ? Math.max(0.01, Math.min(1, Number(options.params.denoisingStrength ?? 0.65)))
       : 1.0;
 
+  const extraFiles = (options.uploadedExtraFilenames || [])
+    .map((f) => String(f || '').trim())
+    .filter(Boolean);
+
   const tokens: Record<string, string | number> = {
     prompt: options.params.prompt,
     negative_prompt: options.params.negativePrompt,
@@ -1623,6 +1700,9 @@ export function injectUiControlsIntoComfyGraph(options: {
     model: options.model.trim(),
     denoise,
     init_image: options.uploadedInitFilename || '',
+    ref_image_2: extraFiles[0] || '',
+    ref_image_3: extraFiles[1] || '',
+    ref_image_4: extraFiles[2] || '',
   };
 
   // First run placeholder replacement if the user intentionally wrote {{...}} tokens
@@ -1650,10 +1730,41 @@ export function injectUiControlsIntoComfyGraph(options: {
     }
 
     if (bind.bindInitImage && options.uploadedInitFilename) {
-      for (const ref of analysis.loadImageNodes) {
+      const imageSequence = [options.uploadedInitFilename, ...extraFiles];
+      analysis.loadImageNodes.forEach((ref, idx) => {
         const node = hydrated[ref.nodeId];
         if (node?.inputs && 'image' in node.inputs) {
-          node.inputs.image = options.uploadedInitFilename;
+          node.inputs.image =
+            extraFiles.length > 0 && analysis.loadImageNodes.length > 1
+              ? imageSequence[idx] || options.uploadedInitFilename
+              : options.uploadedInitFilename;
+        }
+      });
+
+      // If user attached extra references while using a single-LoadImage TextEncodeQwenImageEditPlus JSON,
+      // synthesize LoadImage nodes for image2/image3 automatically.
+      if (extraFiles.length > 0 && analysis.loadImageNodes.length <= 1) {
+        const qwenPlusNodes = Object.values(hydrated).filter(
+          (n: any) => n && typeof n === 'object' && n.class_type === 'TextEncodeQwenImageEditPlus' && n.inputs
+        );
+        if (qwenPlusNodes.length > 0) {
+          const refNodeIds: string[] = [];
+          extraFiles.slice(0, 2).forEach((filename, idx) => {
+            const nodeKey = `uip_ref_${idx + 2}`;
+            hydrated[nodeKey] = {
+              class_type: 'LoadImage',
+              inputs: { image: filename },
+            };
+            refNodeIds.push(nodeKey);
+          });
+          for (const qn of qwenPlusNodes as Array<{ inputs: Record<string, unknown> }>) {
+            if (refNodeIds[0] && !qn.inputs.image2) {
+              qn.inputs.image2 = [refNodeIds[0], 0];
+            }
+            if (refNodeIds[1] && !qn.inputs.image3) {
+              qn.inputs.image3 = [refNodeIds[1], 0];
+            }
+          }
         }
       }
     }

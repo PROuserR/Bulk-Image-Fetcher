@@ -22,6 +22,7 @@ import {
   FileArchive,
   FileJson,
   Film,
+  FolderOpen,
   Globe,
   ImagePlus,
   Images,
@@ -45,11 +46,13 @@ import {
   X,
 } from 'lucide-react';
 import {
+  buildDefaultExtraReferenceRole,
   clampDimension,
   DEFAULT_IMAGE_GEN_SETTINGS,
   DEFAULT_ONLINE_GEMINI_IMAGE_MODEL,
   DEFAULT_SAMPLERS_BY_BACKEND,
   DiscoveredImageGenModel,
+  EXTRA_REFERENCE_ROLE_OPTIONS,
   GeminiImageSize,
   GeneratedImageArtifact,
   generatedArtifactToScrapedImage,
@@ -65,8 +68,10 @@ import {
   LOCAL_IMAGE_GEN_SETTINGS_EVENT,
   loadImageGenSettings,
   mapDimensionsToGeminiAspectRatio,
+  MAX_EXTRA_REFERENCE_IMAGES,
   normalizeImageGenBaseUrl,
   ONLINE_GEMINI_IMAGE_MODELS,
+  type ReferenceImageSlot,
   resolveImageGenTransport,
   sanitizeCustomEndpointPath,
   saveImageGenSettings,
@@ -131,10 +136,25 @@ import {
 } from '../utils/promptArchitectLogic';
 import { resolveSeededPreviewUrl } from '../utils/folderGalleryLogic';
 import type { ScrapedImage } from '../utils/scraperLogic';
+import {
+  appendBatchQueueItems,
+  type BatchQueueItem,
+  buildBatchItemRequestParams,
+  buildBatchOutputFilename,
+  clearCompletedBatchItems,
+  MAX_BATCH_QUEUE_ITEMS,
+  removeBatchQueueItem,
+  resetAllBatchItemsToPending,
+  retryFailedBatchItems,
+  runBatchImageProcessing,
+  summarizeBatchQueue,
+} from '../utils/batchImageGenLogic';
 
 interface ImageGenStudioProps {
   seededInitImage?: ScrapedImage | null;
   onClearSeededInit?: () => void;
+  seededBatchImages?: ScrapedImage[];
+  onClearSeededBatch?: () => void;
   pendingPromptDraft?: ImageGenPromptDraft | null;
   onClearPendingPromptDraft?: () => void;
   onOpenChatForPrompt?: (seedPrompt: string, initImageDataUrl?: string) => void;
@@ -210,6 +230,8 @@ const SAMPLE_QWEN_EDIT_COMFY_WORKFLOW = JSON.stringify(
 export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   seededInitImage = null,
   onClearSeededInit,
+  seededBatchImages = [],
+  onClearSeededBatch,
   pendingPromptDraft = null,
   onClearPendingPromptDraft,
   onOpenChatForPrompt,
@@ -271,6 +293,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [batchCount, setBatchCount] = useState<number>(1);
   const [denoisingStrength, setDenoisingStrength] = useState<number>(0.65);
   const [initImageDataUrl, setInitImageDataUrl] = useState<string>('');
+  const [extraReferences, setExtraReferences] = useState<ReferenceImageSlot[]>([]);
+  const [img2imgInputMode, setImg2imgInputMode] = useState<'single' | 'batch'>('single');
+  const [batchQueue, setBatchQueue] = useState<BatchQueueItem[]>([]);
+  const [batchMatchAspect, setBatchMatchAspect] = useState<boolean>(true);
+  const [isRunningBatch, setIsRunningBatch] = useState<boolean>(false);
+  const [batchProgressText, setBatchProgressText] = useState<string>('');
+  const [isExportingBatchZip, setIsExportingBatchZip] = useState<boolean>(false);
 
   // Generation runtime & outputs
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -282,6 +311,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [lightboxArtifact, setLightboxArtifact] = useState<GeneratedImageArtifact | null>(null);
   const [isExportingZip, setIsExportingZip] = useState<boolean>(false);
   const [isDragOverImg2Img, setIsDragOverImg2Img] = useState<boolean>(false);
+  const [isDragOverExtraRefs, setIsDragOverExtraRefs] = useState<boolean>(false);
   const [compareMode, setCompareMode] = useState<boolean>(false);
   const [splitPercent, setSplitPercent] = useState<number>(50);
 
@@ -307,8 +337,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const batchAbortRef = useRef<AbortController | null>(null);
   const promptAbortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const extraRefsFileInputRef = useRef<HTMLInputElement | null>(null);
+  const batchFilesInputRef = useRef<HTMLInputElement | null>(null);
+  const batchFolderInputRef = useRef<HTMLInputElement | null>(null);
   const workflowFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeArtifact =
@@ -353,6 +387,31 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   useEffect(() => {
     onClearSeededInitRef.current = onClearSeededInit;
   }, [onClearSeededInit]);
+
+  const onClearSeededBatchRef = useRef(onClearSeededBatch);
+  useEffect(() => {
+    onClearSeededBatchRef.current = onClearSeededBatch;
+  }, [onClearSeededBatch]);
+
+  const measureDataUrlDimensions = useCallback(
+    (dataUrl: string): Promise<{ width?: number; height?: number }> => {
+      if (!dataUrl || typeof window === 'undefined') {
+        return Promise.resolve({});
+      }
+      return new Promise((resolve) => {
+        const img = new window.Image();
+        img.onload = () => {
+          resolve({
+            width: img.naturalWidth > 0 ? img.naturalWidth : undefined,
+            height: img.naturalHeight > 0 ? img.naturalHeight : undefined,
+          });
+        };
+        img.onerror = () => resolve({});
+        img.src = dataUrl;
+      });
+    },
+    []
+  );
 
   const autoMatchImageDimensions = useCallback((dataUrl: string) => {
     if (!dataUrl || typeof window === 'undefined') return;
@@ -440,6 +499,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     }
 
     setMode('img2img');
+    setImg2imgInputMode('single');
     setGenError(null);
 
     void (async () => {
@@ -464,6 +524,50 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       cancelled = true;
     };
   }, [seededInitImage, onNotify, autoMatchImageDimensions]);
+
+  useEffect(() => {
+    if (!seededBatchImages || seededBatchImages.length === 0) return;
+    let cancelled = false;
+    setMode('img2img');
+    setImg2imgInputMode('batch');
+    setGenError(null);
+
+    void (async () => {
+      const candidates = seededBatchImages.slice(0, MAX_BATCH_QUEUE_ITEMS);
+      const settled = await Promise.allSettled(
+        candidates.map(async (item, index) => {
+          const rawUrl = item.fullUrl || item.thumbnailUrl || '';
+          const resolvedUrl = resolveSeededPreviewUrl(rawUrl, item.galleryUrl);
+          if (!resolvedUrl) return null;
+          const dataUrl = await ensureImageDataUrlInBrowser(resolvedUrl, 1280);
+          const dims = await measureDataUrlDimensions(dataUrl);
+          return {
+            filename: item.filename || `image-${index + 1}.png`,
+            sourceDataUrl: dataUrl,
+            sourceWidth: dims.width ?? item.width,
+            sourceHeight: dims.height ?? item.height,
+          };
+        })
+      );
+
+      if (cancelled) return;
+      const valid = settled
+        .map((r) => (r.status === 'fulfilled' ? r.value : null))
+        .filter((v): v is NonNullable<typeof v> => v !== null);
+
+      if (valid.length > 0) {
+        setBatchQueue((prev) => appendBatchQueueItems(prev, valid, MAX_BATCH_QUEUE_ITEMS));
+        onNotify?.(`Loaded ${valid.length} image(s) into Batch Edit Queue.`);
+      } else {
+        setGenError('Could not load any of the selected images into the Batch Queue.');
+      }
+      onClearSeededBatchRef.current?.();
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [seededBatchImages, measureDataUrlDimensions, onNotify]);
 
   const updateSettings = useCallback((next: ImageGenEndpointSettings) => {
     const saved = saveImageGenSettings(next);
@@ -639,6 +743,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         if (typeof reader.result === 'string') {
           setInitImageDataUrl(reader.result);
           setMode('img2img');
+          setImg2imgInputMode('single');
           setGenError(null);
           autoMatchImageDimensions(reader.result);
         }
@@ -648,26 +753,160 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     [autoMatchImageDimensions]
   );
 
-  // Global Ctrl+V / Cmd+V paste image shortcut directly into Image-to-Image
+  const readBatchImageFiles = useCallback(
+    async (fileList: FileList | File[]) => {
+      const files = Array.from(fileList).filter(
+        (file) =>
+          file.type.startsWith('image/') ||
+          /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name)
+      );
+      if (files.length === 0) {
+        setGenError('Select one or more image files (PNG, JPG, WebP) to add to the Batch Queue.');
+        return;
+      }
+
+      const loaded = await Promise.all(
+        files.slice(0, MAX_BATCH_QUEUE_ITEMS).map(
+          (file) =>
+            new Promise<{
+              filename: string;
+              sourceDataUrl: string;
+              sourceWidth?: number;
+              sourceHeight?: number;
+            } | null>((resolve) => {
+              const reader = new FileReader();
+              reader.onload = async () => {
+                if (typeof reader.result !== 'string') {
+                  resolve(null);
+                  return;
+                }
+                const dims = await measureDataUrlDimensions(reader.result);
+                resolve({
+                  filename: file.name,
+                  sourceDataUrl: reader.result,
+                  sourceWidth: dims.width,
+                  sourceHeight: dims.height,
+                });
+              };
+              reader.onerror = () => resolve(null);
+              reader.readAsDataURL(file);
+            })
+        )
+      );
+
+      const valid = loaded.filter((item): item is NonNullable<typeof item> => item !== null);
+      if (valid.length === 0) {
+        setGenError('Could not read any selected image files for batch processing.');
+        return;
+      }
+
+      setMode('img2img');
+      setImg2imgInputMode('batch');
+      setGenError(null);
+      setBatchQueue((prev) => appendBatchQueueItems(prev, valid, MAX_BATCH_QUEUE_ITEMS));
+      onNotify?.(`Added ${valid.length} image${valid.length === 1 ? '' : 's'} to Batch Queue.`);
+    },
+    [measureDataUrlDimensions, onNotify]
+  );
+
+  const readExtraReferenceFiles = useCallback(
+    async (fileList: FileList | File[]) => {
+      const files = Array.from(fileList).filter(
+        (file) =>
+          file.type.startsWith('image/') ||
+          /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name)
+      );
+      if (files.length === 0) {
+        setGenError('Select image files (PNG, JPG, WebP) for Additional References.');
+        return;
+      }
+
+      const remainingSlots = Math.max(0, MAX_EXTRA_REFERENCE_IMAGES - extraReferences.length);
+      if (remainingSlots === 0) {
+        setGenError(
+          `Maximum ${MAX_EXTRA_REFERENCE_IMAGES} additional references allowed (Images 2–5). Remove one to add another.`
+        );
+        return;
+      }
+
+      const loaded = await Promise.all(
+        files.slice(0, remainingSlots).map(
+          (file) =>
+            new Promise<{ filename: string; dataUrl: string } | null>((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                if (typeof reader.result === 'string') {
+                  resolve({ filename: file.name, dataUrl: reader.result });
+                } else {
+                  resolve(null);
+                }
+              };
+              reader.onerror = () => resolve(null);
+              reader.readAsDataURL(file);
+            })
+        )
+      );
+
+      const valid = loaded.filter((item): item is NonNullable<typeof item> => item !== null);
+      if (valid.length === 0) return;
+
+      setGenError(null);
+      setExtraReferences((prev) => {
+        const next = [...prev];
+        const existingKeys = new Set(
+          prev.map((r) => `${r.dataUrl.length}::${r.dataUrl.slice(0, 96)}`)
+        );
+        for (const item of valid) {
+          if (next.length >= MAX_EXTRA_REFERENCE_IMAGES) break;
+          const sig = `${item.dataUrl.length}::${item.dataUrl.slice(0, 96)}`;
+          if (existingKeys.has(sig)) continue;
+          existingKeys.add(sig);
+          next.push({
+            id: `xref-${Date.now()}-${next.length}-${Math.random().toString(36).slice(2, 6)}`,
+            label: buildDefaultExtraReferenceRole(next.length),
+            dataUrl: item.dataUrl,
+            filename: item.filename,
+          });
+        }
+        return next;
+      });
+
+      onNotify?.(
+        `Added ${valid.length} swap reference image${valid.length === 1 ? '' : 's'} (Image ${
+          extraReferences.length + 2
+        }${valid.length > 1 ? `–${Math.min(5, extraReferences.length + 1 + valid.length)}` : ''}).`
+      );
+    },
+    [extraReferences.length, onNotify]
+  );
+
+  // Global Ctrl+V / Cmd+V paste image shortcut directly into Image-to-Image (Single or Batch)
   useEffect(() => {
     const handleGlobalPaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
       if (!items) return;
+      const imageFiles: File[] = [];
       for (const item of Array.from(items)) {
         if (item.type.startsWith('image/')) {
           const file = item.getAsFile();
-          if (file) {
-            e.preventDefault();
-            readInitImageFile(file);
-            onNotify?.('Pasted image from clipboard into Image-to-Image');
-          }
-          return;
+          if (file) imageFiles.push(file);
         }
+      }
+      if (imageFiles.length === 0) return;
+
+      e.preventDefault();
+      if (mode === 'img2img' && img2imgInputMode === 'batch') {
+        void readBatchImageFiles(imageFiles);
+      } else if (imageFiles.length > 1) {
+        void readBatchImageFiles(imageFiles);
+      } else {
+        readInitImageFile(imageFiles[0]);
+        onNotify?.('Pasted image from clipboard into Image-to-Image');
       }
     };
     window.addEventListener('paste', handleGlobalPaste);
     return () => window.removeEventListener('paste', handleGlobalPaste);
-  }, [readInitImageFile, onNotify]);
+  }, [readInitImageFile, readBatchImageFiles, mode, img2imgInputMode, onNotify]);
 
   const handlePasteFromClipboardButton = async () => {
     if (!navigator.clipboard?.read) {
@@ -676,14 +915,26 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     }
     try {
       const items = await navigator.clipboard.read();
+      const pastedFiles: File[] = [];
       for (const item of items) {
         const imgType = item.types.find((t) => t.startsWith('image/'));
         if (imgType) {
           const blob = await item.getType(imgType);
-          readInitImageFile(new File([blob], 'pasted-image.png', { type: imgType }));
-          onNotify?.('Pasted image from clipboard into Image-to-Image');
-          return;
+          pastedFiles.push(
+            new File([blob], `pasted-${Date.now()}-${pastedFiles.length + 1}.png`, {
+              type: imgType,
+            })
+          );
         }
+      }
+      if (pastedFiles.length > 0) {
+        if (mode === 'img2img' && img2imgInputMode === 'batch') {
+          await readBatchImageFiles(pastedFiles);
+        } else {
+          readInitImageFile(pastedFiles[0]);
+          onNotify?.('Pasted image from clipboard into Image-to-Image');
+        }
+        return;
       }
       setGenError('No image found in clipboard. Copy an image first or press Ctrl+V.');
     } catch {
@@ -812,8 +1063,16 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
   const handleRunPromptArchitect = async (action: 'expand' | 'variations') => {
     if (isEnhancingPrompt || isGenerating) return;
+    const primaryPreviewUrl =
+      mode === 'img2img'
+        ? initImageDataUrl || (img2imgInputMode === 'batch' ? batchQueue[0]?.sourceDataUrl || '' : '')
+        : '';
     const effectiveAction =
-      action === 'expand' && mode === 'img2img' && initImageDataUrl ? 'img2img-brief' : action;
+      action === 'expand' &&
+      mode === 'img2img' &&
+      (Boolean(primaryPreviewUrl) || extraReferences.length > 0)
+        ? 'img2img-brief'
+        : action;
 
     setPromptDirectorError(null);
     setIsEnhancingPrompt(true);
@@ -832,7 +1091,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         intensity: styleIntensity,
         mode,
         targetBackendLabel: activeBackendMeta?.label || settings.backend,
-        initImageDataUrl: mode === 'img2img' ? initImageDataUrl : undefined,
+        initImageDataUrl: primaryPreviewUrl || undefined,
+        extraReferences: mode === 'img2img' ? extraReferences : undefined,
         signal: controller.signal,
         onStatus: setPromptEnhanceStatus,
       });
@@ -918,6 +1178,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       batchCount,
       denoisingStrength,
       initImageDataUrl: mode === 'img2img' ? initImageDataUrl : undefined,
+      extraReferences:
+        mode === 'img2img' && extraReferences.length > 0 ? extraReferences : undefined,
       aspectRatio: isOnlineBackend
         ? mapDimensionsToGeminiAspectRatio(width, height)
         : undefined,
@@ -962,6 +1224,148 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
   const handleCancelGeneration = () => {
     abortRef.current?.abort();
+  };
+
+  const batchSummary = summarizeBatchQueue(batchQueue);
+
+  const handleStartBatchProcess = async () => {
+    if (isGenerating || isRunningBatch) return;
+    if (!prompt.trim()) {
+      setGenError('Enter an edit prompt (e.g. click "Remove Watermark") before running the batch.');
+      return;
+    }
+    if (batchQueue.length === 0) {
+      setGenError('Add two or more images or choose a folder to run Batch Image Processing.');
+      return;
+    }
+
+    const hasPendingOrError = batchQueue.some(
+      (item) => item.status === 'pending' || item.status === 'error'
+    );
+    const itemsToProcess = hasPendingOrError
+      ? batchQueue
+      : resetAllBatchItemsToPending(batchQueue);
+
+    if (!hasPendingOrError) {
+      setBatchQueue(itemsToProcess);
+    }
+
+    setGenError(null);
+    setIsRunningBatch(true);
+    setBatchProgressText('Starting batch processing...');
+
+    const controller = new AbortController();
+    batchAbortRef.current = controller;
+
+    const effectivePrompt = compiledPrompt || prompt.trim();
+    const effectiveNegative = compiledNegativePrompt || negativePrompt.trim();
+
+    try {
+      const result = await runBatchImageProcessing({
+        items: itemsToProcess,
+        signal: controller.signal,
+        onStatus: setBatchProgressText,
+        onUpdateItems: (updater) => setBatchQueue((prev) => updater(prev)),
+        onItemSuccess: (artifact) => {
+          setHistory((prev) => [artifact, ...prev]);
+          setSelectedArtifactId(artifact.id);
+        },
+        processItem: async (item, itemIndex, signal) => {
+          const reqParams = buildBatchItemRequestParams({
+            item,
+            prompt: effectivePrompt,
+            negativePrompt: effectiveNegative,
+            fallbackWidth: width,
+            fallbackHeight: height,
+            matchItemAspect: batchMatchAspect,
+            steps,
+            cfgScale,
+            sampler,
+            baseSeed: seed,
+            itemIndex,
+            denoisingStrength,
+            isOnlineBackend,
+            geminiImageSize: settings.geminiImageSize,
+            extraReferences: extraReferences.length > 0 ? extraReferences : undefined,
+          });
+
+          const outputs = await generateImagesWithLocalBackend(settings, reqParams, {
+            signal,
+            comfyCapabilities,
+          });
+          if (!outputs[0]) {
+            throw new Error(`No image returned for ${item.filename}`);
+          }
+          return {
+            ...outputs[0],
+            rawPrompt: prompt.trim(),
+            appliedStyleIds: selectedStyleIds.length > 0 ? [...selectedStyleIds] : undefined,
+            appliedStyleIntensity: selectedStyleIds.length > 0 ? styleIntensity : undefined,
+          };
+        },
+      });
+
+      if (result.cancelled) {
+        setGenError(
+          `Batch paused after ${result.processedCount} processed image${result.processedCount === 1 ? '' : 's'}.`
+        );
+      } else if (result.failedCount > 0) {
+        onNotify?.(
+          `Batch finished: ${result.processedCount} processed, ${result.failedCount} failed (click Retry Failed)`
+        );
+      } else {
+        onNotify?.(
+          `Batch complete: ${result.processedCount} image${result.processedCount === 1 ? '' : 's'} processed`
+        );
+      }
+    } catch (err: any) {
+      setGenError(err?.message || 'Batch image processing failed.');
+    } finally {
+      batchAbortRef.current = null;
+      setIsRunningBatch(false);
+      setBatchProgressText('');
+    }
+  };
+
+  const handleCancelBatch = () => {
+    batchAbortRef.current?.abort();
+  };
+
+  const handleRetryFailedBatch = () => {
+    setBatchQueue((prev) => retryFailedBatchItems(prev));
+    setGenError(null);
+  };
+
+  const handleClearCompletedBatch = () => {
+    setBatchQueue((prev) => clearCompletedBatchItems(prev));
+  };
+
+  const handleExportBatchZip = async () => {
+    const doneItems = batchQueue.filter((item) => item.status === 'done' && item.outputArtifact);
+    if (doneItems.length === 0 || isExportingBatchZip) return;
+    setIsExportingBatchZip(true);
+    try {
+      const zip = new JSZip();
+      for (let i = 0; i < doneItems.length; i++) {
+        const entry = doneItems[i];
+        const artifact = entry.outputArtifact!;
+        const resp = await fetch(artifact.dataUrl);
+        const blob = await resp.blob();
+        const filename = buildBatchOutputFilename(
+          entry.filename,
+          i,
+          activeQuickEditPreset?.label || 'batch'
+        );
+        zip.file(filename, blob);
+      }
+      const archiveBlob = await zip.generateAsync({ type: 'blob' });
+      triggerBlobDownload(archiveBlob, `batch-processed-${doneItems.length}.zip`);
+      onNotify?.(`Exported ${doneItems.length} batch-processed PNGs as ZIP`);
+    } catch {
+      setGenError('Failed to package batch outputs into ZIP.');
+    } finally {
+      setIsExportingBatchZip(false);
+    }
   };
 
   const handleDownloadSingle = async (artifact: GeneratedImageArtifact) => {
@@ -1964,40 +2368,72 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             </div>
           </div>
 
-          {/* Image-to-Image Dropzone + Paste + Quick Edit Presets + Denoise */}
+          {/* Image-to-Image Dropzone (Single or Batch Queue) + Paste + Quick Edit Presets + Denoise */}
           {mode === 'img2img' && (
             <div className="p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-semibold text-[#0F141F] dark:text-slate-200">
-                    Reference Image
-                  </span>
-                  {matchedInputLabel && initImageDataUrl && (
-                    <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 truncate">
-                      Matched {matchedInputLabel}
-                    </span>
-                  )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  role="tablist"
+                  aria-label="Reference Input Mode"
+                  className="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08]"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={img2imgInputMode === 'single'}
+                    onClick={() => setImg2imgInputMode('single')}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      img2imgInputMode === 'single'
+                        ? 'bg-[#0F141F] text-white dark:bg-blue-600'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                    }`}
+                  >
+                    Single Image
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={img2imgInputMode === 'batch'}
+                    onClick={() => setImg2imgInputMode('batch')}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      img2imgInputMode === 'batch'
+                        ? 'bg-[#0F141F] text-white dark:bg-blue-600'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                    }`}
+                  >
+                    Batch Queue{batchQueue.length > 0 ? ` (${batchQueue.length})` : ''}
+                  </button>
                 </div>
+
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => void handlePasteFromClipboardButton()}
-                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-medium whitespace-nowrap cursor-pointer"
                     title="Paste image from clipboard (or press Ctrl+V anywhere)"
                   >
                     <ClipboardPaste className="w-3 h-3" />
                     <span>Paste</span>
                   </button>
-                  {initImageDataUrl && (
+                  {img2imgInputMode === 'single' && initImageDataUrl && (
                     <button
                       type="button"
                       onClick={() => {
                         setInitImageDataUrl('');
                         setMatchedInputLabel('');
                       }}
-                      className="text-[11px] text-slate-500 hover:text-red-500 font-medium cursor-pointer"
+                      className="text-[11px] text-slate-500 hover:text-red-500 font-medium whitespace-nowrap cursor-pointer"
                     >
                       Remove
+                    </button>
+                  )}
+                  {img2imgInputMode === 'batch' && batchQueue.length > 0 && !isRunningBatch && (
+                    <button
+                      type="button"
+                      onClick={() => setBatchQueue([])}
+                      className="text-[11px] text-slate-500 hover:text-red-500 font-medium whitespace-nowrap cursor-pointer"
+                    >
+                      Clear Queue
                     </button>
                   )}
                 </div>
@@ -2007,56 +2443,132 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
+                multiple
                 className="hidden"
                 onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) readInitImageFile(file);
+                  const files = e.target.files;
+                  if (files && files.length > 1) {
+                    void readBatchImageFiles(files);
+                  } else if (files?.[0]) {
+                    readInitImageFile(files[0]);
+                  }
+                  e.target.value = '';
+                }}
+              />
+              <input
+                ref={batchFilesInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files.length > 0) {
+                    void readBatchImageFiles(e.target.files);
+                  }
+                  e.target.value = '';
+                }}
+              />
+              <input
+                ref={(el) => {
+                  batchFolderInputRef.current = el;
+                  if (el) {
+                    el.setAttribute('webkitdirectory', '');
+                    el.setAttribute('directory', '');
+                  }
+                }}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files.length > 0) {
+                    void readBatchImageFiles(e.target.files);
+                  }
                   e.target.value = '';
                 }}
               />
 
-              {initImageDataUrl ? (
-                <div className="flex items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={initImageDataUrl}
-                    alt="Image to image reference"
-                    className="w-16 h-16 rounded-lg object-cover border border-[#DCE1EB] dark:border-white/[0.1] bg-[#0B0E14] shrink-0"
-                  />
-                  {isOnlineBackend ||
-                  (settings.backend === 'comfyui' && resolvedComfyPipeline === 'qwen-image') ? (
-                    <div className="flex-1 min-w-0 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {settings.backend === 'comfyui'
-                        ? 'Reference attached. Qwen Edit auto-encodes the input image with your prompt below.'
-                        : 'Reference image attached. Describe the edits, lighting, or style changes in your prompt below.'}
-                    </div>
-                  ) : (
-                    <div className="flex-1 min-w-0 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-600 dark:text-slate-300 font-medium">
-                          Denoising Strength
-                        </span>
-                        <span className="font-mono tabular-nums font-semibold text-[#0F141F] dark:text-white">
-                          {denoisingStrength.toFixed(2)}
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.05}
-                        max={1}
-                        step={0.05}
-                        value={denoisingStrength}
-                        onChange={(e) => setDenoisingStrength(Number(e.target.value))}
-                        aria-label="Denoising Strength"
-                        className="w-full accent-blue-600 cursor-pointer"
+              {img2imgInputMode === 'single' ? (
+                initImageDataUrl ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={initImageDataUrl}
+                        alt="Image to image reference"
+                        className="w-16 h-16 rounded-lg object-cover border border-[#DCE1EB] dark:border-white/[0.1] bg-[#0B0E14] shrink-0"
                       />
+                      {isOnlineBackend ||
+                      (settings.backend === 'comfyui' && resolvedComfyPipeline === 'qwen-image') ? (
+                        <div className="flex-1 min-w-0 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {matchedInputLabel && (
+                            <div className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 truncate mb-0.5">
+                              Matched {matchedInputLabel}
+                            </div>
+                          )}
+                          {settings.backend === 'comfyui'
+                            ? 'Reference attached. Qwen Edit auto-encodes the input image with your prompt below.'
+                            : 'Reference image attached. Describe the edits, lighting, or style changes in your prompt below.'}
+                        </div>
+                      ) : (
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-slate-600 dark:text-slate-300 font-medium">
+                              Denoising Strength
+                            </span>
+                            <span className="font-mono tabular-nums font-semibold text-[#0F141F] dark:text-white">
+                              {denoisingStrength.toFixed(2)}
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.05}
+                            max={1}
+                            step={0.05}
+                            value={denoisingStrength}
+                            onChange={(e) => setDenoisingStrength(Number(e.target.value))}
+                            aria-label="Denoising Strength"
+                            className="w-full accent-blue-600 cursor-pointer"
+                          />
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragOverImg2Img(true);
+                    }}
+                    onDragLeave={() => setIsDragOverImg2Img(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDragOverImg2Img(false);
+                      const dropped = e.dataTransfer.files;
+                      if (dropped && dropped.length > 1) {
+                        void readBatchImageFiles(dropped);
+                      } else if (dropped?.[0]) {
+                        readInitImageFile(dropped[0]);
+                      }
+                    }}
+                    className={`w-full py-4 px-3 rounded-lg border border-dashed flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer ${
+                      isDragOverImg2Img
+                        ? 'border-blue-600 bg-blue-600/8 text-blue-600 dark:text-blue-400'
+                        : 'border-slate-300 dark:border-white/[0.14] text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-white/25'
+                    }`}
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span className="text-xs font-medium">
+                      Drop, upload, or press Ctrl+V to paste image
+                    </span>
+                  </button>
+                )
               ) : (
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
+                /* Batch Queue Multi-Image Input Panel */
+                <div
+                  data-testid="batch-queue-panel"
                   onDragOver={(e) => {
                     e.preventDefault();
                     setIsDragOverImg2Img(true);
@@ -2065,21 +2577,443 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   onDrop={(e) => {
                     e.preventDefault();
                     setIsDragOverImg2Img(false);
-                    const file = e.dataTransfer.files?.[0];
-                    if (file) readInitImageFile(file);
+                    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                      void readBatchImageFiles(e.dataTransfer.files);
+                    }
                   }}
-                  className={`w-full py-4 px-3 rounded-lg border border-dashed flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer ${
-                    isDragOverImg2Img
-                      ? 'border-blue-600 bg-blue-600/8 text-blue-600 dark:text-blue-400'
-                      : 'border-slate-300 dark:border-white/[0.14] text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-white/25'
-                  }`}
+                  className="space-y-2.5"
                 >
-                  <Upload className="w-4 h-4" />
-                  <span className="text-xs font-medium">
-                    Drop, upload, or press Ctrl+V to paste image
-                  </span>
-                </button>
+                  <div
+                    className={`p-3 rounded-lg border border-dashed text-center space-y-2 transition-colors ${
+                      isDragOverImg2Img
+                        ? 'border-blue-600 bg-blue-600/8'
+                        : 'border-slate-300 dark:border-white/[0.14] bg-white/60 dark:bg-[#131823]/60'
+                    }`}
+                  >
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Queue up to {MAX_BATCH_QUEUE_ITEMS} images to apply the same edit prompt (e.g. Remove Watermark) sequentially.
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => batchFilesInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#1A202E] hover:border-blue-500/40 text-[11px] font-semibold text-[#0F141F] dark:text-white whitespace-nowrap cursor-pointer"
+                      >
+                        <Upload className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                        <span>Add Images</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => batchFolderInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#1A202E] hover:border-blue-500/40 text-[11px] font-semibold text-[#0F141F] dark:text-white whitespace-nowrap cursor-pointer"
+                      >
+                        <FolderOpen className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                        <span>Add Folder</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Per-image Aspect Ratio Lock Option */}
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <label
+                      htmlFor="batch-match-aspect"
+                      className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium cursor-pointer select-none"
+                    >
+                      <input
+                        id="batch-match-aspect"
+                        type="checkbox"
+                        checked={batchMatchAspect}
+                        onChange={(e) => setBatchMatchAspect(e.target.checked)}
+                        className="rounded accent-blue-600 cursor-pointer"
+                      />
+                      <span>Match each image&apos;s aspect ratio</span>
+                    </label>
+                    {batchQueue.length > 0 && (
+                      <span className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {batchSummary.done}/{batchSummary.total} done
+                        {batchSummary.error > 0 ? ` · ${batchSummary.error} failed` : ''}
+                      </span>
+                    )}
+                  </div>
+
+                  {!isOnlineBackend &&
+                    !(settings.backend === 'comfyui' && resolvedComfyPipeline === 'qwen-image') && (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-slate-600 dark:text-slate-300 font-medium">
+                            Denoising Strength
+                          </span>
+                          <span className="font-mono tabular-nums font-semibold text-[#0F141F] dark:text-white">
+                            {denoisingStrength.toFixed(2)}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.05}
+                          max={1}
+                          step={0.05}
+                          value={denoisingStrength}
+                          onChange={(e) => setDenoisingStrength(Number(e.target.value))}
+                          aria-label="Batch Denoising Strength"
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                      </div>
+                    )}
+
+                  {/* Queued Items List */}
+                  {batchQueue.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="max-h-[210px] overflow-y-auto space-y-1 pr-0.5">
+                        {batchQueue.map((item, idx) => (
+                          <div
+                            key={item.id}
+                            className={`flex items-center gap-2 p-1.5 rounded-lg border bg-white dark:bg-[#131823] ${
+                              item.status === 'processing'
+                                ? 'border-blue-600'
+                                : item.status === 'error'
+                                  ? 'border-red-500/40'
+                                  : item.status === 'done'
+                                    ? 'border-emerald-500/35'
+                                    : 'border-[#DCE1EB] dark:border-white/[0.08]'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (item.outputArtifact) {
+                                  setSelectedArtifactId(item.outputArtifact.id);
+                                  setCompareMode(true);
+                                }
+                              }}
+                              title={
+                                item.outputArtifact
+                                  ? 'Click to compare Before vs After in Studio Stage'
+                                  : item.filename
+                              }
+                              className="w-9 h-9 rounded-md overflow-hidden bg-[#0B0E14] shrink-0 border border-[#DCE1EB] dark:border-white/[0.08] cursor-pointer"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={item.outputArtifact?.dataUrl || item.sourceDataUrl}
+                                alt={item.filename}
+                                className="w-full h-full object-cover"
+                              />
+                            </button>
+
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-1.5 min-w-0">
+                                <span className="text-[11px] font-semibold text-[#0F141F] dark:text-slate-200 truncate">
+                                  {idx + 1}. {item.filename}
+                                </span>
+                                {item.sourceWidth && item.sourceHeight && (
+                                  <span className="font-mono text-[10px] tabular-nums text-slate-400 shrink-0">
+                                    {item.sourceWidth}×{item.sourceHeight}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 text-[10px] font-medium">
+                                {item.status === 'pending' && (
+                                  <span className="text-slate-500 dark:text-slate-400">
+                                    Queued
+                                  </span>
+                                )}
+                                {item.status === 'processing' && (
+                                  <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
+                                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                                    <span>Processing...</span>
+                                  </span>
+                                )}
+                                {item.status === 'done' && (
+                                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                                    <CheckCircle2 className="w-2.5 h-2.5" />
+                                    <span>
+                                      Done
+                                      {item.outputArtifact
+                                        ? ` · ${(item.outputArtifact.durationMs / 1000).toFixed(1)}s`
+                                        : ''}
+                                    </span>
+                                  </span>
+                                )}
+                                {item.status === 'error' && (
+                                  <span
+                                    className="inline-flex items-center gap-1 text-red-600 dark:text-red-400 truncate"
+                                    title={item.error}
+                                  >
+                                    <AlertCircle className="w-2.5 h-2.5 shrink-0" />
+                                    <span className="truncate">{item.error || 'Failed'}</span>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {!isRunningBatch && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setBatchQueue((prev) => removeBatchQueueItem(prev, item.id))
+                                }
+                                aria-label={`Remove ${item.filename}`}
+                                className="p-1 text-slate-400 hover:text-red-500 shrink-0 cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {(batchSummary.error > 0 || batchSummary.done > 0) && !isRunningBatch && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <div className="flex items-center gap-2">
+                            {batchSummary.error > 0 && (
+                              <button
+                                type="button"
+                                onClick={handleRetryFailedBatch}
+                                className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap cursor-pointer"
+                              >
+                                Retry Failed ({batchSummary.error})
+                              </button>
+                            )}
+                            {batchSummary.done > 0 && (
+                              <button
+                                type="button"
+                                onClick={handleClearCompletedBatch}
+                                className="text-[11px] font-medium text-slate-500 hover:text-[#0F141F] dark:text-slate-400 dark:hover:text-white whitespace-nowrap cursor-pointer"
+                              >
+                                Clear Done
+                              </button>
+                            )}
+                          </div>
+                          {batchSummary.done > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => void handleExportBatchZip()}
+                              disabled={isExportingBatchZip}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] hover:border-blue-500/40 text-[11px] font-semibold text-[#0F141F] dark:text-slate-200 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                            >
+                              {isExportingBatchZip ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <FileArchive className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                              )}
+                              <span>Batch ZIP ({batchSummary.done})</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
+
+              {/* Additional Swap / Style References (Image 2, Image 3, ... for Single & Batch Queue) */}
+              <div
+                data-testid="extra-refs-panel"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragOverExtraRefs(true);
+                }}
+                onDragLeave={() => setIsDragOverExtraRefs(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragOverExtraRefs(false);
+                  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    void readExtraReferenceFiles(e.dataTransfer.files);
+                  }
+                }}
+                className={`p-2.5 rounded-xl border space-y-2 transition-colors ${
+                  isDragOverExtraRefs
+                    ? 'border-blue-600 bg-blue-600/8'
+                    : 'border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823]'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      Swap / Style References
+                    </span>
+                    <span className="font-mono text-[10px] tabular-nums text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                      {extraReferences.length}/{MAX_EXTRA_REFERENCE_IMAGES}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {extraReferences.length < MAX_EXTRA_REFERENCE_IMAGES && (
+                      <button
+                        type="button"
+                        data-testid="add-extra-ref-btn"
+                        onClick={() => extraRefsFileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#1A202E] hover:border-blue-500/40 text-[11px] font-semibold text-[#0F141F] dark:text-white whitespace-nowrap cursor-pointer"
+                      >
+                        <ImagePlus className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                        <span>Add Ref</span>
+                      </button>
+                    )}
+                    {extraReferences.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setExtraReferences([])}
+                        className="text-[11px] text-slate-400 hover:text-red-500 font-medium whitespace-nowrap cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <input
+                  ref={extraRefsFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                      void readExtraReferenceFiles(e.target.files);
+                    }
+                    e.target.value = '';
+                  }}
+                />
+
+                {extraReferences.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => extraRefsFileInputRef.current?.click()}
+                    className="w-full py-2.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-white/[0.12] hover:border-blue-500/40 text-[11px] text-slate-500 dark:text-slate-400 text-center transition-colors cursor-pointer"
+                  >
+                    Attach Outfit, Shoes, or Style images (Image 2–5) to swap onto{' '}
+                    {img2imgInputMode === 'batch' ? 'every batch photo' : 'Image 1'}
+                  </button>
+                ) : (
+                  <div className="space-y-1.5">
+                    {extraReferences.map((ref, idx) => {
+                      const isPresetRole = (EXTRA_REFERENCE_ROLE_OPTIONS as readonly string[]).includes(
+                        ref.label
+                      );
+                      return (
+                        <div
+                          key={ref.id}
+                          data-testid={`extra-ref-row-${idx}`}
+                          className="flex items-center gap-2 p-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.08] bg-[#F4F6F9] dark:bg-[#0B0D13]"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={ref.dataUrl}
+                            alt={`Reference Image ${idx + 2}: ${ref.label}`}
+                            className="w-9 h-9 rounded-md object-cover bg-[#0B0E14] border border-[#DCE1EB] dark:border-white/[0.08] shrink-0"
+                          />
+                          <div className="flex-1 min-w-0 space-y-0.5">
+                            <div className="flex items-center justify-between gap-1.5 min-w-0">
+                              <span className="font-mono text-[10px] font-semibold text-blue-700 dark:text-blue-400 whitespace-nowrap shrink-0">
+                                Image {idx + 2}
+                              </span>
+                              {ref.filename && (
+                                <span className="text-[10px] text-slate-400 truncate">
+                                  {ref.filename}
+                                </span>
+                              )}
+                            </div>
+
+                            {isPresetRole ? (
+                              <select
+                                aria-label={`Role for Image ${idx + 2}`}
+                                value={ref.label}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setExtraReferences((prev) =>
+                                    prev.map((item) =>
+                                      item.id === ref.id
+                                        ? {
+                                            ...item,
+                                            label: val === '__custom__' ? 'Custom Item' : val,
+                                          }
+                                        : item
+                                    )
+                                  );
+                                }}
+                                className="w-full h-6 px-1.5 rounded bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] font-medium text-[#0F141F] dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                              >
+                                {EXTRA_REFERENCE_ROLE_OPTIONS.map((roleOpt) => (
+                                  <option key={roleOpt} value={roleOpt}>
+                                    {roleOpt}
+                                  </option>
+                                ))}
+                                <option value="__custom__">Custom label...</option>
+                              </select>
+                            ) : (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  aria-label={`Custom role for Image ${idx + 2}`}
+                                  value={ref.label}
+                                  maxLength={32}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setExtraReferences((prev) =>
+                                      prev.map((item) =>
+                                        item.id === ref.id ? { ...item, label: val } : item
+                                      )
+                                    );
+                                  }}
+                                  placeholder="Label (e.g. Jacket)"
+                                  className="flex-1 min-w-0 h-6 px-1.5 rounded bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                                />
+                                <button
+                                  type="button"
+                                  title="Switch back to preset role list"
+                                  onClick={() =>
+                                    setExtraReferences((prev) =>
+                                      prev.map((item) =>
+                                        item.id === ref.id
+                                          ? { ...item, label: buildDefaultExtraReferenceRole(idx) }
+                                          : item
+                                      )
+                                    )
+                                  }
+                                  className="text-[10px] text-slate-400 hover:text-blue-500 px-1 cursor-pointer whitespace-nowrap"
+                                >
+                                  Presets
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            aria-label={`Remove Reference Image ${idx + 2}`}
+                            onClick={() =>
+                              setExtraReferences((prev) =>
+                                prev.filter((item) => item.id !== ref.id)
+                              )
+                            }
+                            className="p-1 text-slate-400 hover:text-red-500 shrink-0 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+
+                    <p className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 pt-0.5">
+                      {isOnlineBackend
+                        ? `Online Gemini sends Image 1 (${
+                            img2imgInputMode === 'batch' ? 'each queued photo' : 'main subject'
+                          }) + ${extraReferences.length} swap reference${
+                            extraReferences.length === 1 ? '' : 's'
+                          }.`
+                        : settings.backend === 'comfyui'
+                          ? `ComfyUI Qwen 2.1 maps Image 1 + Image 2${
+                              extraReferences.length >= 2 ? ' + Image 3' : ''
+                            } natively${
+                              extraReferences.length > 2
+                                ? ' (first 2 extra refs used in Qwen).'
+                                : '.'
+                            }`
+                          : 'Multi-reference swapping works with Online Gemini AI and ComfyUI Qwen 2.1.'}
+                    </p>
+                  </div>
+                )}
+              </div>
 
               {/* 1-Click Qwen 2.1 Quick Edit Presets */}
               <div className="space-y-1.5">
@@ -2757,34 +3691,46 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             )}
 
             <div className={isOnlineBackend ? 'col-span-2' : ''}>
-              <label
-                htmlFor="img-gen-batch"
-                className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
-              >
-                Batch Count
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label
+                  htmlFor="img-gen-batch"
+                  className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                >
+                  Batch Count
+                </label>
+                {mode === 'img2img' && img2imgInputMode === 'batch' && (
+                  <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                    1 output / queued file
+                  </span>
+                )}
+              </div>
               <div
                 id="img-gen-batch"
                 role="radiogroup"
                 aria-label="Batch Count"
                 className="grid grid-cols-4 gap-1 h-8"
               >
-                {[1, 2, 3, 4].map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    role="radio"
-                    aria-checked={batchCount === count}
-                    onClick={() => setBatchCount(count)}
-                    className={`rounded-lg border font-mono text-xs font-semibold transition-colors cursor-pointer ${
-                      batchCount === count
-                        ? 'border-blue-600 bg-blue-600 text-white'
-                        : 'border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    {count}
-                  </button>
-                ))}
+                {[1, 2, 3, 4].map((count) => {
+                  const isBatchLocked = mode === 'img2img' && img2imgInputMode === 'batch';
+                  const activeCount = isBatchLocked ? 1 : batchCount;
+                  return (
+                    <button
+                      key={count}
+                      type="button"
+                      role="radio"
+                      aria-checked={activeCount === count}
+                      disabled={isBatchLocked && count !== 1}
+                      onClick={() => setBatchCount(count)}
+                      className={`rounded-lg border font-mono text-xs font-semibold transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                        activeCount === count
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      {count}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -2826,9 +3772,36 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             </div>
           )}
 
-          {/* Primary Generate / Cancel CTA */}
+          {/* Primary Generate / Batch Process / Cancel CTA */}
           <div className="pt-1 space-y-2">
-            {isGenerating ? (
+            {isRunningBatch ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={handleCancelBatch}
+                  className="w-full h-10 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>
+                    Cancel Batch ({Math.min(batchSummary.total, batchSummary.done + batchSummary.error + 1)}/{batchSummary.total})
+                  </span>
+                </button>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="truncate">{batchProgressText || 'Processing batch...'}</span>
+                    <span className="font-mono tabular-nums">
+                      {batchSummary.completedPercent}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[#EAEFF6] dark:bg-white/[0.08] overflow-hidden">
+                    <div
+                      className="h-full bg-blue-600 transition-all duration-300"
+                      style={{ width: `${Math.max(6, batchSummary.completedPercent)}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : isGenerating ? (
               <div className="space-y-2">
                 <button
                   type="button"
@@ -2853,6 +3826,21 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </div>
                 </div>
               </div>
+            ) : mode === 'img2img' && img2imgInputMode === 'batch' ? (
+              <button
+                type="button"
+                onClick={() => void handleStartBatchProcess()}
+                className="w-full h-10 px-4 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>
+                  {batchQueue.length === 0
+                    ? 'Process Batch Queue'
+                    : batchSummary.pending + batchSummary.error > 0
+                      ? `Process Batch (${batchSummary.pending + batchSummary.error} Image${batchSummary.pending + batchSummary.error === 1 ? '' : 's'})`
+                      : `Re-run Batch (${batchSummary.total} Image${batchSummary.total === 1 ? '' : 's'})`}
+                </span>
+              </button>
             ) : (
               <button
                 type="button"
@@ -2965,8 +3953,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                     <span>
                       {activeArtifact.backend === 'gemini'
-                        ? `${activeArtifact.width}×${activeArtifact.height} · ${activeArtifact.mode === 'img2img' ? 'Online Edit' : 'Online Txt2Img'} · ${(activeArtifact.durationMs / 1000).toFixed(1)}s`
-                        : `${activeArtifact.width}×${activeArtifact.height} · ${activeArtifact.steps} steps · CFG ${activeArtifact.cfgScale} · Seed ${activeArtifact.seed} · ${(activeArtifact.durationMs / 1000).toFixed(1)}s`}
+                        ? `${activeArtifact.width}×${activeArtifact.height} · ${activeArtifact.mode === 'img2img' ? 'Online Edit' : 'Online Txt2Img'}${activeArtifact.sourceReferenceCount ? ` (+${activeArtifact.sourceReferenceCount} refs)` : ''} · ${(activeArtifact.durationMs / 1000).toFixed(1)}s`
+                        : `${activeArtifact.width}×${activeArtifact.height} · ${activeArtifact.steps} steps · CFG ${activeArtifact.cfgScale} · Seed ${activeArtifact.seed}${activeArtifact.sourceReferenceCount ? ` · +${activeArtifact.sourceReferenceCount} refs` : ''} · ${(activeArtifact.durationMs / 1000).toFixed(1)}s`}
                     </span>
                     <span className="truncate max-w-[260px]">
                       {activeArtifact.model}
@@ -3120,12 +4108,28 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {batchSummary.done > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleExportBatchZip()}
+                      disabled={isExportingBatchZip}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-blue-600/30 bg-blue-600/10 hover:bg-blue-600/15 text-xs font-semibold text-blue-700 dark:text-blue-300 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    >
+                      {isExportingBatchZip ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <FileArchive className="w-3.5 h-3.5" />
+                      )}
+                      <span>Download Batch ZIP ({batchSummary.done})</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => void handleExportSessionZip()}
                     disabled={isExportingZip}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:border-slate-300 dark:hover:border-white/20 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:border-slate-300 dark:hover:border-white/20 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                   >
                     {isExportingZip ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />

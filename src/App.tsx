@@ -138,6 +138,8 @@ export default function App() {
   const [isAssistantOpen, setIsAssistantOpen] = useState<boolean>(false);
   const [imageGenSeedImage, setImageGenSeedImage] = useState<ScrapedImage | null>(null);
   const handleClearImageGenSeed = useCallback(() => setImageGenSeedImage(null), []);
+  const [imageGenBatchSeeds, setImageGenBatchSeeds] = useState<ScrapedImage[]>([]);
+  const handleClearImageGenBatchSeeds = useCallback(() => setImageGenBatchSeeds([]), []);
   const [pendingImageGenDraft, setPendingImageGenDraft] = useState<ImageGenPromptDraft | null>(null);
   const handleClearPendingImageGenDraft = useCallback(() => setPendingImageGenDraft(null), []);
   const [seededChatPrompt, setSeededChatPrompt] = useState<{
@@ -2074,7 +2076,10 @@ export default function App() {
                 setIsAssistantOpen(true);
               }}
               onSendToImageGen={(items) => {
-                if (items[0]) {
+                if (items.length > 1) {
+                  setImageGenBatchSeeds(items);
+                  handleSelectTab('generate');
+                } else if (items[0]) {
                   setImageGenSeedImage(items[0]);
                   handleSelectTab('generate');
                 }
@@ -2216,6 +2221,15 @@ export default function App() {
                       setGemmaSeedImages(targets);
                       setIsAssistantOpen(true);
                     }}
+                    onSendToImageGen={(targets) => {
+                      if (targets.length > 1) {
+                        setImageGenBatchSeeds(targets);
+                        handleSelectTab('generate');
+                      } else if (targets[0]) {
+                        setImageGenSeedImage(targets[0]);
+                        handleSelectTab('generate');
+                      }
+                    }}
                     onStageInTray={(targets) => {
                       if (!targets.length) return;
                       setTrayImages((prev) => {
@@ -2260,7 +2274,15 @@ export default function App() {
                       setIsAssistantOpen(true);
                     }}
                     onSendToImageGen={(target) => {
-                      setImageGenSeedImage(target);
+                      if (Array.isArray(target)) {
+                        if (target.length > 1) {
+                          setImageGenBatchSeeds(target);
+                        } else if (target[0]) {
+                          setImageGenSeedImage(target[0]);
+                        }
+                      } else {
+                        setImageGenSeedImage(target);
+                      }
                       handleSelectTab('generate');
                     }}
                     onStageInTray={(targets) => {
@@ -2355,6 +2377,8 @@ export default function App() {
                   <ImageGenStudio
                     seededInitImage={imageGenSeedImage}
                     onClearSeededInit={handleClearImageGenSeed}
+                    seededBatchImages={imageGenBatchSeeds}
+                    onClearSeededBatch={handleClearImageGenBatchSeeds}
                     pendingPromptDraft={pendingImageGenDraft}
                     onClearPendingPromptDraft={handleClearPendingImageGenDraft}
                     onOpenChatForPrompt={(seedPrompt, initImageDataUrl) => {
