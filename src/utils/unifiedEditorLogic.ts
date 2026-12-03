@@ -24,14 +24,15 @@ export type UnifiedEditorTool =
   | 'text'
   | 'stickers'
   | 'crop'
-  | 'filters';
+  | 'filters'
+  | 'convert';
 
 export interface UnifiedEditorToolMeta {
   id: UnifiedEditorTool;
   label: string;
   shortLabel: string;
   description: string;
-  engine: 'markup' | 'crop' | 'filters';
+  engine: 'markup' | 'crop' | 'filters' | 'convert';
 }
 
 export const UNIFIED_EDITOR_TOOLS: UnifiedEditorToolMeta[] = [
@@ -77,6 +78,13 @@ export const UNIFIED_EDITOR_TOOLS: UnifiedEditorToolMeta[] = [
     description: 'Color grading, presets, tonal sliders & AR lenses',
     engine: 'filters',
   },
+  {
+    id: 'convert',
+    label: 'Convert Format',
+    shortLabel: 'Convert',
+    description: 'Convert images between PNG, JPEG, WebP, AVIF, ICO, BMP, TIFF & GIF',
+    engine: 'convert',
+  },
 ];
 
 export function resolveWorkspaceTabFromUrlParam(
@@ -91,11 +99,14 @@ export function resolveWorkspaceTabFromUrlParam(
   if (urlTab === 'filters') {
     return { tab: 'editor', editorTool: 'filters' };
   }
+  if (urlTab === 'convert') {
+    return { tab: 'editor', editorTool: 'convert' };
+  }
   if (urlTab === 'gemma' || urlTab === 'assistant') {
     return { tab: 'scraper', openAssistant: true };
   }
   if ((WORKSPACE_TABS as readonly string[]).includes(urlTab)) {
-    return { tab: urlTab as WorkspaceTabId };
+    return { tab: 'editor' === urlTab ? 'editor' : (urlTab as WorkspaceTabId) };
   }
   return { tab: 'scraper' };
 }

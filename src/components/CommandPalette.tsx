@@ -17,6 +17,7 @@ import {
   Instagram,
   FolderTree,
   FolderOpen,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import { WorkspaceTabId } from './Header';
@@ -38,6 +39,7 @@ interface CommandPaletteProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onSelectTab: (tab: WorkspaceTabId) => void;
+  onOpenFormatConverter?: () => void;
   onOpenAssistant?: () => void;
   onRunNatureSample: () => void;
   onOpenNestedMode?: () => void;
@@ -47,7 +49,7 @@ interface CommandPaletteProps {
 
 /**
  * Keyboard-accessible command palette (`Cmd/Ctrl+K`) for switching between the 7 studios
- * and triggering the AI Assistant, sample extraction, folder gallery, Instagram, nested hub, theme, and export actions.
+ * and triggering the AI Assistant, sample extraction, folder gallery, format converter, Instagram, nested hub, theme, and export actions.
  */
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
@@ -55,6 +57,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   theme,
   onToggleTheme,
   onSelectTab,
+  onOpenFormatConverter,
   onOpenAssistant,
   onRunNatureSample,
   onOpenNestedMode,
@@ -103,6 +106,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onClose();
         },
       },
+      ...(onOpenFormatConverter
+        ? [
+            {
+              id: 'action-convert-format',
+              label: 'Convert Image Format',
+              detail: 'Convert PNG, JPEG, WebP, AVIF, ICO, BMP, TIFF & GIF in Photo Editor',
+              category: 'Quick Actions' as const,
+              icon: RefreshCw,
+              run: () => {
+                onOpenFormatConverter();
+                onClose();
+              },
+            },
+          ]
+        : []),
       ...(onOpenNestedMode
         ? [
             {
@@ -175,6 +193,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     theme,
     onToggleTheme,
     onSelectTab,
+    onOpenFormatConverter,
     onOpenAssistant,
     onRunNatureSample,
     onOpenNestedMode,

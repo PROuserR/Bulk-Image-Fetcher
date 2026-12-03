@@ -55,7 +55,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     id: 'editor',
     label: 'Photo Editor',
     compactLabel: 'Editor',
-    subtitle: 'Crop, filters, rotate, paint & text',
+    subtitle: 'Crop, filters, convert & markup',
     group: 'Media Processing',
     shortcut: '3',
     icon: SlidersHorizontal,

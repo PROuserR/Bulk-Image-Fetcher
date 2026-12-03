@@ -55,10 +55,10 @@ export const STUDIO_DIRECTORY_META: Record<
   editor: {
     name: 'Photo Editor',
     summary:
-      'Unified gallery-style image editor combining Rotate & Flip, Paint & Erase brushwork, Text overlays, Stickers & Image stamps, Aspect-Ratio Crop & Resize, and Color Filters & AR Lenses.',
+      'Unified gallery-style image editor combining Rotate & Flip, Paint & Erase brushwork, Text overlays, Stickers & Image stamps, Aspect-Ratio Crop & Resize, Color Filters & AR Lenses, and Convert Format (PNG, JPEG, WebP, AVIF, ICO, BMP, TIFF, GIF).',
     keyActions: [
-      'Switch between Rotate, Paint, Text, Stickers, Crop, and Filters from one unified toolbar',
-      'Export single edits or batch-apply crops and color grades across multiple images',
+      'Switch between Rotate, Paint, Text, Stickers, Crop, Filters, and Convert Format from one unified toolbar',
+      'Convert images between PNG, JPEG, WebP, AVIF, ICO, BMP, TIFF, and GIF or batch-export processed sets',
     ],
   },
   gif: {
@@ -266,11 +266,11 @@ const APP_GUIDE_RULES: GuideRule[] = [
   },
   {
     id: 'photo-editor',
-    keywords: /\b(edit|editor|rotate|flip|paint|brush|erase|text|sticker|crop|resize|filter|lens|color grade|grading)\b/i,
+    keywords: /\b(edit|editor|rotate|flip|paint|brush|erase|text|sticker|crop|resize|filter|lens|color grade|grading|convert|format|webp|avif|png|jpeg|jpg|ico|bmp|tiff)\b/i,
     reply: [
-      'All editing tools live inside one unified **Photo Editor**:',
-      '- Use the left/top tool selector to switch cleanly between **Rotate & Flip**, **Paint & Erase**, **Text**, **Stickers & Images**, **Crop & Resize**, and **Filters & Lenses**.',
-      '- You can send any photo directly from **Capture Studio**, **Folder Gallery**, **Working Tray**, or **AI Image Gen** using **Edit Photo**, and stage finished edits back into the **Working Tray**.',
+      'All editing and format conversion tools live inside one unified **Photo Editor**:',
+      '- Use the top tool selector to switch cleanly between **Rotate & Flip**, **Paint & Erase**, **Text**, **Stickers & Images**, **Crop & Resize**, **Filters & Lenses**, and **Convert Format**.',
+      '- Inside **Convert Format**, drop any image (or send one from **Capture**, **Folder Gallery**, **Working Tray**, or **AI Image Gen**) to convert it to **PNG, JPEG, WebP, AVIF, ICO, BMP, TIFF, or GIF** with quality, matte background, scaling, and batch ZIP export.',
     ].join('\n'),
   },
   {

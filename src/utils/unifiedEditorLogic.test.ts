@@ -26,14 +26,14 @@ function makeImage(id: string, filename: string, url: string): ScrapedImage {
   };
 }
 
-test('UNIFIED_EDITOR_TOOLS exposes all 6 gallery editing tools in order', () => {
+test('UNIFIED_EDITOR_TOOLS exposes all 7 gallery editing tools in order', () => {
   assert.deepEqual(
     UNIFIED_EDITOR_TOOLS.map((t) => t.id),
-    ['rotate', 'paint', 'text', 'stickers', 'crop', 'filters']
+    ['rotate', 'paint', 'text', 'stickers', 'crop', 'filters', 'convert']
   );
 });
 
-test('resolveWorkspaceTabFromUrlParam routes legacy ?tab=crop and ?tab=filters into unified editor', () => {
+test('resolveWorkspaceTabFromUrlParam routes ?tab=crop, ?tab=filters, and ?tab=convert into unified editor', () => {
   assert.deepEqual(resolveWorkspaceTabFromUrlParam('crop'), {
     tab: 'editor',
     editorTool: 'crop',
@@ -41,6 +41,10 @@ test('resolveWorkspaceTabFromUrlParam routes legacy ?tab=crop and ?tab=filters i
   assert.deepEqual(resolveWorkspaceTabFromUrlParam('filters'), {
     tab: 'editor',
     editorTool: 'filters',
+  });
+  assert.deepEqual(resolveWorkspaceTabFromUrlParam('convert'), {
+    tab: 'editor',
+    editorTool: 'convert',
   });
   assert.deepEqual(resolveWorkspaceTabFromUrlParam('gemma'), {
     tab: 'scraper',
@@ -63,6 +67,7 @@ test('isMarkupEditorTool and mode mapping helpers align markup tools cleanly', (
   assert.equal(isMarkupEditorTool('stickers'), true);
   assert.equal(isMarkupEditorTool('crop'), false);
   assert.equal(isMarkupEditorTool('filters'), false);
+  assert.equal(isMarkupEditorTool('convert'), false);
 
   assert.equal(mapUnifiedToolToEditorMode('rotate'), 'select');
   assert.equal(mapUnifiedToolToEditorMode('paint'), 'brush');

@@ -11,6 +11,7 @@ import {
   Brush,
   Crop,
   ImagePlus,
+  RefreshCw,
   RotateCw,
   SlidersHorizontal,
   Sparkles,
@@ -44,6 +45,11 @@ const FilterStudio = dynamic(
   { ssr: false }
 );
 
+const ImageConverterStudio = dynamic(
+  () => import('./ImageConverterStudio').then((m) => m.ImageConverterStudio),
+  { ssr: false }
+);
+
 const TOOL_ICONS: Record<UnifiedEditorTool, React.FC<{ className?: string }>> = {
   rotate: RotateCw,
   paint: Brush,
@@ -51,6 +57,7 @@ const TOOL_ICONS: Record<UnifiedEditorTool, React.FC<{ className?: string }>> = 
   stickers: Sticker,
   crop: Crop,
   filters: Wand2,
+  convert: RefreshCw,
 };
 
 const UNIFIED_SAMPLE_PORTRAITS: ScrapedImage[] = [1, 2, 3, 4, 5, 6].map((num) => ({
@@ -104,24 +111,32 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
     markup: boolean;
     crop: boolean;
     filters: boolean;
+    convert: boolean;
   }>(() => ({
-    markup: (requestedTool ?? 'rotate') !== 'crop' && (requestedTool ?? 'rotate') !== 'filters',
+    markup:
+      (requestedTool ?? 'rotate') !== 'crop' &&
+      (requestedTool ?? 'rotate') !== 'filters' &&
+      (requestedTool ?? 'rotate') !== 'convert',
     crop: requestedTool === 'crop',
     filters: requestedTool === 'filters',
+    convert: requestedTool === 'convert',
   }));
 
   const [sharedImages, setSharedImages] = useState<ScrapedImage[]>([]);
   const [markupSeed, setMarkupSeed] = useState<ScrapedImage[]>([]);
   const [cropSeed, setCropSeed] = useState<ScrapedImage[]>([]);
   const [filterSeed, setFilterSeed] = useState<ScrapedImage[]>([]);
+  const [convertSeed, setConvertSeed] = useState<ScrapedImage[]>([]);
   const [hasLoadedEngines, setHasLoadedEngines] = useState<{
     markup: boolean;
     crop: boolean;
     filters: boolean;
+    convert: boolean;
   }>({
     markup: false,
     crop: false,
     filters: false,
+    convert: false,
   });
   const [markupSubMode, setMarkupSubMode] = useState<EditorToolMode>('select');
   const [resetEpoch, setResetEpoch] = useState<number>(0);
@@ -162,18 +177,21 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
       setVisitedEngines((prev) => ({ ...prev, crop: true }));
     } else if (requestedTool === 'filters') {
       setVisitedEngines((prev) => ({ ...prev, filters: true }));
+    } else if (requestedTool === 'convert') {
+      setVisitedEngines((prev) => ({ ...prev, convert: true }));
     }
     onClearRequestedToolRef.current?.();
   }, [requestedTool]);
 
-  // Seed all 3 tools when images arrive from Gallery, Lightbox, Capture, Working Tray, or AI Gen
+  // Seed all tools when images arrive from Gallery, Lightbox, Capture, Working Tray, or AI Gen
   useEffect(() => {
     if (!seededScrapedImages || seededScrapedImages.length === 0) return;
     setSharedImages(seededScrapedImages);
     setMarkupSeed(seededScrapedImages);
     setCropSeed(seededScrapedImages);
     setFilterSeed(seededScrapedImages);
-    setHasLoadedEngines({ markup: true, crop: true, filters: true });
+    setConvertSeed(seededScrapedImages);
+    setHasLoadedEngines({ markup: true, crop: true, filters: true, convert: true });
     onClearSeededRef.current?.();
   }, [seededScrapedImages]);
 
@@ -198,6 +216,12 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
         setFilterSeed(sharedImages);
         setHasLoadedEngines((prev) => ({ ...prev, filters: true }));
       }
+    } else if (tool === 'convert') {
+      setVisitedEngines((prev) => ({ ...prev, convert: true }));
+      if (!hasLoadedEngines.convert && sharedImages.length > 0) {
+        setConvertSeed(sharedImages);
+        setHasLoadedEngines((prev) => ({ ...prev, convert: true }));
+      }
     }
   };
 
@@ -206,7 +230,8 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
     setMarkupSeed(loaded);
     setCropSeed(loaded);
     setFilterSeed(loaded);
-    setHasLoadedEngines({ markup: true, crop: true, filters: true });
+    setConvertSeed(loaded);
+    setHasLoadedEngines({ markup: true, crop: true, filters: true, convert: true });
     onNotify?.(notice);
   }, [onNotify]);
 
@@ -263,13 +288,14 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
     setMarkupSeed([]);
     setCropSeed([]);
     setFilterSeed([]);
-    setHasLoadedEngines({ markup: false, crop: false, filters: false });
+    setConvertSeed([]);
+    setHasLoadedEngines({ markup: false, crop: false, filters: false, convert: false });
     setResetEpoch((n) => n + 1);
     onNotify?.('Cleared Photo Editor queue.');
   };
 
   const handleEngineItemsReady = useCallback(
-    (engine: 'markup' | 'crop' | 'filters', items: ScrapedImage[]) => {
+    (engine: 'markup' | 'crop' | 'filters' | 'convert', items: ScrapedImage[]) => {
       if (items.length === 0) return;
       setSharedImages(items);
       setHasLoadedEngines((prev) => ({ ...prev, [engine]: true }));
@@ -281,7 +307,9 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
     ? 'markup'
     : activeTool === 'crop'
       ? 'crop'
-      : 'filters';
+      : activeTool === 'convert'
+        ? 'convert'
+        : 'filters';
 
   const activeToolMeta =
     UNIFIED_EDITOR_TOOLS.find((t) => t.id === activeTool) ?? UNIFIED_EDITOR_TOOLS[0];
@@ -453,6 +481,20 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
             onClearSeeded={() => setFilterSeed([])}
             onNotify={onNotify}
             onItemsReady={(items) => handleEngineItemsReady('filters', items)}
+          />
+        )}
+      </div>
+
+      <div className={activeEngine === 'convert' ? 'block' : 'hidden'} hidden={activeEngine !== 'convert'}>
+        {visitedEngines.convert && (
+          <ImageConverterStudio
+            key={`convert-${resetEpoch}`}
+            seededScrapedImages={convertSeed}
+            onClearSeeded={() => setConvertSeed([])}
+            onNotify={onNotify}
+            onItemsReady={(items) => handleEngineItemsReady('convert', items)}
+            onStageInTray={onStageInTray}
+            onLoadSamplePhotos={handleLoadSamplePhotos}
           />
         )}
       </div>

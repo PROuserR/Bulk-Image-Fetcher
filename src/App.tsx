@@ -2466,6 +2466,10 @@ export default function App() {
               theme={theme}
               onToggleTheme={toggleTheme}
               onSelectTab={handleSelectTab}
+              onOpenFormatConverter={() => {
+                setEditorRequestedTool('convert');
+                handleSelectTab('editor');
+              }}
               onOpenAssistant={() => setIsAssistantOpen(true)}
               onRunNatureSample={() => {
                 if (firstSamplePreset) {
