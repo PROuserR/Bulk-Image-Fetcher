@@ -5,6 +5,7 @@ import {
   computeMatchedAspectDimensions,
   deleteComfyWorkflowPreset,
   detectComfyPipelineFromModel,
+  filterQuickEditPresets,
   formatComfyErrorResponse,
   injectUiControlsIntoComfyGraph,
   inspectComfyWorkflow,
@@ -12,6 +13,8 @@ import {
   parseComfyServerCapabilities,
   pickBestClipForPipeline,
   pickBestVaeForPipeline,
+  QUICK_EDIT_CATEGORIES,
+  QUICK_EDIT_PRESETS,
   resolveComfyModelAndLoader,
   SAVED_COMFY_WORKFLOWS_KEY,
   saveComfyWorkflowPreset,
@@ -474,4 +477,42 @@ test('formatComfyErrorResponse extracts complete node_errors without dropping de
   assert.match(formatted, /HTTP 400/);
   assert.match(formatted, /Node #1 \(UNETLoader\): Value not in list/);
   assert.match(formatted, /qwen_missing\.safetensors/);
+});
+
+test('QUICK_EDIT_PRESETS provide categorized Qwen 2.1 work-order edits with preservation clauses and tuning', () => {
+  assert.ok(QUICK_EDIT_PRESETS.length >= 14);
+  const seen = new Set<string>();
+  const nonAllCategories = QUICK_EDIT_CATEGORIES.filter((c) => c.id !== 'all').map((c) => c.id);
+
+  for (const preset of QUICK_EDIT_PRESETS) {
+    assert.equal(seen.has(preset.id), false, `Duplicate preset id: ${preset.id}`);
+    seen.add(preset.id);
+    assert.ok(nonAllCategories.includes(preset.category));
+    assert.ok(preset.hint.trim().length > 15);
+    assert.match(preset.prompt, /(unchanged|preserving|preserve|keep)/i);
+    assert.ok(
+      typeof preset.recommendedCfg === 'number' && preset.recommendedCfg >= 3.5 && preset.recommendedCfg <= 7.0,
+      `Unexpected Qwen CFG for ${preset.id}: ${preset.recommendedCfg}`
+    );
+    assert.ok(
+      typeof preset.recommendedSteps === 'number' && preset.recommendedSteps >= 24,
+      `Unexpected Qwen steps for ${preset.id}: ${preset.recommendedSteps}`
+    );
+  }
+
+  for (const requiredId of [
+    'remove-watermark',
+    'upscale-resolution',
+    'extract-subject',
+    'alpha-cutout',
+    'replace-text',
+  ]) {
+    assert.ok(seen.has(requiredId), `Missing expected Qwen edit preset: ${requiredId}`);
+  }
+
+  assert.equal(filterQuickEditPresets('all').length, QUICK_EDIT_PRESETS.length);
+  assert.ok(filterQuickEditPresets('cleanup').some((p) => p.id === 'remove-watermark'));
+  assert.ok(filterQuickEditPresets('cleanup').some((p) => p.id === 'upscale-resolution'));
+  assert.ok(filterQuickEditPresets('cutout').some((p) => p.id === 'extract-subject'));
+  assert.ok(filterQuickEditPresets('relight').some((p) => p.id === 'replace-text'));
 });

@@ -7,6 +7,7 @@ export type ImageGenStyleCategory =
   | 'all'
   | 'cinema-photo'
   | 'illustration'
+  | 'digital-fantasy'
   | '3d-tactile'
   | 'print-graphic';
 
@@ -33,10 +34,11 @@ export const MAX_ACTIVE_IMAGE_STYLES = 3;
 
 export const IMAGE_GEN_STYLE_CATEGORIES: ImageGenStyleCategoryMeta[] = [
   { id: 'all', label: 'All' },
-  { id: 'cinema-photo', label: 'Cinema' },
+  { id: 'cinema-photo', label: 'Cinema & Photo' },
   { id: 'illustration', label: 'Illustration' },
+  { id: 'digital-fantasy', label: 'Sci-Fi & Concept' },
   { id: '3d-tactile', label: '3D Craft' },
-  { id: 'print-graphic', label: 'Print' },
+  { id: 'print-graphic', label: 'Print & Vector' },
 ];
 
 export const IMAGE_GEN_STYLE_INTENSITIES: Array<{
@@ -118,6 +120,70 @@ export const IMAGE_GEN_STYLES: ImageGenStylePreset[] = [
     ],
     negativeAdditions: ['ordinary green grass palette', 'muted sepia'],
   },
+  {
+    id: 'polaroid-instant',
+    name: 'Polaroid SX-70',
+    category: 'cinema-photo',
+    tagline: 'Creamy instant-film pastels & candid flash glow',
+    swatches: ['#F4ECE1', '#D4A373', '#4A5759'],
+    subtleLead: 'nostalgic instant-film color warmth',
+    boldLead: 'authentic vintage Polaroid SX-70 instant film photograph',
+    promptDescriptors: [
+      'Polaroid SX-70 instant film photography',
+      'creamy washed pastel highlights and lifted shadows',
+      'candid direct flash softness with gentle edge falloff',
+      'warm nostalgic analog memory aesthetic',
+    ],
+    negativeAdditions: ['clinical HDR', 'ultra crisp digital sharpness', 'cgi render'],
+  },
+  {
+    id: 'golden-hour-portrait',
+    name: 'Golden Hour 85mm',
+    category: 'cinema-photo',
+    tagline: 'Backlit amber rim light & creamy f/1.4 bokeh',
+    swatches: ['#F59E0B', '#B45309', '#3F2E21'],
+    subtleLead: 'warm golden hour sunlight glow',
+    boldLead: 'sun-drenched 85mm f/1.4 golden hour editorial photograph',
+    promptDescriptors: [
+      'shot on 85mm f/1.4 prime portrait lens',
+      'warm backlit golden hour sun rim lighting',
+      'creamy circular optical background bokeh',
+      'natural skin radiance and soft atmospheric haze',
+    ],
+    negativeAdditions: ['harsh overhead flash', 'cold fluorescent cast', 'flat lighting'],
+  },
+  {
+    id: 'bw-silver-gelatin',
+    name: 'Silver Gelatin B&W',
+    category: 'cinema-photo',
+    tagline: 'Leica monochrome contrast & deep Ilford silver tones',
+    swatches: ['#111111', '#6B7280', '#F3F4F6'],
+    subtleLead: 'classic monochrome tonal contrast',
+    boldLead: 'timeless Leica M Monochrom silver gelatin darkroom print',
+    promptDescriptors: [
+      'fine art black and white silver gelatin photography',
+      'Ilford HP5 tonal range with rich obsidian blacks and luminous silver whites',
+      'crisp street documentary micro-contrast',
+      'delicate natural darkroom film grain',
+    ],
+    negativeAdditions: ['color tint', 'neon hue', 'oversaturated sepia'],
+  },
+  {
+    id: 'macro-botanical',
+    name: 'Macro 100mm Studio',
+    category: 'cinema-photo',
+    tagline: 'Extreme microscopic surface texture & razor DOF',
+    swatches: ['#2D6A4F', '#95D5B2', '#1B4332'],
+    subtleLead: 'crisp close-up macro optical detail',
+    boldLead: 'ultra-sharp 100mm f/2.8 macro studio specimen photograph',
+    promptDescriptors: [
+      '100mm macro photography with razor-thin focal plane',
+      'microscopic surface water droplets, fine fibers, and crystalline texture',
+      'soft diffused studio ring illumination',
+      'silky smooth optical background falloff',
+    ],
+    negativeAdditions: ['wide angle distortion', 'blurry foreground subject', 'low-res smudge'],
+  },
 
   // ---------------- Illustration ----------------
   {
@@ -185,6 +251,168 @@ export const IMAGE_GEN_STYLES: ImageGenStylePreset[] = [
     ],
     negativeAdditions: ['soft painterly blur', 'photorealism', '3d shading'],
   },
+  {
+    id: 'cel-anime',
+    name: 'Modern Cel Anime',
+    category: 'illustration',
+    tagline: 'Crisp ink line art, luminous cel shading & sky bloom',
+    swatches: ['#2563EB', '#F43F5E', '#FEF08A'],
+    subtleLead: 'clean Japanese anime cel-shading cues',
+    boldLead: 'high-budget theatrical Japanese anime still with crisp cel shading',
+    promptDescriptors: [
+      'modern theatrical anime key visual illustration',
+      'crisp tapered ink line art and luminous two-tone cel shading',
+      'expressive rim-lit highlights and atmospheric sky bloom',
+      'dynamic cinematic framing',
+    ],
+    negativeAdditions: ['3d plastic skin', 'photorealistic lens', 'muddy oil smears'],
+  },
+  {
+    id: 'painterly-anime',
+    name: 'Painted Anime World',
+    category: 'illustration',
+    tagline: 'Nostalgic gouache skies, lush foliage & warm wonder',
+    swatches: ['#38BDF8', '#4ADE80', '#FDE68A'],
+    subtleLead: 'whimsical hand-painted anime background mood',
+    boldLead: 'nostalgic hand-painted storybook anime background in lush gouache',
+    promptDescriptors: [
+      'hand-painted gouache and watercolor anime background art',
+      'billowing sunlit cumulus clouds and lush verdant meadows',
+      'warm nostalgic golden afternoon illumination',
+      'delicate storybook foliage texture and gentle atmosphere',
+    ],
+    negativeAdditions: ['cyberpunk neon', 'dark gritty grime', '3d cgi render'],
+  },
+  {
+    id: 'charcoal-sketch',
+    name: 'Charcoal & Graphite',
+    category: 'illustration',
+    tagline: 'Expressive smudged shading & cross-hatched rag paper',
+    swatches: ['#1F2937', '#9CA3AF', '#F5F2EB'],
+    subtleLead: 'hand-drawn graphite sketch texture',
+    boldLead: 'expressive charcoal and graphite fine art study on textured paper',
+    promptDescriptors: [
+      'traditional charcoal and soft graphite pencil drawing',
+      'confident gestural linework and expressive cross-hatching',
+      'velvety smudged tonal shading on toothy cotton sketch paper',
+      'raw gallery atelier aesthetic',
+    ],
+    negativeAdditions: ['digital neon color', '3d render', 'glossy airbrush'],
+  },
+  {
+    id: 'pixel-art-16bit',
+    name: '16-Bit Pixel Art',
+    category: 'illustration',
+    tagline: 'Crisp pixel grid sprites & curated ordered dithering',
+    swatches: ['#4F46E5', '#EC4899', '#FBBF24'],
+    subtleLead: 'retro 16-bit pixel-art palette structure',
+    boldLead: 'hand-crafted 16-bit pixel art scene with crisp pixel clusters',
+    promptDescriptors: [
+      'authentic 16-bit pixel art illustration',
+      'razor-sharp unblurred pixel grid edges',
+      'hand-placed ordered Bayer dithering gradients',
+      'curated retro console color palette',
+    ],
+    negativeAdditions: ['anti-aliased blur', 'smooth vector curves', 'photorealism'],
+  },
+
+  // ---------------- Sci-Fi & Concept ----------------
+  {
+    id: 'cyberpunk-neon',
+    name: 'Cyberpunk Neon',
+    category: 'digital-fantasy',
+    tagline: 'Wet megacity asphalt, cyan/magenta holograms & mist',
+    swatches: ['#06B6D4', '#EC4899', '#0F172A'],
+    subtleLead: 'subtle cyberpunk neon reflections',
+    boldLead: 'drenched cyberpunk megacity concept frame lit by neon holograms',
+    promptDescriptors: [
+      'high-tech low-life cyberpunk urban concept art',
+      'rain-slicked asphalt reflecting cyan and magenta neon signage',
+      'volumetric street steam and layered holographic projections',
+      'intricate mechanical hardware details',
+    ],
+    negativeAdditions: ['pastel cottagecore', 'flat bright noon sky', 'watercolor paper'],
+  },
+  {
+    id: 'synthwave-vapor',
+    name: 'Synthwave Retro',
+    category: 'digital-fantasy',
+    tagline: '80s airbrushed chrome sunset, violet dusk & laser grid',
+    swatches: ['#A855F7', '#F97316', '#1E1B4B'],
+    subtleLead: 'retro 80s synthwave dusk color grading',
+    boldLead: '1980s airbrushed synthwave retrowave chrome horizon artwork',
+    promptDescriptors: [
+      'retro 1980s synthwave airbrushed cassette-cover aesthetic',
+      'glowing segmented amber sunset over perspective neon grid',
+      'specular brushed chrome reflections and deep ultraviolet twilight',
+      'analog VHS scanline warmth',
+    ],
+    negativeAdditions: ['medieval mud', 'desaturated gray', 'watercolor bleed'],
+  },
+  {
+    id: 'dark-fantasy-oil',
+    name: 'Dark Fantasy Concept',
+    category: 'digital-fantasy',
+    tagline: 'Mist-shrouded monoliths, torchlight & painterly dread',
+    swatches: ['#1C1917', '#78350F', '#94A3B8'],
+    subtleLead: 'moody gothic dark-fantasy atmosphere',
+    boldLead: 'epic dark fantasy digital matte painting shrouded in fog',
+    promptDescriptors: [
+      'museum-grade dark fantasy concept painting',
+      'colossal weathered stone architecture emerging from cold valley mist',
+      'warm amber torchlight or silver moonlight rim highlights',
+      'rich painterly atmospheric perspective',
+    ],
+    negativeAdditions: ['cute chibi toy', 'cheerful candy neon', 'flat vector'],
+  },
+  {
+    id: 'solarpunk-utopia',
+    name: 'Solarpunk Glass',
+    category: 'digital-fantasy',
+    tagline: 'Sunlit biomorphic timber, cascading water & botanicals',
+    swatches: ['#10B981', '#F59E0B', '#ECFDF5'],
+    subtleLead: 'sunlit eco-futurist architectural harmony',
+    boldLead: 'luminous solarpunk architectural concept illustration bathed in sunlight',
+    promptDescriptors: [
+      'optimistic solarpunk eco-architecture illustration',
+      'curving laminated timber, stained glass canopies, and hanging gardens',
+      'cascading terrace water features and clean solar filigree',
+      'bright crisp morning illumination',
+    ],
+    negativeAdditions: ['post-apocalyptic rust', 'bleak smog', 'grimy noir shadows'],
+  },
+  {
+    id: 'sci-fi-hard-surface',
+    name: 'Hard-Surface Sci-Fi',
+    category: 'digital-fantasy',
+    tagline: 'Aerospace hull plating, orbital rim light & matte realism',
+    swatches: ['#334155', '#E2E8F0', '#38BDF8'],
+    subtleLead: 'grounded aerospace hard-surface engineering details',
+    boldLead: 'cinematic hard-surface sci-fi production concept frame',
+    promptDescriptors: [
+      'grounded industrial hard-surface science fiction design',
+      'precision aerospace hull paneling, thermal tiles, and subtle micro-wear',
+      'crisp cold orbital starlight and atmospheric scale',
+      'film production matte-painting realism',
+    ],
+    negativeAdditions: ['fantasy magic sparkles', 'cartoon outline', 'blurry textures'],
+  },
+  {
+    id: 'dreamy-surrealism',
+    name: 'Surreal Collage',
+    category: 'digital-fantasy',
+    tagline: 'Impossible poetic scale, crisp dream logic & twilight',
+    swatches: ['#6366F1', '#F472B6', '#1E293B'],
+    subtleLead: 'poetic surrealist visual juxtaposition',
+    boldLead: 'fine-art magical surrealist composition with crisp hyperreal textures',
+    promptDescriptors: [
+      'poetic fine-art surrealism with impossible architectural scale',
+      'crisp photorealistic textures suspended in tranquil twilight clouds',
+      'unexpected symbolic reflections and serene dreamlike stillness',
+      'balanced gallery composition',
+    ],
+    negativeAdditions: ['chaotic clutter', 'sloppy anatomy', 'noisy jpeg smudge'],
+  },
 
   // ---------------- 3D & Tactile ----------------
   {
@@ -250,6 +478,54 @@ export const IMAGE_GEN_STYLES: ImageGenStylePreset[] = [
       'crisp tactile matte materials',
     ],
     negativeAdditions: ['fisheye perspective distortion', 'messy sketch'],
+  },
+  {
+    id: 'pixar-stylized-3d',
+    name: 'Stylized 3D Film',
+    category: '3d-tactile',
+    tagline: 'Subsurface skin warmth, rounded silhouettes & soft GI',
+    swatches: ['#FB7185', '#38BDF8', '#FEF3C7'],
+    subtleLead: 'warm stylized 3D animated film lighting',
+    boldLead: 'feature-quality stylized 3D animated film still with rich subsurface light',
+    promptDescriptors: [
+      'feature animation stylized 3D CGI film render',
+      'appealing rounded character silhouettes and expressive warm lighting',
+      'soft subsurface scattering and tactile woven fabric micro-groom',
+      'lush global illumination and shallow cinema lens focus',
+    ],
+    negativeAdditions: ['uncanny photoreal skin', 'flat 2d line art', 'harsh low-poly'],
+  },
+  {
+    id: 'low-poly-stylized',
+    name: 'Faceted Low-Poly',
+    category: '3d-tactile',
+    tagline: 'Crisp flat-shaded triangles & playful ambient occlusion',
+    swatches: ['#34D399', '#60A5FA', '#FBBF24'],
+    subtleLead: 'clean geometric low-poly facet cues',
+    boldLead: 'crisp flat-shaded stylized low-poly 3D geometric diorama',
+    promptDescriptors: [
+      'stylized low-poly 3D geometric art',
+      'distinct flat-shaded triangular facets with subtle bevel highlights',
+      'clean ambient occlusion shadows and vibrant harmonized matte colors',
+      'charming minimalist game-world clarity',
+    ],
+    negativeAdditions: ['photorealistic pores', 'messy painterly brush', 'film grain'],
+  },
+  {
+    id: 'origami-papercraft',
+    name: 'Layered Papercut',
+    category: '3d-tactile',
+    tagline: 'Die-cut cardstock strata & warm shadow-box depth',
+    swatches: ['#FDBA74', '#FB7185', '#FFFBEB'],
+    subtleLead: 'tactile layered cut-paper shadow depth',
+    boldLead: 'intricate multi-layered die-cut cardstock diorama in soft lightbox',
+    promptDescriptors: [
+      'hand-assembled layered papercut shadow-box art',
+      'crisp die-cut heavyweight cotton cardstock edges with real paper shadow gaps',
+      'warm backlit translucent parchment layers',
+      'subtle natural fibrous paper texture',
+    ],
+    negativeAdditions: ['glossy liquid chrome', 'photographic film grain', 'flat gradient'],
   },
 
   // ---------------- Print & Graphic ----------------
@@ -317,11 +593,56 @@ export const IMAGE_GEN_STYLES: ImageGenStylePreset[] = [
     ],
     negativeAdditions: ['plain concrete', 'desaturated gray', 'blurry edges'],
   },
+  {
+    id: 'minimalist-vector',
+    name: 'Flat Editorial Vector',
+    category: 'print-graphic',
+    tagline: 'Crisp Bauhaus geometry & bold flat color blocking',
+    swatches: ['#2563EB', '#F59E0B', '#F8FAFC'],
+    subtleLead: 'clean flat editorial vector geometry',
+    boldLead: 'crisp modern flat editorial vector illustration with geometric harmony',
+    promptDescriptors: [
+      'modern flat editorial vector illustration',
+      'clean Bezier geometric curves and disciplined flat color blocking',
+      'balanced mid-century Bauhaus negative space',
+      'sharp screen-print clarity without gradients',
+    ],
+    negativeAdditions: ['3d raytracing', 'muddy shading', 'photographic noise'],
+  },
+  {
+    id: 'vintage-linocut',
+    name: 'Botanical Linocut',
+    category: 'print-graphic',
+    tagline: 'Carved relief gouges & dense ink on deckle cream stock',
+    swatches: ['#18181B', '#7C2D12', '#F5EFE6'],
+    subtleLead: 'hand-carved linocut block-print texture',
+    boldLead: 'hand-carved relief linocut block print pressed on cream cotton paper',
+    promptDescriptors: [
+      'traditional hand-carved relief linocut block print',
+      'expressive chisel gouge marks and bold high-contrast black ink',
+      'tactile letterpress impression on warm deckle-edge paper',
+      'folk-art botanical ornament',
+    ],
+    negativeAdditions: ['smooth digital airbrush', 'neon glow', '3d subsurface'],
+  },
 ];
 
 const STYLE_BY_ID = new Map<string, ImageGenStylePreset>(
   IMAGE_GEN_STYLES.map((style) => [style.id, style])
 );
+
+export function filterImageGenStyles(
+  category: ImageGenStyleCategory,
+  searchQuery = ''
+): ImageGenStylePreset[] {
+  const q = searchQuery.trim().toLowerCase();
+  return IMAGE_GEN_STYLES.filter((style) => {
+    if (category !== 'all' && style.category !== category) return false;
+    if (!q) return true;
+    const haystack = `${style.name} ${style.tagline} ${style.id} ${style.promptDescriptors.join(' ')}`.toLowerCase();
+    return haystack.includes(q);
+  });
+}
 
 export function getImageGenStyleById(styleId: string): ImageGenStylePreset | undefined {
   return STYLE_BY_ID.get(styleId);
@@ -518,6 +839,27 @@ export const CURATED_SURPRISE_MIXES: SurprisePromptMix[] = [
     negativePrompt: 'blurry, distorted anatomy, flat murky ink, watermark',
     styleIds: ['luminous-porcelain', 'ukiyo-e-woodblock'],
     intensity: 'bold',
+  },
+  {
+    label: 'Neon Noodle Courier',
+    prompt: 'A cybernetic courier sheltering under a glowing vinyl awning while rain steams off puddles in narrow Tokyo',
+    negativePrompt: 'blurry, daylight, flat lighting, watermark',
+    styleIds: ['cyberpunk-neon', 'anamorphic-noir'],
+    intensity: 'bold',
+  },
+  {
+    label: 'Windmill Train Platform',
+    prompt: 'A tiny brass-trimmed rural train waiting beside wildflower hills under towering summer cumulus clouds',
+    negativePrompt: 'blurry, harsh neon, dark grime, watermark',
+    styleIds: ['painterly-anime', 'botanical-watercolor'],
+    intensity: 'bold',
+  },
+  {
+    label: 'Cozy Bakery Mascot',
+    prompt: 'A cheerful red panda baker dusting warm brioche loaves inside a sunlit stone oven bakery',
+    negativePrompt: 'blurry, uncanny valley, harsh monochrome, watermark',
+    styleIds: ['pixar-stylized-3d', 'golden-hour-portrait'],
+    intensity: 'balanced',
   },
 ];
 

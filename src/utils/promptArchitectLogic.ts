@@ -160,7 +160,7 @@ export function buildPromptDirectorUserPrompt(params: {
     );
   } else if (params.action === 'img2img-brief') {
     lines.push(
-      'Task: Inspect the attached reference image carefully and craft an Image-to-Image transformation/edit prompt that honors what is in the frame while elevating lighting, art direction, and requested edits.'
+      'Task: Inspect the attached reference image carefully and craft a precise Image-to-Image (Qwen-Image-Edit / Gemini Edit) work-order prompt: state the exact modification, how exposed background/details should be seamlessly reconstructed, and end with an explicit preservation lock (e.g. "Keep the unedited subject identity, lighting, and framing unchanged.").'
     );
   } else {
     lines.push(
@@ -219,9 +219,33 @@ function tryExtractJsonObject(text: string): Record<string, any> | null {
   return null;
 }
 
+const STYLE_KEYWORD_ALIASES: Array<{ id: string; keywords: string[] }> = [
+  { id: 'cyberpunk-neon', keywords: ['cyberpunk', 'cyber-neon', 'holographic', 'megacity'] },
+  { id: 'synthwave-vapor', keywords: ['synthwave', 'retrowave', 'vaporwave', '80s chrome'] },
+  { id: 'cel-anime', keywords: ['anime', 'manga', 'cel-shaded', 'cel shading'] },
+  { id: 'painterly-anime', keywords: ['ghibli', 'makoto', 'storybook anime', 'painted anime'] },
+  { id: 'pixar-stylized-3d', keywords: ['pixar', '3d animated', 'animated film', 'disney 3d'] },
+  { id: 'pixel-art-16bit', keywords: ['pixel art', '16-bit', '8-bit', 'retro sprite'] },
+  { id: 'polaroid-instant', keywords: ['polaroid', 'instant film', 'sx-70'] },
+  { id: 'bw-silver-gelatin', keywords: ['black and white', 'monochrome', 'silver gelatin', 'b&w', 'leica'] },
+  { id: 'golden-hour-portrait', keywords: ['golden hour', '85mm', 'bokeh portrait'] },
+  { id: 'charcoal-sketch', keywords: ['charcoal', 'graphite', 'pencil sketch', 'cross-hatching'] },
+  { id: 'dark-fantasy-oil', keywords: ['dark fantasy', 'gothic concept', 'eldritch'] },
+  { id: 'solarpunk-utopia', keywords: ['solarpunk', 'eco-architecture'] },
+  { id: 'low-poly-stylized', keywords: ['low poly', 'low-poly', 'faceted'] },
+  { id: 'origami-papercraft', keywords: ['origami', 'papercraft', 'papercut', 'cardstock'] },
+  { id: 'minimalist-vector', keywords: ['flat vector', 'minimalist vector', 'bauhaus'] },
+  { id: 'vintage-linocut', keywords: ['linocut', 'woodcut', 'block print'] },
+];
+
 export function matchStyleIdsFromText(text: string): string[] {
   const lower = text.toLowerCase();
   const matches: string[] = [];
+  const push = (id: string) => {
+    if (!VALID_STYLE_IDS.has(id) || matches.includes(id)) return;
+    matches.push(id);
+  };
+
   for (const style of IMAGE_GEN_STYLES) {
     const tokens = [
       style.id.replace(/-/g, ' '),
@@ -229,7 +253,14 @@ export function matchStyleIdsFromText(text: string): string[] {
       style.id.toLowerCase(),
     ];
     if (tokens.some((tok) => lower.includes(tok))) {
-      matches.push(style.id);
+      push(style.id);
+      if (matches.length >= 2) return matches;
+    }
+  }
+
+  for (const alias of STYLE_KEYWORD_ALIASES) {
+    if (alias.keywords.some((kw) => lower.includes(kw))) {
+      push(alias.id);
       if (matches.length >= 2) break;
     }
   }

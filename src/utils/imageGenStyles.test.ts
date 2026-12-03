@@ -4,6 +4,7 @@ import {
   composeStyledNegativePrompt,
   composeStyledPrompt,
   CURATED_SURPRISE_MIXES,
+  filterImageGenStyles,
   getImageGenStyleById,
   getSelectedStylePresets,
   IMAGE_GEN_STYLE_CATEGORIES,
@@ -19,6 +20,9 @@ test('style catalog covers all non-all categories with unique IDs and 3 color sw
     (c) => c.id
   );
 
+  assert.ok(IMAGE_GEN_STYLES.length >= 30, `Expected expanded catalog >= 30 styles, got ${IMAGE_GEN_STYLES.length}`);
+  assert.ok(nonAllCategories.includes('digital-fantasy'));
+
   for (const style of IMAGE_GEN_STYLES) {
     assert.equal(seenIds.has(style.id), false, `Duplicate style id: ${style.id}`);
     seenIds.add(style.id);
@@ -29,8 +33,22 @@ test('style catalog covers all non-all categories with unique IDs and 3 color sw
 
   for (const category of nonAllCategories) {
     const count = IMAGE_GEN_STYLES.filter((s) => s.category === category).length;
-    assert.ok(count >= 3, `Category ${category} should have at least 3 styles, got ${count}`);
+    assert.ok(count >= 4, `Category ${category} should have at least 4 styles, got ${count}`);
   }
+});
+
+test('filterImageGenStyles filters by category and search query across popular styles', () => {
+  assert.equal(filterImageGenStyles('all', '').length, IMAGE_GEN_STYLES.length);
+
+  const cyber = filterImageGenStyles('all', 'cyberpunk');
+  assert.ok(cyber.some((s) => s.id === 'cyberpunk-neon'));
+
+  const anime = filterImageGenStyles('illustration', 'anime');
+  assert.ok(anime.some((s) => s.id === 'cel-anime'));
+  assert.ok(anime.some((s) => s.id === 'painterly-anime'));
+
+  const sciFiOnly = filterImageGenStyles('digital-fantasy', 'watercolor');
+  assert.equal(sciFiOnly.length, 0);
 });
 
 test('toggleStyleSelection adds, removes, ignores unknown IDs, and caps FIFO at maxStyles', () => {

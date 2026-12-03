@@ -32,6 +32,7 @@ import {
   Palette,
   RefreshCw,
   RotateCcw,
+  Search,
   SlidersHorizontal,
   Sparkles,
   SplitSquareHorizontal,
@@ -80,12 +81,16 @@ import {
   DEFAULT_COMFY_AUTO_BIND,
   deleteComfyWorkflowPreset,
   detectComfyPipelineFromModel,
+  filterQuickEditPresets,
   inspectComfyWorkflow,
   loadCachedComfyCapabilities,
   loadSavedComfyWorkflows,
   pickBestClipForPipeline,
   pickBestVaeForPipeline,
+  QUICK_EDIT_CATEGORIES,
   QUICK_EDIT_PRESETS,
+  type QuickEditCategory,
+  type QuickEditPreset,
   resolveComfyModelAndLoader,
   saveComfyWorkflowPreset,
   type SavedComfyWorkflowPreset,
@@ -97,6 +102,7 @@ import {
 import {
   composeStyledNegativePrompt,
   composeStyledPrompt,
+  filterImageGenStyles,
   getSelectedStylePresets,
   IMAGE_GEN_STYLE_CATEGORIES,
   IMAGE_GEN_STYLE_INTENSITIES,
@@ -251,6 +257,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [selectedStyleIds, setSelectedStyleIds] = useState<string[]>([]);
   const [styleIntensity, setStyleIntensity] = useState<ImageGenStyleIntensity>('balanced');
   const [activeStyleCategory, setActiveStyleCategory] = useState<ImageGenStyleCategory>('all');
+  const [styleSearchQuery, setStyleSearchQuery] = useState<string>('');
+  const [quickEditCategory, setQuickEditCategory] = useState<QuickEditCategory>('all');
+  const [activeQuickEditId, setActiveQuickEditId] = useState<string | null>(null);
   const [width, setWidth] = useState<number>(1024);
   const [height, setHeight] = useState<number>(1024);
   const [steps, setSteps] = useState<number>(28);
@@ -705,10 +714,32 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const selectedStylePresets = getSelectedStylePresets(selectedStyleIds);
   const compiledPrompt = composeStyledPrompt(prompt, selectedStyleIds, styleIntensity);
   const compiledNegativePrompt = composeStyledNegativePrompt(negativePrompt, selectedStyleIds);
-  const visibleStylePresets =
-    activeStyleCategory === 'all'
-      ? IMAGE_GEN_STYLES
-      : IMAGE_GEN_STYLES.filter((style) => style.category === activeStyleCategory);
+  const visibleStylePresets = filterImageGenStyles(activeStyleCategory, styleSearchQuery);
+  const visibleQuickEditPresets = filterQuickEditPresets(quickEditCategory);
+  const activeQuickEditPreset =
+    QUICK_EDIT_PRESETS.find((preset) => preset.id === activeQuickEditId) ?? null;
+
+  const handleApplyQuickEditPreset = (preset: QuickEditPreset) => {
+    setPrompt(preset.prompt);
+    setActiveQuickEditId(preset.id);
+    if (preset.negativePrompt) {
+      setNegativePrompt(preset.negativePrompt);
+    }
+    if (!isOnlineBackend) {
+      if (typeof preset.recommendedCfg === 'number') {
+        setCfgScale(preset.recommendedCfg);
+      }
+      if (typeof preset.recommendedSteps === 'number') {
+        setSteps(preset.recommendedSteps);
+      }
+    }
+    setGenError(null);
+    const tuningSummary =
+      !isOnlineBackend && (preset.recommendedCfg || preset.recommendedSteps)
+        ? ` · CFG ${(preset.recommendedCfg ?? cfgScale).toFixed(1)}, ${preset.recommendedSteps ?? steps} steps`
+        : '';
+    onNotify?.(`Loaded "${preset.label}"${tuningSummary}`);
+  };
 
   const handleToggleStyle = (styleId: string) => {
     setSelectedStyleIds((prev) =>
@@ -2050,23 +2081,73 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 </button>
               )}
 
-              {/* 1-Click Quick Edit Intent Presets */}
-              <div className="space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  Quick Edit Presets
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {QUICK_EDIT_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setPrompt(preset.prompt)}
-                      className="px-2 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823] hover:border-blue-500/40 text-[11px] font-medium text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
+              {/* 1-Click Qwen 2.1 Quick Edit Presets */}
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    Qwen 2.1 Quick Edit Presets
+                  </span>
+                  {activeQuickEditPreset && !isOnlineBackend && (
+                    <span className="font-mono text-[10px] tabular-nums text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                      CFG {(activeQuickEditPreset.recommendedCfg ?? cfgScale).toFixed(1)} ·{' '}
+                      {activeQuickEditPreset.recommendedSteps ?? steps} steps
+                    </span>
+                  )}
                 </div>
+
+                <div
+                  role="tablist"
+                  aria-label="Quick Edit Categories"
+                  className="flex flex-wrap items-center gap-1"
+                >
+                  {QUICK_EDIT_CATEGORIES.map((category) => {
+                    const isSelected = quickEditCategory === category.id;
+                    return (
+                      <button
+                        key={category.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        onClick={() => setQuickEditCategory(category.id)}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          isSelected
+                            ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white border border-[#DCE1EB] dark:border-white/[0.12] shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                        }`}
+                      >
+                        {category.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap gap-1 max-h-[120px] overflow-y-auto pr-0.5">
+                  {visibleQuickEditPresets.map((preset) => {
+                    const isActive = activeQuickEditId === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        title={preset.hint}
+                        onClick={() => handleApplyQuickEditPreset(preset)}
+                        className={`px-2 py-1 rounded-md border text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                          isActive
+                            ? 'border-blue-600 bg-blue-600/10 text-[#0F141F] dark:text-white font-semibold'
+                            : 'border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823] hover:border-blue-500/40 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeQuickEditPreset && (
+                  <p className="text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                    {activeQuickEditPreset.hint}
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -2290,6 +2371,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {(styleSearchQuery.trim() || activeStyleCategory !== 'all') && (
+                  <span className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    {visibleStylePresets.length}/{IMAGE_GEN_STYLES.length}
+                  </span>
+                )}
                 {selectedStyleIds.length > 0 && (
                   <button
                     type="button"
@@ -2300,6 +2386,29 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </button>
                 )}
               </div>
+            </div>
+
+            {/* Style Search Filter */}
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={styleSearchQuery}
+                onChange={(e) => setStyleSearchQuery(e.target.value)}
+                aria-label="Filter prompt styles"
+                placeholder={`Search ${IMAGE_GEN_STYLES.length} styles (e.g. anime, cyberpunk, polaroid)...`}
+                className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] text-[#0F141F] dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+              {styleSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setStyleSearchQuery('')}
+                  aria-label="Clear style search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
             {/* Category Tabs */}
@@ -2331,48 +2440,66 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
             {/* Style Cards Grid */}
             <div className="grid grid-cols-2 gap-1.5 max-h-[244px] overflow-y-auto pr-0.5">
-              {visibleStylePresets.map((style) => {
-                const isSelected = selectedStyleIds.includes(style.id);
-                return (
-                  <button
-                    key={style.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => handleToggleStyle(style.id)}
-                    className={`p-2 rounded-lg border text-left transition-colors cursor-pointer space-y-1.5 ${
-                      isSelected
-                        ? 'border-blue-600 bg-blue-600/10 text-[#0F141F] dark:text-white'
-                        : 'border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823] text-[#0F141F] dark:text-slate-200 hover:border-slate-300 dark:hover:border-white/20'
-                    }`}
-                  >
-                    <div
-                      aria-hidden="true"
-                      className="grid grid-cols-3 h-1 w-full rounded-[2px] overflow-hidden gap-0.5"
+              {visibleStylePresets.length > 0 ? (
+                visibleStylePresets.map((style) => {
+                  const isSelected = selectedStyleIds.includes(style.id);
+                  return (
+                    <button
+                      key={style.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => handleToggleStyle(style.id)}
+                      className={`p-2 rounded-lg border text-left transition-colors cursor-pointer space-y-1.5 ${
+                        isSelected
+                          ? 'border-blue-600 bg-blue-600/10 text-[#0F141F] dark:text-white'
+                          : 'border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823] text-[#0F141F] dark:text-slate-200 hover:border-slate-300 dark:hover:border-white/20'
+                      }`}
                     >
-                      {style.swatches.map((hex) => (
-                        <span
-                          key={hex}
-                          className="h-full w-full"
-                          style={{ backgroundColor: hex }}
-                        />
-                      ))}
-                    </div>
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex items-center justify-between gap-1 min-w-0">
-                        <span className="text-[11px] font-semibold leading-tight truncate">
-                          {style.name}
-                        </span>
-                        {isSelected && (
-                          <CheckCircle2 className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
-                        )}
+                      <div
+                        aria-hidden="true"
+                        className="grid grid-cols-3 h-1 w-full rounded-[2px] overflow-hidden gap-0.5"
+                      >
+                        {style.swatches.map((hex) => (
+                          <span
+                            key={hex}
+                            className="h-full w-full"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
                       </div>
-                      <p className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 truncate">
-                        {style.tagline}
-                      </p>
-                    </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center justify-between gap-1 min-w-0">
+                          <span className="text-[11px] font-semibold leading-tight truncate">
+                            {style.name}
+                          </span>
+                          {isSelected && (
+                            <CheckCircle2 className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 truncate">
+                          {style.tagline}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="col-span-2 py-4 px-3 rounded-lg border border-dashed border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] text-center space-y-1.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    No styles match &ldquo;{styleSearchQuery.trim()}&rdquo;
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStyleSearchQuery('');
+                      setActiveStyleCategory('all');
+                    }}
+                    className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  >
+                    Reset style filters
                   </button>
-                );
-              })}
+                </div>
+              )}
             </div>
 
             {/* Intensity Control & Compiled Prompt Preview */}

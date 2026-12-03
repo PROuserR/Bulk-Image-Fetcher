@@ -118,3 +118,27 @@ test('isCreativePromptRequest distinguishes prompt writing requests from general
   assert.equal(isCreativePromptRequest('How do Prompt Styles work in AI Image Gen?'), false);
   assert.equal(isCreativePromptRequest('Give me a tour of the app'), false);
 });
+
+test('extractImagePromptFromChatMessage and img2img brief support expanded styles and Qwen 2.1 work-order cues', () => {
+  const synthReply = [
+    '**Prompt:** Rain-slicked street racer drifting under cyberpunk neon signage and polaroid flash glow',
+    '**Negative Prompt:** daylight, blurry',
+  ].join('\n');
+  const parsed = extractImagePromptFromChatMessage(synthReply);
+  assert.ok(parsed.styleIds.includes('cyberpunk-neon'));
+  assert.ok(parsed.styleIds.includes('polaroid-instant'));
+
+  const animeReply = '**Prompt:** Ghibli hand-painted anime meadow with towering summer cumulus clouds';
+  const animeParsed = extractImagePromptFromChatMessage(animeReply);
+  assert.ok(animeParsed.styleIds.includes('painterly-anime'));
+
+  const qwenEditBrief = buildPromptDirectorUserPrompt({
+    action: 'img2img-brief',
+    seedPrompt: 'remove the watermark',
+    mode: 'img2img',
+    hasReferenceImage: true,
+    targetBackendLabel: 'ComfyUI · qwen_image_edit_2.1',
+  });
+  assert.match(qwenEditBrief, /Qwen-Image-Edit/i);
+  assert.match(qwenEditBrief, /preservation lock/i);
+});

@@ -78,10 +78,17 @@ export interface SavedComfyWorkflowPreset {
   updatedAt: number;
 }
 
+export type QuickEditCategory = 'all' | 'cleanup' | 'cutout' | 'relight';
+
 export interface QuickEditPreset {
   id: string;
   label: string;
+  category: Exclude<QuickEditCategory, 'all'>;
+  hint: string;
   prompt: string;
+  negativePrompt?: string;
+  recommendedCfg?: number;
+  recommendedSteps?: number;
 }
 
 export const SAVED_COMFY_WORKFLOWS_KEY = 'uip_saved_comfy_workflows_v1';
@@ -139,38 +146,185 @@ export const COMFY_PIPELINE_OPTIONS: Array<{
   },
 ];
 
+export const QUICK_EDIT_CATEGORIES: Array<{ id: QuickEditCategory; label: string }> = [
+  { id: 'all', label: 'All Edits' },
+  { id: 'cleanup', label: 'Cleanup & Restore' },
+  { id: 'cutout', label: 'Subject & BG' },
+  { id: 'relight', label: 'Relight & Swap' },
+];
+
 export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
+  // ---------------- Cleanup & Restore (Qwen 2.1 Work-Order Structure) ----------------
   {
-    id: 'relight-golden',
-    label: 'Golden Hour Relight',
+    id: 'remove-watermark',
+    label: 'Remove Watermark',
+    category: 'cleanup',
+    hint: 'Surgically erases corner logos, text stamps, and watermarks while reconstructing background texture.',
     prompt:
-      'Relight the scene with warm golden hour sunlight from the side, natural soft shadows, preserve subject identity and framing.',
+      'Remove all text watermarks, corner logos, and semi-transparent watermark overlays from the image. Seamlessly reconstruct the underlying background texture, surface grain, and lighting where the watermark was located. Keep the subject identity, composition, and everything else strictly unchanged.',
+    negativePrompt: 'watermark, text stamp, logo, blurry patch, smeared smudge',
+    recommendedCfg: 6.0,
+    recommendedSteps: 36,
+  },
+  {
+    id: 'upscale-resolution',
+    label: 'Upscale & Sharpen',
+    category: 'cleanup',
+    hint: 'Increases perceived resolution and refines micro-textures without altering identity or layout.',
+    prompt:
+      'Increase image clarity and refine high-frequency micro-details across skin, eyes, hair strands, fabric weaves, and architectural edges. Eliminate blur, compression blocks, and noise while strictly preserving the original composition, color balance, and facial identity with zero structural alterations.',
+    negativePrompt: 'blurry, low-res, JPEG artifacts, plastic skin, altered face',
+    recommendedCfg: 5.5,
+    recommendedSteps: 40,
+  },
+  {
+    id: 'remove-object',
+    label: 'Remove Clutter',
+    category: 'cleanup',
+    hint: 'Removes distracting background passersby, cables, or clutter and inpaints seamless surroundings.',
+    prompt:
+      'Remove unwanted background people, stray power lines, and distracting clutter objects from the frame. Seamlessly reconstruct the clean background geometry, lighting, and surface textures behind them. Keep the main subject and foreground framing completely unchanged.',
+    negativePrompt: 'ghosting, distorted background, smear, leftover shadow',
+    recommendedCfg: 5.5,
+    recommendedSteps: 32,
+  },
+  {
+    id: 'restore-old-photo',
+    label: 'Restore Old Photo',
+    category: 'cleanup',
+    hint: 'Repairs scratches, creases, stains, and faded focus on vintage prints.',
+    prompt:
+      'Restore this damaged vintage photograph by removing all scratches, dust specks, fold creases, and water stains. Recover natural crisp facial features and realistic tonal depth while keeping the subject identity, pose, and period composition strictly unchanged.',
+    negativePrompt: 'scratches, creases, faded haze, plastic AI smoothing',
+    recommendedCfg: 5.5,
+    recommendedSteps: 36,
+  },
+  {
+    id: 'remove-glare',
+    label: 'Remove Glare',
+    category: 'cleanup',
+    hint: 'Eliminates harsh glass reflections, specular hotspots, and lens haze.',
+    prompt:
+      'Remove harsh glass glare, specular flash hotspots, and window reflections across the image while recovering crisp natural details underneath. Keep natural colors, contrast, and scene structure strictly unchanged.',
+    negativePrompt: 'blown highlights, lens flare, hazy wash',
+    recommendedCfg: 5.5,
+    recommendedSteps: 32,
+  },
+  {
+    id: 'colorize-photo',
+    label: 'Colorize B&W',
+    category: 'cleanup',
+    hint: 'Adds true-to-life natural color to monochrome photographs while keeping grain and lighting.',
+    prompt:
+      'Colorize this black-and-white photograph with realistic, natural skin tones, authentic fabric hues, foliage, and balanced ambient daylight. Preserve original film grain, shadows, highlights, and every structural detail completely unchanged.',
+    negativePrompt: 'washed out sepia, oversaturated neon, blotchy color bleed',
+    recommendedCfg: 5.0,
+    recommendedSteps: 32,
+  },
+
+  // ---------------- Subject & Background Isolation ----------------
+  {
+    id: 'extract-subject',
+    label: 'Extract Main Subject',
+    category: 'cutout',
+    hint: 'Isolates the primary subject cleanly on pure solid white with crisp hair and edge preservation.',
+    prompt:
+      'Isolate the main foreground subject cleanly from the background and place it on a pure solid seamless white studio background, preserving fine edge details such as stray hair and fabric contours. Keep the subject appearance, lighting, and proportions completely unchanged.',
+    negativePrompt: 'background clutter, jagged cutout halo, altered pose',
+    recommendedCfg: 6.0,
+    recommendedSteps: 32,
+  },
+  {
+    id: 'alpha-cutout',
+    label: 'Transparent Cutout',
+    category: 'cutout',
+    hint: 'Qwen 2.1 alpha-ready subject isolation removing background and cast shadows cleanly.',
+    prompt:
+      'Extract only the primary subject onto an isolated clean transparent-ready backdrop (alpha cutout style) with razor-sharp edge separation and intact fine hair detail. Remove the entire original environment and cast background shadows while keeping the subject strictly unchanged.',
+    negativePrompt: 'drop shadow, patterned backdrop, edge fringing',
+    recommendedCfg: 6.0,
+    recommendedSteps: 32,
   },
   {
     id: 'clean-backdrop',
     label: 'Clean Studio Backdrop',
+    category: 'cutout',
+    hint: 'Places the subject in front of a seamless soft-lit studio sweep with grounded shadow.',
     prompt:
-      'Place the main subject against a clean seamless neutral studio backdrop with soft rim lighting, keep subject completely unchanged.',
+      'Place the main subject against a clean seamless neutral studio cyclorama backdrop with soft directional rim lighting and a subtle grounded contact shadow. Keep the subject identity, clothing, and pose completely unchanged.',
+    negativePrompt: 'cluttered background, harsh cutout border',
+    recommendedCfg: 5.0,
+    recommendedSteps: 30,
   },
   {
-    id: 'sharpen-restore',
-    label: 'Restore & Enhance Detail',
+    id: 'shallow-bokeh',
+    label: 'DSLR f/1.4 Bokeh',
+    category: 'cutout',
+    hint: 'Keeps the subject tack-sharp and melts the background into smooth optical lens blur.',
     prompt:
-      'Enhance fine textures, crisp micro-contrast, natural skin and fabric detail, remove compression artifacts while staying faithful to the original image.',
+      'Keep the main foreground subject tack-sharp and transform the background into smooth optical 85mm f/1.4 shallow depth-of-field lens bokeh with gentle circular highlights. Keep subject identity, colors, and composition strictly unchanged.',
+    negativePrompt: 'blurry foreground subject, artificial halo',
+    recommendedCfg: 5.0,
+    recommendedSteps: 28,
   },
+
+  // ---------------- Relight, Text & Wardrobe Transform ----------------
   {
-    id: 'cinematic-grade',
-    label: 'Cinematic Film Still',
+    id: 'relight-golden',
+    label: 'Golden Hour Relight',
+    category: 'relight',
+    hint: 'Bathes the scene in warm golden hour sunlight while locking subject pose and framing.',
     prompt:
-      'Transform lighting and atmosphere into a moody 35mm cinema still with rich shadow roll-off and subtle halation, maintain exact composition.',
+      'Relight the scene with warm golden hour sunlight entering from the side, casting natural soft shadows and amber rim highlights. Keep the subject identity, expression, clothing, and camera framing completely unchanged.',
+    recommendedCfg: 4.0,
+    recommendedSteps: 28,
   },
   {
     id: 'night-neon',
-    label: 'Night Neon Atmosphere',
+    label: 'Night Neon Scene',
+    category: 'relight',
+    hint: 'Shifts ambience to evening rain-lit neon cyan and amber reflections.',
     prompt:
-      'Convert the environment to an atmospheric night scene illuminated by soft cyan and amber reflections, preserve the subject pose and details.',
+      'Convert the environment lighting into an atmospheric night scene illuminated by soft cyan and warm amber practical neon reflections. Preserve the subject pose, facial identity, and key structural details strictly unchanged.',
+    recommendedCfg: 4.0,
+    recommendedSteps: 28,
+  },
+  {
+    id: 'cinematic-grade',
+    label: '35mm Film Look',
+    category: 'relight',
+    hint: 'Applies moody 35mm cinema shadow roll-off and rich filmic contrast.',
+    prompt:
+      'Transform the lighting and tonal atmosphere into a moody 35mm cinema still with deep shadow roll-off, warm highlights, and fine organic grain. Maintain the exact subject identity and composition unchanged.',
+    recommendedCfg: 4.0,
+    recommendedSteps: 28,
+  },
+  {
+    id: 'replace-text',
+    label: 'Edit / Replace Text',
+    category: 'relight',
+    hint: 'Bilingual typography swap matching original surface texture and 3D perspective.',
+    prompt:
+      "Replace the visible text '[OLD TEXT]' with '[NEW TEXT]', matching the exact original font style, color, material texture, and perspective alignment. Keep the rest of the image strictly unchanged.",
+    recommendedCfg: 6.0,
+    recommendedSteps: 36,
+  },
+  {
+    id: 'swap-outfit',
+    label: 'Swap Outfit',
+    category: 'relight',
+    hint: 'Changes attire cleanly while locking face, hair, posture, and background.',
+    prompt:
+      'Change the subject clothing into a tailored charcoal wool blazer over a crisp white shirt that drapes naturally to their pose and ambient lighting. Keep face, hair, hands, body pose, and background completely unchanged.',
+    recommendedCfg: 5.0,
+    recommendedSteps: 36,
   },
 ];
+
+export function filterQuickEditPresets(category: QuickEditCategory): QuickEditPreset[] {
+  if (category === 'all') return QUICK_EDIT_PRESETS;
+  return QUICK_EDIT_PRESETS.filter((preset) => preset.category === category);
+}
 
 function extractStringOptions(nodeInfo: any, fieldName: string): string[] {
   const options = nodeInfo?.input?.required?.[fieldName]?.[0];
