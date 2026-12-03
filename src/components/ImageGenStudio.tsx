@@ -78,6 +78,7 @@ import {
   STARTER_IMAGE_PROMPTS,
 } from '../utils/localImageGenConfig';
 import {
+  buildQuickEditPresetPromptUpdate,
   COMFY_PIPELINE_OPTIONS,
   type ComfyAutoBindOptions,
   type ComfyPipelinePreset,
@@ -971,25 +972,14 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     QUICK_EDIT_PRESETS.find((preset) => preset.id === activeQuickEditId) ?? null;
 
   const handleApplyQuickEditPreset = (preset: QuickEditPreset) => {
-    setPrompt(preset.prompt);
+    const update = buildQuickEditPresetPromptUpdate(preset);
+    setPrompt(update.prompt);
     setActiveQuickEditId(preset.id);
-    if (preset.negativePrompt) {
-      setNegativePrompt(preset.negativePrompt);
-    }
-    if (!isOnlineBackend) {
-      if (typeof preset.recommendedCfg === 'number') {
-        setCfgScale(preset.recommendedCfg);
-      }
-      if (typeof preset.recommendedSteps === 'number') {
-        setSteps(preset.recommendedSteps);
-      }
+    if (update.negativePrompt) {
+      setNegativePrompt(update.negativePrompt);
     }
     setGenError(null);
-    const tuningSummary =
-      !isOnlineBackend && (preset.recommendedCfg || preset.recommendedSteps)
-        ? ` · CFG ${(preset.recommendedCfg ?? cfgScale).toFixed(1)}, ${preset.recommendedSteps ?? steps} steps`
-        : '';
-    onNotify?.(`Loaded "${preset.label}"${tuningSummary}`);
+    onNotify?.(`Loaded "${preset.label}"`);
   };
 
   const handleToggleStyle = (styleId: string) => {
@@ -3021,12 +3011,6 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
                     Qwen 2.1 Quick Edit Presets
                   </span>
-                  {activeQuickEditPreset && !isOnlineBackend && (
-                    <span className="font-mono text-[10px] tabular-nums text-blue-600 dark:text-blue-400 whitespace-nowrap">
-                      CFG {(activeQuickEditPreset.recommendedCfg ?? cfgScale).toFixed(1)} ·{' '}
-                      {activeQuickEditPreset.recommendedSteps ?? steps} steps
-                    </span>
-                  )}
                 </div>
 
                 <div

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildQuickEditPresetPromptUpdate,
   buildSmartComfyGraph,
   computeMatchedAspectDimensions,
   deleteComfyWorkflowPreset,
@@ -479,7 +480,7 @@ test('formatComfyErrorResponse extracts complete node_errors without dropping de
   assert.match(formatted, /qwen_missing\.safetensors/);
 });
 
-test('QUICK_EDIT_PRESETS provide categorized Qwen 2.1 work-order edits with preservation clauses and tuning', () => {
+test('QUICK_EDIT_PRESETS provide categorized Qwen 2.1 prompt edits without overriding CFG or steps', () => {
   assert.ok(QUICK_EDIT_PRESETS.length >= 14);
   const seen = new Set<string>();
   const nonAllCategories = QUICK_EDIT_CATEGORIES.filter((c) => c.id !== 'all').map((c) => c.id);
@@ -490,14 +491,13 @@ test('QUICK_EDIT_PRESETS provide categorized Qwen 2.1 work-order edits with pres
     assert.ok(nonAllCategories.includes(preset.category));
     assert.ok(preset.hint.trim().length > 15);
     assert.match(preset.prompt, /(unchanged|preserving|preserve|keep)/i);
-    assert.ok(
-      typeof preset.recommendedCfg === 'number' && preset.recommendedCfg >= 3.5 && preset.recommendedCfg <= 7.0,
-      `Unexpected Qwen CFG for ${preset.id}: ${preset.recommendedCfg}`
-    );
-    assert.ok(
-      typeof preset.recommendedSteps === 'number' && preset.recommendedSteps >= 24,
-      `Unexpected Qwen steps for ${preset.id}: ${preset.recommendedSteps}`
-    );
+    assert.equal('recommendedCfg' in preset, false, `Preset ${preset.id} must not override CFG`);
+    assert.equal('recommendedSteps' in preset, false, `Preset ${preset.id} must not override steps`);
+
+    const update = buildQuickEditPresetPromptUpdate(preset);
+    assert.equal(update.prompt, preset.prompt);
+    assert.equal('cfgScale' in update, false);
+    assert.equal('steps' in update, false);
   }
 
   for (const requiredId of [

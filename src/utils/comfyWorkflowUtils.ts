@@ -87,8 +87,6 @@ export interface QuickEditPreset {
   hint: string;
   prompt: string;
   negativePrompt?: string;
-  recommendedCfg?: number;
-  recommendedSteps?: number;
 }
 
 export const SAVED_COMFY_WORKFLOWS_KEY = 'uip_saved_comfy_workflows_v1';
@@ -163,8 +161,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       'Remove all text watermarks, corner logos, and semi-transparent watermark overlays from the image. Seamlessly reconstruct the underlying background texture, surface grain, and lighting where the watermark was located. Keep the subject identity, composition, and everything else strictly unchanged.',
     negativePrompt: 'watermark, text stamp, logo, blurry patch, smeared smudge',
-    recommendedCfg: 6.0,
-    recommendedSteps: 36,
   },
   {
     id: 'upscale-resolution',
@@ -174,8 +170,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       'Increase image clarity and refine high-frequency micro-details across skin, eyes, hair strands, fabric weaves, and architectural edges. Eliminate blur, compression blocks, and noise while strictly preserving the original composition, color balance, and facial identity with zero structural alterations.',
     negativePrompt: 'blurry, low-res, JPEG artifacts, plastic skin, altered face',
-    recommendedCfg: 5.5,
-    recommendedSteps: 40,
   },
   {
     id: 'remove-object',
@@ -185,8 +179,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       'Remove unwanted background people, stray power lines, and distracting clutter objects from the frame. Seamlessly reconstruct the clean background geometry, lighting, and surface textures behind them. Keep the main subject and foreground framing completely unchanged.',
     negativePrompt: 'ghosting, distorted background, smear, leftover shadow',
-    recommendedCfg: 5.5,
-    recommendedSteps: 32,
   },
   {
     id: 'restore-old-photo',
@@ -196,8 +188,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       'Restore this damaged vintage photograph by removing all scratches, dust specks, fold creases, and water stains. Recover natural crisp facial features and realistic tonal depth while keeping the subject identity, pose, and period composition strictly unchanged.',
     negativePrompt: 'scratches, creases, faded haze, plastic AI smoothing',
-    recommendedCfg: 5.5,
-    recommendedSteps: 36,
   },
   {
     id: 'remove-glare',
@@ -207,8 +197,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       'Remove harsh glass glare, specular flash hotspots, and window reflections across the image while recovering crisp natural details underneath. Keep natural colors, contrast, and scene structure strictly unchanged.',
     negativePrompt: 'blown highlights, lens flare, hazy wash',
-    recommendedCfg: 5.5,
-    recommendedSteps: 32,
   },
   {
     id: 'colorize-photo',
@@ -218,8 +206,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       'Colorize this black-and-white photograph with realistic, natural skin tones, authentic fabric hues, foliage, and balanced ambient daylight. Preserve original film grain, shadows, highlights, and every structural detail completely unchanged.',
     negativePrompt: 'washed out sepia, oversaturated neon, blotchy color bleed',
-    recommendedCfg: 5.0,
-    recommendedSteps: 32,
   },
 
   // ---------------- Subject & Background Isolation ----------------
@@ -231,8 +217,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       'Isolate the main foreground subject cleanly from the background and place it on a pure solid seamless white studio background, preserving fine edge details such as stray hair and fabric contours. Keep the subject appearance, lighting, and proportions completely unchanged.',
     negativePrompt: 'background clutter, jagged cutout halo, altered pose',
-    recommendedCfg: 6.0,
-    recommendedSteps: 32,
   },
   {
     id: 'alpha-cutout',
@@ -242,8 +226,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       'Extract only the primary subject onto an isolated clean transparent-ready backdrop (alpha cutout style) with razor-sharp edge separation and intact fine hair detail. Remove the entire original environment and cast background shadows while keeping the subject strictly unchanged.',
     negativePrompt: 'drop shadow, patterned backdrop, edge fringing',
-    recommendedCfg: 6.0,
-    recommendedSteps: 32,
   },
   {
     id: 'clean-backdrop',
@@ -253,8 +235,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       'Place the main subject against a clean seamless neutral studio cyclorama backdrop with soft directional rim lighting and a subtle grounded contact shadow. Keep the subject identity, clothing, and pose completely unchanged.',
     negativePrompt: 'cluttered background, harsh cutout border',
-    recommendedCfg: 5.0,
-    recommendedSteps: 30,
   },
   {
     id: 'shallow-bokeh',
@@ -264,8 +244,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       'Keep the main foreground subject tack-sharp and transform the background into smooth optical 85mm f/1.4 shallow depth-of-field lens bokeh with gentle circular highlights. Keep subject identity, colors, and composition strictly unchanged.',
     negativePrompt: 'blurry foreground subject, artificial halo',
-    recommendedCfg: 5.0,
-    recommendedSteps: 28,
   },
 
   // ---------------- Relight, Text & Wardrobe Transform ----------------
@@ -276,8 +254,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     hint: 'Bathes the scene in warm golden hour sunlight while locking subject pose and framing.',
     prompt:
       'Relight the scene with warm golden hour sunlight entering from the side, casting natural soft shadows and amber rim highlights. Keep the subject identity, expression, clothing, and camera framing completely unchanged.',
-    recommendedCfg: 4.0,
-    recommendedSteps: 28,
   },
   {
     id: 'night-neon',
@@ -286,8 +262,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     hint: 'Shifts ambience to evening rain-lit neon cyan and amber reflections.',
     prompt:
       'Convert the environment lighting into an atmospheric night scene illuminated by soft cyan and warm amber practical neon reflections. Preserve the subject pose, facial identity, and key structural details strictly unchanged.',
-    recommendedCfg: 4.0,
-    recommendedSteps: 28,
   },
   {
     id: 'cinematic-grade',
@@ -296,8 +270,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     hint: 'Applies moody 35mm cinema shadow roll-off and rich filmic contrast.',
     prompt:
       'Transform the lighting and tonal atmosphere into a moody 35mm cinema still with deep shadow roll-off, warm highlights, and fine organic grain. Maintain the exact subject identity and composition unchanged.',
-    recommendedCfg: 4.0,
-    recommendedSteps: 28,
   },
   {
     id: 'replace-text',
@@ -306,8 +278,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     hint: 'Bilingual typography swap matching original surface texture and 3D perspective.',
     prompt:
       "Replace the visible text '[OLD TEXT]' with '[NEW TEXT]', matching the exact original font style, color, material texture, and perspective alignment. Keep the rest of the image strictly unchanged.",
-    recommendedCfg: 6.0,
-    recommendedSteps: 36,
   },
   {
     id: 'swap-outfit',
@@ -316,8 +286,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     hint: 'Changes attire cleanly while locking face, hair, posture, and background.',
     prompt:
       'Change the subject clothing into a tailored charcoal wool blazer over a crisp white shirt that drapes naturally to their pose and ambient lighting. Keep face, hair, hands, body pose, and background completely unchanged.',
-    recommendedCfg: 5.0,
-    recommendedSteps: 36,
   },
   {
     id: 'swap-outfit-shoes-refs',
@@ -327,8 +295,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       "Dress the person from image 1 in the complete outfit shown in image 2 and the shoes shown in image 3, fitting garment drape, seams, and footwear perspective naturally to their body pose and ground contact. Keep the person's face, hair, skin tone, hands, body proportions, lighting, and background from image 1 strictly unchanged.",
     negativePrompt: 'mismatched shoes, distorted hands, altered face, floating footwear, blurry fabric',
-    recommendedCfg: 5.0,
-    recommendedSteps: 36,
   },
   {
     id: 'swap-outfit-ref',
@@ -338,8 +304,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       "Dress the person from image 1 in the outfit shown in image 2, matching natural fabric folds, collar fit, and scene lighting to their exact posture. Keep the subject's face, hair, hands, shoes, and original background from image 1 strictly unchanged.",
     negativePrompt: 'altered face, changed background, smeared clothing texture, extra fingers',
-    recommendedCfg: 5.0,
-    recommendedSteps: 36,
   },
   {
     id: 'swap-shoes-ref',
@@ -349,8 +313,6 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       "Replace the shoes worn by the person in image 1 with the exact footwear design, material, and color shown in image 2, aligned naturally to their feet, ankle angle, and floor shadow. Keep the person's face, outfit, pose, and background from image 1 strictly unchanged.",
     negativePrompt: 'deformed feet, floating shoes, altered trousers or face, mismatched scale',
-    recommendedCfg: 5.5,
-    recommendedSteps: 36,
   },
   {
     id: 'swap-product-bg-refs',
@@ -360,14 +322,22 @@ export const QUICK_EDIT_PRESETS: QuickEditPreset[] = [
     prompt:
       "Place the main subject from image 1 naturally into the environment of image 2, matching directional shadows, color temperature, and scale to the new surroundings. Keep the subject's identity, wardrobe, and fine details from image 1 strictly unchanged.",
     negativePrompt: 'pasted sticker border, mismatched shadow direction, edge halo',
-    recommendedCfg: 5.0,
-    recommendedSteps: 32,
   },
 ];
 
 export function filterQuickEditPresets(category: QuickEditCategory): QuickEditPreset[] {
   if (category === 'all') return QUICK_EDIT_PRESETS;
   return QUICK_EDIT_PRESETS.filter((preset) => preset.category === category);
+}
+
+export function buildQuickEditPresetPromptUpdate(preset: QuickEditPreset): {
+  prompt: string;
+  negativePrompt?: string;
+} {
+  return {
+    prompt: preset.prompt,
+    ...(preset.negativePrompt ? { negativePrompt: preset.negativePrompt } : {}),
+  };
 }
 
 function extractStringOptions(nodeInfo: any, fieldName: string): string[] {
