@@ -16,6 +16,12 @@ import {
   extractGettyDetailFromHtml,
   extractGettyImagesFromHtml,
 } from './gettyExtractor.ts';
+import {
+  extractPicazorDetailFromHtml,
+  extractPicazorImagesFromHtml,
+  isPicazorDetailUrl,
+  isPicazorGeoBlockedHtml,
+} from './picazorExtractor.ts';
 
 export interface ExtractionResult {
   url: string;
@@ -64,6 +70,11 @@ export function extractImagesFromHtml(html: string, pageUrl: string): Extraction
   const gettyResult = extractGettyImagesFromHtml(html, pageUrl);
   if (gettyResult && gettyResult.images.length > 0) {
     return gettyResult;
+  }
+
+  const picazorResult = extractPicazorImagesFromHtml(html, pageUrl);
+  if (picazorResult && picazorResult.images.length > 0) {
+    return picazorResult;
   }
 
   const $ = cheerio.load(html);
@@ -608,7 +619,8 @@ export function extractGalleryMapFromDetailPage(
     !html ||
     html.includes('uk_ban_ifap') ||
     html.includes('UK banned') ||
-    html.includes('crime-and-policing')
+    html.includes('crime-and-policing') ||
+    isPicazorGeoBlockedHtml(html, pageUrl)
   ) {
     return galleryMap;
   }
@@ -746,7 +758,8 @@ export function extractBestImageFromDetailPage(
     !html ||
     html.includes('uk_ban_ifap') ||
     html.includes('UK banned') ||
-    html.includes('crime-and-policing')
+    html.includes('crime-and-policing') ||
+    isPicazorGeoBlockedHtml(html, pageUrl)
   ) {
     return null;
   }
@@ -757,6 +770,16 @@ export function extractBestImageFromDetailPage(
       width: gettyDetail.width,
       height: gettyDetail.height,
       method: gettyDetail.method,
+    };
+  }
+
+  const picazorDetail = extractPicazorDetailFromHtml(html, pageUrl);
+  if (picazorDetail) {
+    return {
+      url: picazorDetail.url,
+      width: picazorDetail.width,
+      height: picazorDetail.height,
+      method: picazorDetail.method,
     };
   }
 
@@ -1167,8 +1190,13 @@ export function parsePreviewUrlsOrManifest(
     let unshrunkCount = 0;
 
     lines.forEach((rawUrl, idx) => {
-      const isPhotoPage = /imagefap\.com\/photo\/([0-9]+)/i.test(rawUrl);
-      const photoIdFromUrl = (rawUrl.match(/\/(?:photo\/)?([0-9]{6,14})(?:\/|\.(?:jpg|jpeg|png|webp|avif))/i) || [])[1];
+      const isPhotoPage =
+        /imagefap\.com\/photo\/([0-9]+)/i.test(rawUrl) || isPicazorDetailUrl(rawUrl);
+      const photoIdFromUrl = (
+        rawUrl.match(/\/([0-9]{4,14})\.(?:jpg|jpeg|png|webp|avif)(?:$|\?)/i) ||
+        rawUrl.match(/\/photo\/([0-9]{1,14})(?:\/|$|\?)/i) ||
+        []
+      )[1];
       const unshrink = unshrinkImageUrl(rawUrl);
       const isIfapThumb =
         /imagefap\.com/i.test(rawUrl) && /\/(thumb|mini|frame-thumb)\//i.test(rawUrl);

@@ -12,6 +12,12 @@ import {
   parseRetryAfterMs,
   validateBinaryImageBytes,
 } from '../utils/downloadIntegrity.ts';
+import {
+  isPicazorGeoBlockedHtml,
+  isPicazorUrl,
+  buildPicazorPhotonFallbackUrl,
+} from '../utils/picazorExtractor.ts';
+import { isPrivateOrLinkLocalHostname } from '../utils/customLlmConfig.ts';
 
 export const DEFAULT_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
@@ -50,10 +56,24 @@ export function buildRelayTarget(targetUrl: string, relayUrl?: string): string {
 }
 
 /**
- * Detects UK geo-blocking interstitial responses from ImageFap.
+ * Validates that an external fetch target uses http(s) and does not point to loopback, private, or metadata IPs.
+ */
+export function isSafePublicExternalUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    return !isPrivateOrLinkLocalHostname(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Detects UK geo-blocking interstitial responses from ImageFap or Picazor.
  */
 export function isGeoBlockedHtml(html: string, responseUrl?: string): boolean {
   if (!html && !responseUrl) return false;
+  if (isPicazorGeoBlockedHtml(html, responseUrl)) return true;
   return (
     (responseUrl || '').includes('uk_ban_ifap') ||
     html.includes('uk_ban_ifap') ||
@@ -99,19 +119,32 @@ export async function fetchHtmlViaNonUkRelay(
   rawTargetUrl: string,
   timeoutMs = 15000
 ): Promise<HtmlFetchResult> {
+  if (!isSafePublicExternalUrl(rawTargetUrl)) {
+    return {
+      ok: false,
+      status: 400,
+      statusText: 'Invalid or restricted target URL',
+      url: rawTargetUrl,
+      html: '',
+      usedNonUkRelay: true,
+    };
+  }
   const relayEndpoint = buildNonUkHtmlRelayUrl(rawTargetUrl);
   let lastStatus = 502;
   let lastText = '';
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
+      const headers: Record<string, string> = {
+        'User-Agent': DEFAULT_USER_AGENT,
+        'x-respond-with': 'html',
+        Accept: HTML_ACCEPT_HEADER,
+      };
+      if (attempt > 0) {
+        headers['x-no-cache'] = 'true';
+      }
       const resp = await fetch(relayEndpoint, {
-        headers: {
-          'User-Agent': DEFAULT_USER_AGENT,
-          'x-respond-with': 'html',
-          'x-no-cache': 'true',
-          Accept: HTML_ACCEPT_HEADER,
-        },
+        headers,
         signal: AbortSignal.timeout(timeoutMs),
       });
       lastStatus = resp.status;
@@ -204,6 +237,15 @@ export async function fetchDetailPageHtmlSmart(
 
   const promise = (async (): Promise<HtmlFetchResult> => {
     try {
+      if (!isSafePublicExternalUrl(rawTargetUrl)) {
+        return {
+          ok: false,
+          status: 400,
+          statusText: 'Invalid or restricted URL',
+          url: rawTargetUrl,
+          html: '',
+        };
+      }
       if (preferNonUkRelay && !cleanRelay) {
         const res = await fetchHtmlViaNonUkRelay(rawTargetUrl, timeoutMs);
         if (res.ok && !isGeoBlockedHtml(res.html, res.url)) {
@@ -213,6 +255,15 @@ export async function fetchDetailPageHtmlSmart(
       }
 
       const target = cleanRelay ? buildRelayTarget(rawTargetUrl, cleanRelay) : rawTargetUrl;
+      if (!isSafePublicExternalUrl(target)) {
+        return {
+          ok: false,
+          status: 400,
+          statusText: 'Invalid or restricted relay URL',
+          url: rawTargetUrl,
+          html: '',
+        };
+      }
       const resp = await fetch(target, {
         headers: {
           'User-Agent': DEFAULT_USER_AGENT,
@@ -225,7 +276,7 @@ export async function fetchDetailPageHtmlSmart(
       const resolvedUrl = cleanRelay ? rawTargetUrl : resp.url || rawTargetUrl;
 
       if (!cleanRelay && isGeoBlockedHtml(html, resolvedUrl)) {
-        const relayRes = await fetchHtmlViaNonUkRelay(rawTargetUrl, Math.max(timeoutMs, 12000));
+        const relayRes = await fetchHtmlViaNonUkRelay(rawTargetUrl, Math.max(timeoutMs, 15000));
         if (relayRes.ok && !isGeoBlockedHtml(relayRes.html, relayRes.url)) {
           setBoundedDetailCache(cacheKey, relayRes);
         }
@@ -331,6 +382,7 @@ export function resolveImageReferer(imageUrl: string, explicitReferer?: string):
   if (cleanExplicit) return cleanExplicit;
   try {
     if (imageUrl.includes('imagefap')) return 'https://www.imagefap.com/';
+    if (imageUrl.includes('picazor.com')) return 'https://picazor.com/';
     if (imageUrl.includes('gettyimages')) return 'https://www.gettyimages.com/';
     if (imageUrl.includes('cdninstagram.com') || imageUrl.includes('fbcdn.net')) {
       return 'https://www.instagram.com/';
@@ -414,13 +466,31 @@ export async function fetchImageWithRefererFallback(
   });
 
   if (!response.ok && (response.status === 403 || response.status === 401)) {
-    return fetch(imageUrl, {
+    const noRefResponse = await fetch(imageUrl, {
       headers: {
         'User-Agent': DEFAULT_USER_AGENT,
         Accept: IMAGE_ACCEPT_HEADER,
       },
       signal: AbortSignal.timeout(Math.min(timeoutMs, 6000)),
     });
+    if (noRefResponse.ok) {
+      return noRefResponse;
+    }
+    // Picazor CDN assets return HTTP 403 (UK age-verification block) to UK server egress IPs;
+    // transparently mirror via Photon CDN only when direct fetch failed.
+    if (isPicazorUrl(imageUrl)) {
+      const photonUrl = buildPicazorPhotonFallbackUrl(imageUrl);
+      if (photonUrl) {
+        return fetch(photonUrl, {
+          headers: {
+            'User-Agent': DEFAULT_USER_AGENT,
+            Accept: IMAGE_ACCEPT_HEADER,
+          },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      }
+    }
+    return noRefResponse;
   }
 
   return response;
@@ -573,6 +643,9 @@ export async function fetchValidImageBuffer(
   const effectiveFetcher = fetcher || fetchImageWithRefererFallback;
   const referer = resolveImageReferer(targetUrl, explicitReferer);
   const fetchTarget = relayUrl ? buildRelayTarget(targetUrl, relayUrl) : targetUrl;
+  if (!fetcher && !isSafePublicExternalUrl(fetchTarget)) {
+    return null;
+  }
 
   const task = (async (): Promise<CachedImageBufferResult | null> => {
     try {

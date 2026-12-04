@@ -17,6 +17,7 @@ import {
   isGeoBlockedHtml,
   isBotChallengeHtml,
   isDirectImageOrBatchInput,
+  isSafePublicExternalUrl,
   fetchHtmlViaNonUkRelay,
   type HtmlFetchResult,
 } from './fetchHelpers';
@@ -41,6 +42,10 @@ import {
   buildGettyMirrorFallbackUrl,
   extractGettyPaginationUrls,
 } from '@/utils/gettyExtractor';
+import {
+  isPicazorUrl,
+  extractPicazorPaginationUrls,
+} from '@/utils/picazorExtractor';
 
 /**
  * Resolves built-in sample/nested hub virtual URLs and presets cleanly without external network calls.
@@ -150,6 +155,16 @@ export async function fetchHtmlWithFallback(
 
   const promise = (async (): Promise<HtmlFetchResult> => {
     try {
+      if (!isSafePublicExternalUrl(rawTargetUrl)) {
+        return {
+          ok: false,
+          status: 400,
+          statusText: 'Invalid or restricted target URL',
+          url: rawTargetUrl,
+          html: '',
+        };
+      }
+
       if (preferNonUkRelay && !cleanRelay) {
         const res = await fetchHtmlViaNonUkRelay(rawTargetUrl, timeoutMs);
         cachePageHtml(cacheKey, res);
@@ -157,6 +172,15 @@ export async function fetchHtmlWithFallback(
       }
 
       const proxiedUrl = buildRelayTarget(rawTargetUrl, cleanRelay);
+      if (!isSafePublicExternalUrl(proxiedUrl)) {
+        return {
+          ok: false,
+          status: 400,
+          statusText: 'Invalid or restricted relay URL',
+          url: rawTargetUrl,
+          html: '',
+        };
+      }
 
       if (!cleanRelay && isGettyImagesUrl(rawTargetUrl)) {
         const tryGettyGotScraping = async (candidateUrl: string): Promise<HtmlFetchResult | null> => {
@@ -498,6 +522,15 @@ async function executeScrapeSingleGallery(
           finalUrl = normalizedUrl;
           geoBlocked = true;
           notice = `Live fetch returned HTTP ${fetchResult.status}; loaded preserved master dataset for ${fallbackPreset.label}.`;
+        } else if (isGeoBlockedHtml(fetchResult.html, fetchResult.url || normalizedUrl)) {
+          return {
+            ok: false,
+            status: 403,
+            geoBlocked: true,
+            error: isPicazorUrl(normalizedUrl)
+              ? 'Picazor blocked this server’s UK IP ("Access Disabled in the UK"). Open the "Open-Tab Harvester" panel, supply a non-UK Relay URL, or use Paste HTML.'
+              : 'Target site blocked this server’s UK IP. Open the "Open-Tab Harvester" panel or supply a non-UK Relay URL.',
+          };
         } else {
           return {
             ok: false,
@@ -510,20 +543,21 @@ async function executeScrapeSingleGallery(
         finalUrl = fetchResult.url || normalizedUrl;
         isLiveFetch = true;
 
-        if (/imagefap\.com/i.test(normalizedUrl) && isGeoBlockedHtml(htmlToParse, finalUrl)) {
+        if (isGeoBlockedHtml(htmlToParse, finalUrl)) {
           geoBlocked = true;
           isLiveFetch = false;
           if (fallbackPreset) {
             htmlToParse = fallbackPreset.html;
             finalUrl = normalizedUrl;
-            notice = `Server egress IP is UK geo-blocked by ImageFap; loaded preserved exact master resolution for ${fallbackPreset.label}. Use Open-Tab Harvester or a non-UK Relay URL for arbitrary galleries.`;
+            notice = `Server egress IP is UK geo-blocked; loaded preserved exact master resolution for ${fallbackPreset.label}. Use Open-Tab Harvester or a non-UK Relay URL for arbitrary galleries.`;
           } else {
             return {
               ok: false,
               status: 403,
               geoBlocked: true,
-              error:
-                'ImageFap blocked this server’s UK IP (uk_ban_ifap). Open the "Open-Tab Harvester" panel or supply a non-UK Relay URL.',
+              error: isPicazorUrl(normalizedUrl)
+                ? 'Picazor blocked this server’s UK IP ("Access Disabled in the UK"). Open the "Open-Tab Harvester" panel or supply a non-UK Relay URL.'
+                : 'Target webpage blocked this server’s UK IP (uk_ban_ifap). Open the "Open-Tab Harvester" panel or supply a non-UK Relay URL.',
             };
           }
         }
@@ -579,15 +613,17 @@ async function executeScrapeSingleGallery(
 
   let extracted = preExtracted || extractImagesFromHtml(htmlToParse, finalUrl);
 
-  // For live paginated galleries (ImageFap ?page=1..N, Getty Search, OR generic /albums/<id>/slug/2/ pagination), crawl remaining pages
+  // For live paginated galleries (ImageFap ?page=1..N, Getty Search, Picazor /page/2..N, OR generic /albums/<id>/slug/2/), crawl remaining pages
   if (isLiveFetch && htmlToParse) {
     const paginationUrls = /imagefap\.com/i.test(finalUrl)
       ? extractImagefapPaginationUrls(htmlToParse, finalUrl, 25)
       : isGettyImagesUrl(finalUrl)
         ? extractGettyPaginationUrls(htmlToParse, finalUrl)
-        : extractAlbumPaginationUrls(htmlToParse, finalUrl, 10);
+        : isPicazorUrl(finalUrl)
+          ? extractPicazorPaginationUrls(htmlToParse, finalUrl, 30)
+          : extractAlbumPaginationUrls(htmlToParse, finalUrl, 10);
     if (paginationUrls.length > 0) {
-      const pageLimit = pLimit(usedNonUkRelay ? 3 : 6);
+      const pageLimit = pLimit(usedNonUkRelay ? (isPicazorUrl(finalUrl) ? 6 : 3) : 6);
       const settledPages = await Promise.all(
         paginationUrls.map((pageHref) =>
           pageLimit(async () => {
@@ -595,7 +631,7 @@ async function executeScrapeSingleGallery(
               const pageRes = await fetchHtmlWithFallback(
                 pageHref,
                 relayUrl,
-                14000,
+                isPicazorUrl(finalUrl) ? 18000 : 14000,
                 usedNonUkRelay
               );
               if (pageRes.usedNonUkRelay) usedNonUkRelay = true;

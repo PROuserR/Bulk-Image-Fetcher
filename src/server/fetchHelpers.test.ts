@@ -4,6 +4,7 @@ import {
   buildRelayTarget,
   buildNonUkHtmlRelayUrl,
   isGeoBlockedHtml,
+  isSafePublicExternalUrl,
   isDirectImageOrBatchInput,
   resolveImageReferer,
   sanitizeDownloadFilename,
@@ -36,10 +37,21 @@ test('buildRelayTarget handles empty, {url} placeholder, url= suffix, and query 
   );
 });
 
-test('isGeoBlockedHtml detects UK ban markers', () => {
+test('isGeoBlockedHtml detects UK ban markers for ImageFap and Picazor', () => {
   assert.equal(isGeoBlockedHtml('<html><body>Normal page</body></html>'), false);
   assert.equal(isGeoBlockedHtml('<html>uk_ban_ifap</html>'), true);
   assert.equal(isGeoBlockedHtml('', 'https://www.imagefap.com/uk_ban_ifap.html'), true);
+  assert.equal(
+    isGeoBlockedHtml('<html><head><title>Picazor | Access Update</title></head><h1>Access Disabled in the UK</h1></html>'),
+    true
+  );
+});
+
+test('isSafePublicExternalUrl validates schemes and blocks loopback/private/metadata targets', () => {
+  assert.equal(isSafePublicExternalUrl('https://picazor.com/en/katy-jo-raelyn-3/images'), true);
+  assert.equal(isSafePublicExternalUrl('http://127.0.0.1:8080/secret'), false);
+  assert.equal(isSafePublicExternalUrl('http://169.254.169.254/latest/meta-data/'), false);
+  assert.equal(isSafePublicExternalUrl('ftp://picazor.com/file.jpg'), false);
 });
 
 test('isDirectImageOrBatchInput distinguishes image URLs and multi-line batches from webpages', () => {
@@ -52,10 +64,14 @@ test('isDirectImageOrBatchInput distinguishes image URLs and multi-line batches 
   );
 });
 
-test('resolveImageReferer selects proper site referer for Instagram, ImageFap, and generic CDNs', () => {
+test('resolveImageReferer selects proper site referer for Instagram, ImageFap, Picazor, and generic CDNs', () => {
   assert.equal(resolveImageReferer('https://scontent.cdninstagram.com/v/abc.jpg'), 'https://www.instagram.com/');
   assert.equal(resolveImageReferer('https://instagram.fnyc1-1.fna.fbcdn.net/v/abc.jpg'), 'https://www.instagram.com/');
   assert.equal(resolveImageReferer('https://cdnc.imagefap.com/images/full/1.jpg'), 'https://www.imagefap.com/');
+  assert.equal(
+    resolveImageReferer('https://picazor.com/uploads/s2/n26/mo30/katy-jo-raelyn/onlyfans/4gbqyoj/katy-jo-raelyn-onlyfans-7rkmj-2.jpg'),
+    'https://picazor.com/'
+  );
   assert.equal(
     resolveImageReferer('https://pics-storage-1.archive.example/contents/albums/main/1920x1080/30000/30560/1556864.jpg'),
     'https://www.archive.example/'

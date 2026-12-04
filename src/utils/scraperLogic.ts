@@ -2,6 +2,7 @@
  * Scraper Logic & Full-Size Image Resolution Engine
  * Handles extraction, URL normalization, CDN un-shrinking, and metadata parsing.
  */
+import { unshrinkPicazorImageUrl, isPicazorPreviewUrl } from './picazorExtractor.ts';
 
 export interface ScrapedImage {
   id: string;
@@ -205,6 +206,12 @@ export function unshrinkImageUrl(url: string): { fullUrl: string; isUnshrunk: bo
     }
   }
 
+  // 10c. Picazor resized previews: /uploads/.../300px_photo.jpg or /800px_photo.jpg -> /uploads/.../photo.jpg
+  const picazorUnshrunk = unshrinkPicazorImageUrl(cleaned);
+  if (picazorUnshrunk.isUnshrunk) {
+    return picazorUnshrunk;
+  }
+
   // 11. Generic photo gallery thumbnails: /images/thumb/ or /images/preview/ -> /images/full/
   const genericThumbRegex = /\/images\/(thumb|thumbs|mini|preview|small)\/([0-9a-zA-Z_-]+)\.(jpg|jpeg|png|webp|avif)(\?.*)?$/i;
   if (genericThumbRegex.test(cleaned)) {
@@ -299,6 +306,9 @@ export function classifyResolution(width?: number, height?: number): ScrapedImag
  */
 export function isLowResUrl(url?: string): boolean {
   if (!url) return false;
+  if (isPicazorPreviewUrl(url)) {
+    return true;
+  }
   if (
     /\/(thumb|thumbs|mini|frame-thumb|preview)\//i.test(url) ||
     /[_\-\.](150x150|300x200|160x107)\./i.test(url) ||

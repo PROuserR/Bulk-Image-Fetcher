@@ -8,6 +8,7 @@ import type { ExtractionResult } from './htmlExtractor.ts';
 import type { ScrapedImage } from './scraperLogic.ts';
 import { isBlankOrPlaceholderUrl } from './scraperLogic.ts';
 import { isGettyImagesUrl } from './gettyExtractor.ts';
+import { isPicazorDetailUrl } from './picazorExtractor.ts';
 
 /** Candidate child gallery or album card discovered on a parent hub/category webpage. */
 export interface DiscoveredGallery {
@@ -49,10 +50,10 @@ const DIRECT_ASSET_EXT_REGEX =
   /\.(?:jpg|jpeg|png|webp|avif|gif|svg|bmp|ico|mp4|webm|mov|avi|mkv|pdf|zip|rar|7z|tar|gz|css|js|json|xml)(?:\?.*)?$/i;
 
 const BOILERPLATE_PATH_REGEX =
-  /\/(?:login|logout|signin|signup|register|auth|privacy|terms|tos|contact|about|faq|help|dmca|abuse|support|rss|feed|cart|checkout|account|settings|wp-admin|wp-login|cdn-cgi|cookies|legal|advertise|2257)(?:\/|$|\?)/i;
+  /\/(?:login|logout|signin|signup|register|auth|privacy|terms|tos|contact|about|faq|help|dmca|abuse|support|rss|feed|cart|checkout|account|settings|wp-admin|wp-login|cdn-cgi|cookies|legal|advertise|2257|community-guidelines|privacy-policy|terms-of-service|dmca-policy|report-abuse)(?:\/|$|\?)/i;
 
 const NON_GALLERY_HARD_PATH_REGEX =
-  /\/(?:tags?|categor(?:y|ies)|search|comments?|feeds?)(?:\/|$|\?)|^\/(?:videos?|watch|movies?|clips?|scenes?)(?:\/(?:page|latest|top-rated|most-viewed|popular|trending|new|best))?\/?$/i;
+  /\/(?:tags?|categor(?:y|ies)|search|comments?|feeds?|discuss|reels)(?:\/|$|\?)|^\/(?:videos?|watch|movies?|clips?|scenes?)(?:\/(?:page|latest|top-rated|most-viewed|popular|trending|new|best))?\/?$|\/albums\/(?:most-viewed|most-liked|oldest|trending[^/]*)(?:\/|$)/i;
 
 const INTERMEDIATE_ITEM_PATH_REGEX =
   /\/(?:videos?|watch|movies?|clips?|scenes?|episode)\/(?!page\/|latest\/|top-rated\/|most-viewed\/|popular\/|trending\/|new\/|best\/)[^/?#]{2,}(?:\/[^/?#]+)*\/?$/i;
@@ -526,7 +527,12 @@ export function discoverChildGalleryLinks(
 
     const cleanLinkPath = linkUrl.pathname.replace(/\/+$/, '');
     const cleanParentPath = parentParsed!.pathname.replace(/\/+$/, '');
+    const isChildAlbumIdPath =
+      /\/(?:albums?|galleries|pictures)\/[0-9]+(?:\/|$)/i.test(cleanLinkPath) &&
+      !/\/page\/[0-9]+/i.test(cleanLinkPath) &&
+      !/[?&](?:page|from|from_albums|p|offset)=/i.test(resolved.href);
     const isParentSubPagination =
+      !isChildAlbumIdPath &&
       (cleanLinkPath === cleanParentPath ||
         (cleanParentPath.length > 1 && cleanLinkPath.startsWith(`${cleanParentPath}/`))) &&
       PARENT_PAGINATION_REGEX.test(resolved.href);
@@ -534,10 +540,22 @@ export function discoverChildGalleryLinks(
       return;
     }
 
-    // Skip individual photo detail pages (/photo/123, /albums/30560/slug/1556864/) unless user pattern explicitly targets them
+    // Skip individual photo detail pages (/photo/123, /albums/30560/slug/1556864/, picazor /creator/472) unless user pattern explicitly targets them
     if (
-      (SINGLE_PHOTO_PAGE_REGEX.test(linkUrl.pathname) || SINGLE_PHOTO_PAGE_REGEX.test(resolved.href)) &&
+      (SINGLE_PHOTO_PAGE_REGEX.test(linkUrl.pathname) ||
+        SINGLE_PHOTO_PAGE_REGEX.test(resolved.href) ||
+        isPicazorDetailUrl(resolved.href)) &&
       !urlPatternFilter.trim()
+    ) {
+      return;
+    }
+
+    // Exclude album sort/filter tabs (/albums/most-viewed, /albums/oldest, etc.) even when /albums/ keyword is present
+    if (
+      !urlPatternFilter.trim() &&
+      /\/albums\/(?:most-viewed|most-liked|oldest|trending[^/]*|latest|top-rated|popular|new|best)(?:\/|$)/i.test(
+        linkUrl.pathname
+      )
     ) {
       return;
     }

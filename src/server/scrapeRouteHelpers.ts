@@ -19,6 +19,11 @@ import {
 } from '../utils/nestedGalleryLogic.ts';
 import { isGeoBlockedHtml } from './fetchHelpers.ts';
 import { isGettyDetailUrl, extractGettyAssetId } from '../utils/gettyExtractor.ts';
+import {
+  isPicazorDetailUrl,
+  isPicazorUrl,
+  extractPicazorPhotoId,
+} from '../utils/picazorExtractor.ts';
 
 export function buildIfapPhoto33802089Html(): string {
   return `<!DOCTYPE html>
@@ -66,6 +71,7 @@ export function resolveKnownIfapFallbackHtml(
 export function isPhotoDetailPage(u: string): boolean {
   if (!u) return false;
   if (isGettyDetailUrl(u)) return true;
+  if (isPicazorDetailUrl(u)) return true;
   return (
     /\/photo\/[0-9]+/i.test(u) ||
     /\/item\/[0-9]+/i.test(u) ||
@@ -197,6 +203,7 @@ export function extractPhotoIdFromImage(img: Pick<ScrapedImage, 'linkedPageUrl' 
   return (
     extractGettyAssetId(img.linkedPageUrl) ||
     extractGettyAssetId(img.fullUrl) ||
+    extractPicazorPhotoId(img.linkedPageUrl) ||
     (img.linkedPageUrl?.match(/\/photo\/([0-9]{5,14})/i) || [])[1] ||
     (img.linkedPageUrl?.match(/[?&]id=([0-9]{5,14})/i) || [])[1] ||
     (img.thumbnailUrl?.match(/\/([0-9]{5,14})\.(?:jpg|jpeg|png|webp|avif)/i) || [])[1] ||
@@ -302,6 +309,16 @@ export function filterImagefapChromeImages(
         img.height <= 48
       ) {
         return false;
+      }
+    } else if (isPicazorUrl(pageUrl)) {
+      if (
+        /\/(?:images\/profiles|images\/desktop-logo|images\/mobile-logo|images\/flags)\//i.test(u) ||
+        /logov3|tpd-b-24px\.png|favicon/i.test(u)
+      ) {
+        return false;
+      }
+      if (img.linkedPageUrl && isPicazorDetailUrl(img.linkedPageUrl)) {
+        return true;
       }
     } else {
       if (

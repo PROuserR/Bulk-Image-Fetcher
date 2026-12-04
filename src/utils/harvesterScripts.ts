@@ -29,21 +29,60 @@ export const OPEN_TAB_HARVESTER_SCRIPT = `(async () => {
         }
       } catch {}
     }
-    doc.querySelectorAll('a[href*="/photo/"], a[href*="/detail/"], a[original], a[imageid], a[href*="/contents/albums/"], a[data-fancybox]').forEach((a) => {
-      const img = a.querySelector('img');
+    doc.querySelectorAll('script[type="application/ld+json"]').forEach((sc) => {
+      try {
+        const parsed = JSON.parse(sc.textContent || '{}');
+        const nodes = Array.isArray(parsed) ? parsed : [parsed];
+        nodes.forEach((node) => {
+          const items = [
+            ...(Array.isArray(node?.hasPart) ? node.hasPart : []),
+            ...(Array.isArray(node?.associatedMedia) ? node.associatedMedia : []),
+            ...(node?.['@type'] === 'ImageObject' ? [node] : []),
+          ];
+          items.forEach((it) => {
+            const rawContent = it?.contentUrl;
+            if (!rawContent || /\/images\/profiles\//i.test(rawContent)) return;
+            const fullUrl = new URL(rawContent, baseHref).href.replace(/(\\/uploads\\/.*\\/)[0-9]{2,4}px_([^/?#]+)$/i, '$1$2');
+            const detailUrl = it?.url || it?.mainEntityOfPage ? new URL(it.url || it.mainEntityOfPage, baseHref).href : '';
+            const pid = (detailUrl.match(/\\/([0-9]{1,10})(?:\\/?$)/) || [])[1] || '';
+            const key = pid ? 'pz:' + pid : fullUrl;
+            if (seen.has(key)) return;
+            seen.add(key);
+            entries.push({
+              id: pid,
+              thumb: it.thumbnailUrl ? new URL(it.thumbnailUrl, baseHref).href : fullUrl,
+              linkedPageUrl: detailUrl || baseHref,
+              fullUrl,
+              width: typeof it.width === 'number' ? it.width : undefined,
+              height: typeof it.height === 'number' ? it.height : undefined,
+              isDirectMaster: true,
+              altText: it.name || '',
+            });
+          });
+        });
+      } catch {}
+    });
+    doc.querySelectorAll('a[href*="/photo/"], a[href*="/detail/"], a[original], a[imageid], a[href*="/contents/albums/"], a[data-fancybox], a[href] img[src*="/uploads/"]').forEach((node) => {
+      const a = node.tagName === 'IMG' ? node.closest('a') : node;
+      if (!a) return;
+      const img = node.tagName === 'IMG' ? node : a.querySelector('img');
       const thumb = img?.getAttribute('data-original') || img?.getAttribute('data-src') || img?.getAttribute('src') || '';
+      if (/\\/images\\/profiles\\//i.test(thumb)) return;
       const rawHref = a.getAttribute('href') || a.getAttribute('data-src') || '';
       const href = rawHref ? new URL(rawHref, baseHref).href : '';
-      const orig = a.getAttribute('original') || a.getAttribute('data-full-url') || (/\/contents\/albums\/.*\.(?:jpg|jpeg|png|webp|avif)/i.test(href) ? href : '');
-      const id = a.getAttribute('imageid') || (href.match(/\/(?:photo|detail\/.+)\/(\d+)/i) || [])[1] || (orig.match(/\/(\d{4,14})\.(?:jpg|jpeg|png|webp|avif)/i) || [])[1] || '';
-      const key = id ? 'id:' + id : (href || orig);
+      const unshrunkUpload = thumb.includes('/uploads/') ? new URL(thumb, baseHref).href.replace(/(\\/uploads\\/.*\\/)[0-9]{2,4}px_([^/?#]+)$/i, '$1$2') : '';
+      const orig = a.getAttribute('original') || a.getAttribute('data-full-url') || (/\\/contents\\/albums\\/.*\\.(?:jpg|jpeg|png|webp|avif)/i.test(href) ? href : '') || unshrunkUpload;
+      const id = a.getAttribute('imageid') || (href.match(/\\/(?:photo|detail\\/.+)\\/(\\d+)/i) || [])[1] || (href.match(/picazor\\.com\\/(?:[a-z]{2}\\/)?[^/]+\\/(\\d{1,10})(?:\\/?$)/i) || [])[1] || (orig.match(/\\/(\\d{4,14})\\.(?:jpg|jpeg|png|webp|avif)/i) || [])[1] || '';
+      const isPz = /picazor\\.com/i.test(href) && /\\/(?:[a-z]{2}\\/)?[^/]+\\/\\d{1,10}(?:\\/?$)/i.test(href);
+      const key = id ? (isPz ? 'pz:' + id : 'id:' + id) : (href || orig);
       if ((!href && !orig) || seen.has(key)) return;
       seen.add(key);
       entries.push({
         id,
-        thumb: thumb && !/blank\.gif|z\.gif|spacer\.gif/i.test(thumb) ? new URL(thumb, baseHref).href : '',
+        thumb: thumb && !/blank\\.gif|z\\.gif|spacer\\.gif/i.test(thumb) ? new URL(thumb, baseHref).href : '',
         linkedPageUrl: orig && href === orig ? '' : href,
         fullUrl: orig ? new URL(orig, baseHref).href : '',
+        isDirectMaster: Boolean(unshrunkUpload),
         altText: img?.alt || a.title || '',
       });
     });
@@ -57,11 +96,24 @@ export const OPEN_TAB_HARVESTER_SCRIPT = `(async () => {
     pageQueue.set(-1, view2Url.href);
   }
   const discoverPages = (doc, baseHref) => {
-    doc.querySelectorAll('a[href*="page="]').forEach((a) => {
+    doc.querySelectorAll('a[href*="page="], a[href*="/page/"]').forEach((a) => {
       const h = a.getAttribute('href') || '';
       if (!h || h.includes('/photo/')) return;
       try {
         const u = new URL(h, baseHref);
+        const pathMatch = u.pathname.match(/\\/page\\/(\\d+)\\/?$/i);
+        if (/picazor\\.com/i.test(u.hostname) && pathMatch) {
+          const maxP = parseInt(pathMatch[1], 10);
+          const basePrefix = u.pathname.replace(/\\/page\\/\\d+\\/?$/i, '');
+          if (!isNaN(maxP) && maxP >= 2 && maxP <= 200) {
+            for (let p = 2; p <= maxP; p++) {
+              const pu = new URL(u.href);
+              pu.pathname = basePrefix + '/page/' + p;
+              if (pu.href !== location.href && !pageQueue.has(p)) pageQueue.set(p, pu.href);
+            }
+          }
+          return;
+        }
         const linkGid = (u.href.match(/[?&]gid=(\\d+)|\\/pictures\\/(\\d+)/i) || []).slice(1).find(Boolean);
         if (currentGid && linkGid && currentGid !== linkGid) return;
         const p = parseInt(u.searchParams.get('page') || '', 10);
@@ -73,7 +125,7 @@ export const OPEN_TAB_HARVESTER_SCRIPT = `(async () => {
     });
   };
   discoverPages(document, location.href);
-  for (const [, pUrl] of [...pageQueue.entries()].sort((a, b) => a[0] - b[0]).slice(0, 25)) {
+  for (const [, pUrl] of [...pageQueue.entries()].sort((a, b) => a[0] - b[0]).slice(0, 30)) {
     try {
       const pHtml = await (await fetch(pUrl, { credentials: 'include' })).text();
       const pDoc = new DOMParser().parseFromString(pHtml, 'text/html');
@@ -94,7 +146,7 @@ export const OPEN_TAB_HARVESTER_SCRIPT = `(async () => {
     }
   };
   const crawl = async (item) => {
-    if (!item.linkedPageUrl || (item.fullUrl.includes('/images/full/') && item.fullUrl.includes('secure='))) return;
+    if (!item.linkedPageUrl || item.isDirectMaster || (item.fullUrl.includes('/images/full/') && item.fullUrl.includes('secure='))) return;
     try {
       const rawHtml = await (await fetch(item.linkedPageUrl, { credentials: 'include' })).text();
       const unescapedHtml = rawHtml.replace(/\\\\\\//g, '/').replace(/\\\\u0026/gi, '&').replace(/&amp;/g, '&');
@@ -139,11 +191,11 @@ export const OPEN_TAB_HARVESTER_SCRIPT = `(async () => {
     } catch {}
   };
   for (let s = 0; s < entries.length; s += 20) {
-    if (!(entries[s].fullUrl.includes('/images/full/') && entries[s].fullUrl.includes('secure=')) && !entries[s].isGettyMaster) {
+    if (!entries[s].isDirectMaster && !(entries[s].fullUrl.includes('/images/full/') && entries[s].fullUrl.includes('secure=')) && !entries[s].isGettyMaster) {
       await crawl(entries[s]);
     }
   }
-  const unresolved = entries.filter((e) => !(e.fullUrl.includes('/images/full/') && e.fullUrl.includes('secure=')) && !e.isGettyMaster);
+  const unresolved = entries.filter((e) => !e.isDirectMaster && !(e.fullUrl.includes('/images/full/') && e.fullUrl.includes('secure=')) && !e.isGettyMaster);
   for (let i = 0; i < unresolved.length; i += 4) {
     await Promise.all(unresolved.slice(i, i + 4).map((e) => crawl(e)));
   }
@@ -155,8 +207,8 @@ export const OPEN_TAB_HARVESTER_SCRIPT = `(async () => {
     width: e.width,
     height: e.height,
     altText: e.altText || undefined,
-    isUnshrunk: Boolean(e.isGettyMaster || (e.fullUrl && (e.fullUrl.includes('/images/full/') || e.fullUrl.includes('2048x2048')))),
-    unshrinkMethod: e.isGettyMaster ? 'Getty Images 2048px High-Res Master' : 'Open-Tab Live Harvester',
+    isUnshrunk: Boolean(e.isGettyMaster || e.isDirectMaster || (e.fullUrl && (e.fullUrl.includes('/images/full/') || e.fullUrl.includes('2048x2048')))),
+    unshrinkMethod: e.isGettyMaster ? 'Getty Images 2048px High-Res Master' : e.isDirectMaster ? 'Picazor Full-Res Master' : 'Open-Tab Live Harvester',
   }));
   const payload = JSON.stringify({ sourceUrl: location.href, pageTitle: document.title, images }, null, 2);
   window.__harvesterPayload = payload;
