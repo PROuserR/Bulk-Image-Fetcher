@@ -154,7 +154,8 @@ export async function fetchHtmlViaNonUkRelay(
   let lastStatus = 502;
   let lastText = '';
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let retryDelayMs = 1200 * (attempt + 1);
     try {
       const headers: Record<string, string> = {
         'User-Agent': DEFAULT_USER_AGENT,
@@ -191,11 +192,15 @@ export async function fetchHtmlViaNonUkRelay(
           usedNonUkRelay: true,
         };
       }
+      const headerDelay = parseRetryAfterMs(resp.headers);
+      if (headerDelay !== null) {
+        retryDelayMs = Math.min(Math.max(headerDelay, 800), 3500);
+      }
     } catch (err: any) {
       lastText = err?.message || 'Relay timeout';
     }
-    if (attempt === 0) {
-      await new Promise((r) => setTimeout(r, 600));
+    if (attempt < 2) {
+      await new Promise((r) => setTimeout(r, retryDelayMs));
     }
   }
 
@@ -262,7 +267,7 @@ export async function fetchDetailPageHtmlSmart(
         return {
           ok: false,
           status: 400,
-          statusText: 'Invalid or restricted URL',
+          statusText: explainUnsafeExternalUrl(rawTargetUrl),
           url: rawTargetUrl,
           html: '',
         };
@@ -280,7 +285,7 @@ export async function fetchDetailPageHtmlSmart(
         return {
           ok: false,
           status: 400,
-          statusText: 'Invalid or restricted relay URL',
+          statusText: 'Invalid or private Relay Worker URL.',
           url: rawTargetUrl,
           html: '',
         };

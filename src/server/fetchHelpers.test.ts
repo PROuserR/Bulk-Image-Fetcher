@@ -12,6 +12,7 @@ import {
   ensureUniqueFilename,
   escapeHtml,
   isValidImageBuffer,
+  fetchDetailPageHtmlSmart,
   fetchValidImageBuffer,
   resolveImageBufferWithFallbacks,
   clearServerImageCache,
@@ -224,5 +225,21 @@ test('resolveImageBufferWithFallbacks aliases fallback master under primary imag
 
   clearServerImageCache();
 });
+
+test('fetchDetailPageHtmlSmart returns clear plain-language validation messages for private URLs or relays', async () => {
+  const blockedLocal = await fetchDetailPageHtmlSmart('http://127.0.0.1:8080/private');
+  assert.equal(blockedLocal.ok, false);
+  assert.equal(blockedLocal.status, 400);
+  assert.match(blockedLocal.statusText, /Local or private network/i);
+  assert.doesNotMatch(blockedLocal.statusText, /Invalid or restricted/i);
+
+  const blockedRelay = await fetchDetailPageHtmlSmart('https://picazor.com/en/katy-jo-raelyn-3/472', {
+    relayUrl: 'http://127.0.0.1:9000/?url=',
+  });
+  assert.equal(blockedRelay.ok, false);
+  assert.equal(blockedRelay.status, 400);
+  assert.equal(blockedRelay.statusText, 'Invalid or private Relay Worker URL.');
+});
+
 
 

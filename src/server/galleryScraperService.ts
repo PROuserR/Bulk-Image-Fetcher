@@ -45,6 +45,7 @@ import {
 } from '@/utils/gettyExtractor';
 import {
   isPicazorUrl,
+  inferPicazorPageUrlFromHtml,
   extractPicazorPaginationUrls,
 } from '@/utils/picazorExtractor';
 
@@ -487,6 +488,10 @@ async function executeScrapeSingleGallery(
       preExtracted = manifestOrUrls;
     } else {
       htmlToParse = customHtml;
+      const inferredPicazor = inferPicazorPageUrlFromHtml(htmlToParse, finalUrl);
+      if (inferredPicazor) {
+        finalUrl = inferredPicazor;
+      }
     }
   } else if (virtualMatch) {
     htmlToParse = virtualMatch.html;
@@ -617,8 +622,10 @@ async function executeScrapeSingleGallery(
 
   let extracted = preExtracted || extractImagesFromHtml(htmlToParse, finalUrl);
 
-  // For live paginated galleries (ImageFap ?page=1..N, Getty Search, Picazor /page/2..N, OR generic /albums/<id>/slug/2/), crawl remaining pages
-  if (isLiveFetch && htmlToParse) {
+  // For paginated galleries (live fetches OR pasted Picazor page-1 HTML), crawl remaining pages
+  const shouldFollowPagination =
+    Boolean(htmlToParse) && (isLiveFetch || (followLinkedPages && isPicazorUrl(finalUrl)));
+  if (shouldFollowPagination) {
     const paginationUrls = /imagefap\.com/i.test(finalUrl)
       ? extractImagefapPaginationUrls(htmlToParse, finalUrl, 25)
       : isGettyImagesUrl(finalUrl)
@@ -627,7 +634,7 @@ async function executeScrapeSingleGallery(
           ? extractPicazorPaginationUrls(htmlToParse, finalUrl, 30)
           : extractAlbumPaginationUrls(htmlToParse, finalUrl, 10);
     if (paginationUrls.length > 0) {
-      const pageLimit = pLimit(usedNonUkRelay ? (isPicazorUrl(finalUrl) ? 6 : 3) : 6);
+      const pageLimit = pLimit(isPicazorUrl(finalUrl) || usedNonUkRelay ? 3 : 6);
       const settledPages = await Promise.all(
         paginationUrls.map((pageHref) =>
           pageLimit(async () => {
@@ -652,6 +659,11 @@ async function executeScrapeSingleGallery(
       );
       if (extraResults.length > 0) {
         extracted = mergeExtractedGalleryPages(extracted, extraResults);
+        if (!isLiveFetch && isPicazorUrl(finalUrl)) {
+          notice =
+            notice ||
+            `Extracted page 1 from your pasted HTML and automatically fetched ${extraResults.length} additional paginated page${extraResults.length === 1 ? '' : 's'}.`;
+        }
       }
     }
   }

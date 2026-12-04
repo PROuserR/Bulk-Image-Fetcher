@@ -485,6 +485,86 @@ export function extractPicazorDetailFromHtml(
 }
 
 /**
+ * Reconstructs the canonical Picazor webpage URL from pasted HTML (canonical link, og:url,
+ * JSON-LD root entity URL, or pagination links) when the caller left the URL input blank.
+ */
+export function inferPicazorPageUrlFromHtml(html: string, currentUrl?: string): string | null {
+  if (currentUrl && isPicazorUrl(currentUrl)) return currentUrl;
+  if (!html || isPicazorGeoBlockedHtml(html, currentUrl)) return null;
+
+  const looksLikePicazor =
+    html.includes('picazor.com') ||
+    (html.includes('/uploads/') &&
+      (html.includes('data-media-download') ||
+        html.includes('300px_') ||
+        html.includes('800px_')));
+  if (!looksLikePicazor) return null;
+
+  const $ = cheerio.load(html);
+
+  const normalizeCandidate = (raw?: string | null): string | null => {
+    const val = unescapePicazorString(raw || '');
+    if (!val) return null;
+    if (val.startsWith('http://') || val.startsWith('https://')) {
+      return isPicazorUrl(val) ? val : null;
+    }
+    if (val.startsWith('/')) {
+      return `https://picazor.com${val}`;
+    }
+    return null;
+  };
+
+  // 1. Canonical / OpenGraph meta tags
+  const canonical = normalizeCandidate($('link[rel="canonical"]').attr('href'));
+  if (canonical) return canonical;
+
+  const ogUrl = normalizeCandidate($('meta[property="og:url"]').attr('content'));
+  if (ogUrl) return ogUrl;
+
+  // 2. Top-level JSON-LD document url / mainEntityOfPage
+  let jsonLdPageUrl: string | null = null;
+  $('script[type="application/ld+json"]').each((_, el) => {
+    const parsed = parseJsonSafe($(el).text());
+    if (!parsed || typeof parsed !== 'object') return;
+    const nodes = Array.isArray(parsed) ? parsed : [parsed];
+    for (const node of nodes) {
+      if (!node || typeof node !== 'object') continue;
+      const cand = normalizeCandidate(
+        typeof node.url === 'string'
+          ? node.url
+          : typeof node.mainEntityOfPage === 'string'
+            ? node.mainEntityOfPage
+            : ''
+      );
+      if (cand) {
+        jsonLdPageUrl = cand;
+        return false;
+      }
+    }
+  });
+  if (jsonLdPageUrl) return jsonLdPageUrl;
+
+  // 3. Pagination links (e.g. /en/katy-jo-raelyn-3/images/page/2 -> https://picazor.com/en/katy-jo-raelyn-3/images)
+  let inferredFromPager: string | null = null;
+  $('a[href]').each((_, el) => {
+    const rawHref = ($(el).attr('href') || '').trim();
+    if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) return;
+    try {
+      const resolved = new URL(rawHref, 'https://picazor.com');
+      if (!isPicazorUrl(resolved.href)) return;
+      const pageMatch = resolved.pathname.replace(/\/+$/, '').match(/^(.+)\/page\/([0-9]+)$/i);
+      if (pageMatch && pageMatch[1]) {
+        inferredFromPager = `https://picazor.com${pageMatch[1]}`;
+        return false;
+      }
+    } catch {}
+  });
+  if (inferredFromPager) return inferredFromPager;
+
+  return null;
+}
+
+/**
  * Discovers all remaining pagination URLs (`/images/page/2..N` or `/albums/.../page/2..N`)
  * from a Picazor gallery/album HTML page.
  */

@@ -10,6 +10,7 @@ import {
   isPicazorPreviewUrl,
   buildPicazorPhotonFallbackUrl,
   extractPicazorDetailFromHtml,
+  inferPicazorPageUrlFromHtml,
   extractPicazorPaginationUrls,
   extractPicazorImagesFromHtml,
 } from './picazorExtractor.ts';
@@ -372,4 +373,47 @@ test('extractPicazorImagesFromHtml extracts full album items on /albums/<id> eve
   );
   assert.ok(!res.images.some((i) => i.fullUrl.includes('site-art')));
 });
+
+test('inferPicazorPageUrlFromHtml reconstructs canonical Picazor URL from pasted HTML when URL box is blank', () => {
+  const htmlWithCanonical = `
+    <html>
+      <head>
+        <link rel="canonical" href="https://picazor.com/en/katy-jo-raelyn-3/images">
+      </head>
+      <body>
+        <a href="/en/katy-jo-raelyn-3/485"><img src="/uploads/s2/n26/mo30/katy-jo-raelyn/onlyfans/4gbqyoj/300px_katy-jo-raelyn-onlyfans-jir0s-13.jpg"></a>
+        <a href="/en/katy-jo-raelyn-3/images/page/2">2</a>
+        <a href="/en/katy-jo-raelyn-3/images/page/3">3</a>
+      </body>
+    </html>
+  `;
+  const inferred1 = inferPicazorPageUrlFromHtml(htmlWithCanonical, 'https://custom-page.local');
+  assert.equal(inferred1, 'https://picazor.com/en/katy-jo-raelyn-3/images');
+  assert.deepEqual(extractPicazorPaginationUrls(htmlWithCanonical, inferred1!), [
+    'https://picazor.com/en/katy-jo-raelyn-3/images/page/2',
+    'https://picazor.com/en/katy-jo-raelyn-3/images/page/3',
+  ]);
+
+  const htmlPagerOnly = `
+    <html><body>
+      <a href="/en/katy-jo-raelyn-3/485"><img src="/uploads/s2/n26/300px_a.jpg"></a>
+      <a href="/en/katy-jo-raelyn-3/images/page/2">Next</a>
+    </body></html>
+  `;
+  assert.equal(
+    inferPicazorPageUrlFromHtml(htmlPagerOnly, ''),
+    'https://picazor.com/en/katy-jo-raelyn-3/images'
+  );
+
+  // Non-Picazor HTML and UK block page must return null
+  assert.equal(inferPicazorPageUrlFromHtml('<html><body><p>Hello world</p></body></html>', ''), null);
+  assert.equal(
+    inferPicazorPageUrlFromHtml(
+      '<html><head><title>Picazor | Access Update</title></head><h1>Access Disabled in the UK</h1></html>',
+      ''
+    ),
+    null
+  );
+});
+
 
