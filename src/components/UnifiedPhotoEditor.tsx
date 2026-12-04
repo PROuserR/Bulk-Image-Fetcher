@@ -30,24 +30,33 @@ import {
 import type { EditorToolMode } from '../utils/imageEditorLogic';
 import { ScrapedImage, classifyResolution } from '../utils/scraperLogic';
 
+const StudioChunkPlaceholder: React.FC = () => (
+  <div className="fv-surface rounded-2xl p-6 min-h-[320px] flex items-center justify-center">
+    <div className="flex items-center gap-2.5 text-xs font-mono text-[#71717A] dark:text-[#A1A1AA]">
+      <span className="w-2 h-2 rounded-full bg-[#2F6BFF] animate-pulse" />
+      <span>Initializing studio engine...</span>
+    </div>
+  </div>
+);
+
 const ImageEditorStudio = dynamic(
   () => import('./ImageEditorStudio').then((m) => m.ImageEditorStudio),
-  { ssr: false }
+  { ssr: false, loading: () => <StudioChunkPlaceholder /> }
 );
 
 const CropResizeStudio = dynamic(
   () => import('./CropResizeStudio').then((m) => m.CropResizeStudio),
-  { ssr: false }
+  { ssr: false, loading: () => <StudioChunkPlaceholder /> }
 );
 
 const FilterStudio = dynamic(
   () => import('./FilterStudio').then((m) => m.FilterStudio),
-  { ssr: false }
+  { ssr: false, loading: () => <StudioChunkPlaceholder /> }
 );
 
 const ImageConverterStudio = dynamic(
   () => import('./ImageConverterStudio').then((m) => m.ImageConverterStudio),
-  { ssr: false }
+  { ssr: false, loading: () => <StudioChunkPlaceholder /> }
 );
 
 const TOOL_ICONS: Record<UnifiedEditorTool, React.FC<{ className?: string }>> = {
@@ -329,23 +338,23 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
       />
 
       {/* Unified Top Studio Header + Gallery-Style Editing Tool Bar */}
-      <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
+      <div className="fv-surface rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4" />
-              </span>
-              <h1 className="font-display text-lg sm:text-xl font-bold text-[#0F141F] dark:text-[#F3F6FA] tracking-tight">
-                Photo Editor
-              </h1>
+            <div className="flex items-baseline gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-[#2F6BFF] dark:text-[#3B6CFF] shrink-0" />
+                <h1 className="font-display text-lg sm:text-xl font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight">
+                  Photo Editor
+                </h1>
+              </div>
               {sharedImages.length > 0 && (
-                <span className="px-2 py-0.5 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 font-mono text-[11px] font-semibold tabular-nums">
-                  {sharedImages.length} photo{sharedImages.length === 1 ? '' : 's'}
+                <span className="font-mono text-xs tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
+                  · {sharedImages.length} photo{sharedImages.length === 1 ? '' : 's'} loaded
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-xs sm:text-sm text-[#52525B] dark:text-[#A1A1AA]">
               {activeToolMeta.description}
             </p>
           </div>
@@ -354,7 +363,7 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#111113] hover:bg-[#1E1E22] dark:bg-[#3B6CFF] dark:hover:bg-[#2F6BFF] text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <ImagePlus className="w-3.5 h-3.5" />
               <span>{sharedImages.length > 0 ? 'Open New Photos' : 'Open Photos'}</span>
@@ -363,9 +372,9 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
             <button
               type="button"
               onClick={handleLoadSamplePhotos}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-[#2F6BFF]/40 text-xs font-semibold text-[#111113] dark:text-[#E4E4E7] transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <Sparkles className="w-3.5 h-3.5 text-[#2F6BFF] dark:text-[#3B6CFF]" />
               <span>Load Sample Photos</span>
             </button>
 
@@ -374,7 +383,7 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
                 type="button"
                 onClick={handleClearAll}
                 aria-label="Clear Photo Editor Queue"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-500 hover:text-red-500 transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-medium text-[#71717A] hover:text-red-500 transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear</span>
@@ -383,11 +392,11 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
           </div>
         </div>
 
-        {/* Conventional Gallery Tool Selector Bar */}
+        {/* Tactile Single-Line Tool Selector Bar */}
         <div
           role="tablist"
           aria-label="Photo Editing Tools"
-          className="pt-3 border-t border-[#DCE1EB]/80 dark:border-white/[0.08] flex flex-wrap items-center gap-1.5"
+          className="pt-3.5 border-t border-[#E2E2DF] dark:border-white/[0.08] flex flex-wrap items-center gap-1.5"
         >
           {UNIFIED_EDITOR_TOOLS.map((tool) => {
             const Icon = TOOL_ICONS[tool.id];
@@ -402,8 +411,8 @@ export const UnifiedPhotoEditor: React.FC<UnifiedPhotoEditorProps> = ({
                 onClick={() => handleSelectTool(tool.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer border ${
                   isSelected
-                    ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                    : 'bg-[#F4F6F9] dark:bg-white/[0.04] border-[#DCE1EB] dark:border-white/[0.08] text-slate-700 dark:text-slate-300 hover:border-blue-500/40 hover:text-[#0F141F] dark:hover:text-white'
+                    ? 'bg-[#111113] border-[#111113] dark:bg-[#3B6CFF] dark:border-[#3B6CFF] text-white shadow-xs'
+                    : 'bg-[#F6F6F4] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-[#52525B] dark:text-[#A1A1AA] hover:border-[#2F6BFF]/40 hover:text-[#111113] dark:hover:text-[#F4F4F6]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />

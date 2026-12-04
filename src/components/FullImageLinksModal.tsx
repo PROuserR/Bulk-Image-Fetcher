@@ -294,11 +294,11 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl w-full max-w-5xl h-[88vh] max-h-[900px] flex flex-col shadow-2xl overflow-hidden text-zinc-950 dark:text-zinc-50"
+        className="fv-glass border border-[#E2E2DF] dark:border-white/[0.1] rounded-2xl w-full max-w-5xl h-[88vh] max-h-[900px] flex flex-col shadow-2xl overflow-hidden text-[#111113] dark:text-[#F4F4F6]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <Link2 className="w-5 h-5 text-blue-600 dark:text-blue-500 shrink-0" />
             <div className="min-w-0">
@@ -322,7 +322,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+            className="p-1.5 text-zinc-400 hover:text-[#111113] dark:hover:text-zinc-100 rounded-lg hover:bg-[#EEEEEC] dark:hover:bg-[#18181D] transition-colors cursor-pointer"
             aria-label="Close links modal"
           >
             <X className="w-5 h-5" />
@@ -330,12 +330,12 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
         </div>
 
         {/* View Mode Navigation & Stackable Filter Row */}
-        <div className="px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 space-y-2.5 bg-white dark:bg-[#111318] text-xs">
+        <div className="px-5 py-3 border-b border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5 bg-white/80 dark:bg-[#111114]/80 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div
               role="tablist"
               aria-label="Export Link Formats"
-              className="inline-flex items-center gap-1 flex-wrap p-1 bg-zinc-100 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg"
+              className="inline-flex items-center gap-1 flex-wrap p-1 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg"
             >
               {(
                 [
@@ -364,10 +364,10 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                         setViewMode(arr[(idx - 1 + arr.length) % arr.length].id);
                       }
                     }}
-                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isSelected
-                        ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs'
-                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-200'
+                        ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-white shadow-xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-zinc-200'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -386,7 +386,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                   setFilters((prev) => ({ ...prev, searchQuery: e.target.value }))
                 }
                 placeholder="Filter links..."
-                className="pl-8 pr-3 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs w-44 sm:w-52 text-zinc-950 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="pl-8 pr-3 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs w-44 sm:w-52 text-[#111113] dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
           </div>
@@ -410,7 +410,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                   orientation: e.target.value as OrientationFilter,
                 }))
               }
-              className="bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-md px-2 py-1 text-[11px] text-zinc-700 dark:text-zinc-200 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-md px-2 py-1 text-[11px] text-zinc-700 dark:text-zinc-200 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
             >
               <option value="all">All Orientations</option>
               <option value="landscape">Landscape ({facets.landscape})</option>
@@ -442,7 +442,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
         </div>
 
         {/* Modal Main Content Area */}
-        <div className="flex-1 overflow-auto p-4 sm:p-5 bg-[#F9F9FB] dark:bg-[#090A0F] font-mono text-xs">
+        <div className="flex-1 overflow-auto p-4 sm:p-5 bg-[#F6F6F4] dark:bg-[#09090B] font-mono text-xs">
           {viewMode === 'direct_links' && (
             <div className="flex flex-col h-full space-y-3">
               <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 flex-wrap gap-2 font-sans">
@@ -453,7 +453,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCopy(directLinksText, 'direct_all')}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 rounded-lg font-semibold transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white text-white dark:text-[#111113] rounded-lg font-semibold transition-colors cursor-pointer"
                   >
                     {copiedKey === 'direct_all' ? (
                       <Check className="w-3.5 h-3.5" />
@@ -471,7 +471,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                         `direct_master_image_links_${Date.now()}.txt`
                       )
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#18181D] hover:bg-[#EEEEEC] dark:hover:bg-[#27272F] border border-[#E2E2DF] dark:border-white/[0.08] text-zinc-800 dark:text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Download .TXT</span>
@@ -483,7 +483,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                 readOnly
                 value={directLinksText}
                 rows={18}
-                className="w-full flex-1 p-3.5 bg-white dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-xl font-mono text-[11px] leading-relaxed text-zinc-800 dark:text-zinc-200 focus:outline-none resize-none select-all"
+                className="w-full flex-1 p-3.5 bg-white dark:bg-[#111114] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl font-mono text-[11px] leading-relaxed text-[#111113] dark:text-zinc-200 focus:outline-none resize-none select-all"
                 onClick={(e) => (e.target as HTMLTextAreaElement).select()}
               />
             </div>
@@ -499,7 +499,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCopy(webpageLinksText, 'webpage_all')}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 rounded-lg font-semibold transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white text-white dark:text-[#111113] rounded-lg font-semibold transition-colors cursor-pointer"
                   >
                     {copiedKey === 'webpage_all' ? (
                       <Check className="w-3.5 h-3.5" />
@@ -517,7 +517,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                         `master_webpage_links_${Date.now()}.txt`
                       )
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#18181D] hover:bg-[#EEEEEC] dark:hover:bg-[#27272F] border border-[#E2E2DF] dark:border-white/[0.08] text-zinc-800 dark:text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Download .TXT</span>
@@ -529,7 +529,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                 readOnly
                 value={webpageLinksText}
                 rows={18}
-                className="w-full flex-1 p-3.5 bg-white dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-xl font-mono text-[11px] leading-relaxed text-zinc-800 dark:text-zinc-200 focus:outline-none resize-none select-all"
+                className="w-full flex-1 p-3.5 bg-white dark:bg-[#111114] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl font-mono text-[11px] leading-relaxed text-[#111113] dark:text-zinc-200 focus:outline-none resize-none select-all"
                 onClick={(e) => (e.target as HTMLTextAreaElement).select()}
               />
             </div>
@@ -543,10 +543,10 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                 </span>
               </div>
 
-              <div className="overflow-x-auto bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl">
+              <div className="overflow-x-auto fv-surface rounded-xl">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-zinc-50 dark:bg-[#0B0C10] border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 font-sans">
+                    <tr className="bg-[#EEEEEC] dark:bg-[#18181D] border-b border-[#E2E2DF] dark:border-white/[0.08] text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 font-sans">
                       <th className="py-2.5 px-3 w-12 text-center">#</th>
                       <th className="py-2.5 px-3 w-14">Thumb</th>
                       <th className="py-2.5 px-3">Filename &amp; Dimensions</th>
@@ -706,7 +706,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCopy(jsonExportText, 'json_all')}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 rounded-lg font-semibold transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white text-white dark:text-[#111113] rounded-lg font-semibold transition-colors cursor-pointer"
                   >
                     {copiedKey === 'json_all' ? (
                       <Check className="w-3.5 h-3.5" />
@@ -725,7 +725,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                         'application/json'
                       )
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#18181D] hover:bg-[#EEEEEC] dark:hover:bg-[#27272F] border border-[#E2E2DF] dark:border-white/[0.08] text-zinc-800 dark:text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Download .JSON</span>
@@ -737,7 +737,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                 readOnly
                 value={jsonExportText}
                 rows={18}
-                className="w-full flex-1 p-3.5 bg-white dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-xl font-mono text-[11px] leading-relaxed text-zinc-800 dark:text-zinc-200 focus:outline-none resize-none select-all"
+                className="w-full flex-1 p-3.5 bg-white dark:bg-[#111114] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl font-mono text-[11px] leading-relaxed text-[#111113] dark:text-zinc-200 focus:outline-none resize-none select-all"
                 onClick={(e) => (e.target as HTMLTextAreaElement).select()}
               />
             </div>
@@ -751,7 +751,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCopy(csvExportText, 'csv_all')}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 rounded-lg font-semibold transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white text-white dark:text-[#111113] rounded-lg font-semibold transition-colors cursor-pointer"
                   >
                     {copiedKey === 'csv_all' ? (
                       <Check className="w-3.5 h-3.5" />
@@ -770,7 +770,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                         'text/csv'
                       )
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#18181D] hover:bg-[#EEEEEC] dark:hover:bg-[#27272F] border border-[#E2E2DF] dark:border-white/[0.08] text-zinc-800 dark:text-zinc-200 rounded-lg font-medium transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Download .CSV</span>
@@ -782,7 +782,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
                 readOnly
                 value={csvExportText}
                 rows={18}
-                className="w-full flex-1 p-3.5 bg-white dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-xl font-mono text-[11px] leading-relaxed text-zinc-800 dark:text-zinc-200 focus:outline-none resize-none select-all"
+                className="w-full flex-1 p-3.5 bg-white dark:bg-[#111114] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl font-mono text-[11px] leading-relaxed text-[#111113] dark:text-zinc-200 focus:outline-none resize-none select-all"
                 onClick={(e) => (e.target as HTMLTextAreaElement).select()}
               />
             </div>
@@ -791,7 +791,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
 
         {/* Inline Archive Progress Bar inside Modal when active */}
         {activeArchiveProgress && (
-          <div className="px-5 pt-3 border-t border-zinc-200 dark:border-zinc-800 bg-[#F9F9FB] dark:bg-[#0B0C10]">
+          <div className="px-5 pt-3 border-t border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#0D0D10]">
             <ArchiveDownloadBar
               compact
               progress={activeArchiveProgress}
@@ -823,7 +823,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
         )}
 
         {/* Footer: Single Cobalt Primary CTA + High-Contrast Neutral Secondary + Close */}
-        <div className="px-5 py-3.5 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111318] flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="px-5 py-3.5 border-t border-[#E2E2DF] dark:border-white/[0.08] bg-white/80 dark:bg-[#111114]/80 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400 font-sans">
             <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-500 shrink-0" />
             <span className="tabular-nums">
@@ -851,7 +851,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
               type="button"
               onClick={handleServerDownloadZip}
               disabled={filteredImages.length === 0 || isBusyZipping}
-              className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 disabled:opacity-50 text-white dark:text-zinc-950 rounded-lg font-semibold transition-colors font-sans cursor-pointer whitespace-nowrap tabular-nums"
+              className="flex items-center gap-2 px-4 py-2 bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white disabled:opacity-50 text-white dark:text-[#111113] rounded-lg font-semibold transition-colors font-sans cursor-pointer whitespace-nowrap tabular-nums"
               title="Download all listed full-resolution images as a packaged .ZIP archive"
             >
               <FileArchive className={`w-4 h-4 ${isBusyZipping ? 'animate-bounce' : ''}`} />
@@ -867,7 +867,7 @@ export const FullImageLinksModal: React.FC<FullImageLinksModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 rounded-lg font-medium transition-colors font-sans cursor-pointer"
+              className="px-4 py-2 bg-[#EEEEEC] dark:bg-[#18181D] hover:bg-[#E2E2DF] dark:hover:bg-[#27272F] border border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-200 rounded-lg font-medium transition-colors font-sans cursor-pointer"
             >
               Close
             </button>

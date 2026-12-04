@@ -154,7 +154,7 @@ const ToastCard: React.FC<ToastCardProps> = ({ item, onDismiss }) => {
       onFocusCapture={handlePause}
       onBlurCapture={handleResume}
       data-testid={`toast-${item.variant}`}
-      className="pointer-events-auto relative overflow-hidden bg-white/95 dark:bg-[#111622]/95 backdrop-blur-md border border-[#DCE1EB] dark:border-white/[0.12] rounded-xl shadow-xl px-3.5 py-3 text-xs sm:text-[13px] text-[#0F141F] dark:text-[#F3F6FA]"
+      className="pointer-events-auto relative overflow-hidden fv-glass rounded-xl px-3.5 py-3 text-xs sm:text-[13px] text-[#111113] dark:text-[#F4F4F6]"
     >
       <div className="flex items-start gap-2.5">
         <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${meta.iconClass}`} />
@@ -180,7 +180,7 @@ const ToastCard: React.FC<ToastCardProps> = ({ item, onDismiss }) => {
           onClick={() => onDismiss(item.id)}
           aria-label={`Dismiss ${item.title} notification`}
           title="Dismiss"
-          className="p-1 -mr-1 -mt-0.5 rounded-lg text-slate-400 hover:text-[#0F141F] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors shrink-0 cursor-pointer"
+          className="p-1 -mr-1 -mt-0.5 rounded-lg text-slate-400 hover:text-[#111113] dark:hover:text-white hover:bg-[#EEEEEC] dark:hover:bg-white/[0.08] transition-colors shrink-0 cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -257,7 +257,7 @@ export const NotificationDock: React.FC<NotificationDockProps> = ({
           <button
             type="button"
             onClick={onClearAllNotifications}
-            className="pointer-events-auto px-2.5 py-1 rounded-lg bg-white/95 dark:bg-[#111622]/95 backdrop-blur-md border border-[#DCE1EB] dark:border-white/[0.12] shadow-md text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-[#0F141F] dark:hover:text-white transition-colors cursor-pointer"
+            className="pointer-events-auto px-2.5 py-1 rounded-lg fv-glass text-[11px] font-medium text-[#64646D] dark:text-slate-300 hover:text-[#111113] dark:hover:text-white transition-colors cursor-pointer"
           >
             Clear all ({notifications.length})
           </button>

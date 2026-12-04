@@ -57,14 +57,14 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
           ease: [0.16, 1, 0.3, 1],
         }}
         whileHover={{ y: -2 }}
-        className={`${isMasonry ? 'break-inside-avoid ' : ''}group bg-white dark:bg-[#0E121B] border rounded-xl overflow-hidden transition-colors duration-150 ${
+        className={`${isMasonry ? 'break-inside-avoid ' : ''}group fv-surface rounded-xl overflow-hidden transition-colors duration-150 ${
           isSelected
             ? 'border-blue-600 ring-2 ring-blue-600/25'
-            : 'border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20'
+            : 'hover:border-zinc-300 dark:hover:border-white/[0.16]'
         }`}
       >
         <div
-          className={`relative ${isMasonry ? '' : 'aspect-[4/3] '}bg-[#EEF1F6] dark:bg-[#090C12] overflow-hidden`}
+          className={`relative ${isMasonry ? '' : 'aspect-[4/3] '}bg-[#EEEEEC] dark:bg-[#09090B] overflow-hidden`}
           style={isMasonry ? { aspectRatio } : undefined}
         >
           <button
@@ -164,10 +164,10 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
 
         {isMasonry ? (
           <div className="px-3 py-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#0F141F] dark:text-[#F3F6FA] truncate">
+            <span className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
               {item.filename}
             </span>
-            <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+            <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400 shrink-0">
               {faceScan && !faceScan.error && faceScan.hasHumanFace ? (
                 <span className="text-emerald-600 dark:text-emerald-400 mr-1.5">
                   Person{faceScan.faceCount > 1 ? ` (${faceScan.faceCount})` : ''} ·
@@ -178,10 +178,10 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
           </div>
         ) : (
           <div className="px-3 py-2.5 space-y-0.5">
-            <div className="text-xs font-semibold text-[#0F141F] dark:text-[#F3F6FA] truncate">
+            <div className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
               {item.filename}
             </div>
-            <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+            <div className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400 truncate">
               {item.width > 0 ? `${item.width}×${item.height}` : 'Loading'} · {item.format}
               {item.sizeBytes > 0 ? ` · ${formatBytesCompact(item.sizeBytes)}` : ''}
               {item.rotationDeg ? ` · ${item.rotationDeg}°` : ''}
@@ -190,7 +190,7 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
                   className={
                     faceScan.hasHumanFace
                       ? ' text-emerald-600 dark:text-emerald-400 font-semibold'
-                      : ' text-slate-400 dark:text-slate-500'
+                      : ' text-zinc-400 dark:text-zinc-500'
                   }
                 >
                   {faceScan.hasHumanFace

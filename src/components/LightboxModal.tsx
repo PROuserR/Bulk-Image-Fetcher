@@ -144,13 +144,13 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.97 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl transition-colors"
+            className="fv-surface rounded-xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl transition-colors"
             onClick={(e) => e.stopPropagation()}
           >
         {/* Modal Top Bar */}
-        <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-4">
+        <div className="px-5 py-3.5 border-b border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <h3 className="text-sm sm:text-base font-display font-bold text-zinc-950 dark:text-zinc-50 truncate">
+            <h3 className="text-sm sm:text-base font-display font-bold text-[#111113] dark:text-[#F4F4F6] truncate">
               {image.filename}
             </h3>
             {image.isUnshrunk && (
@@ -168,7 +168,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
             </span>
             <button
               onClick={onClose}
-              className="p-1.5 text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              className="p-1.5 text-zinc-500 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-white rounded-lg hover:bg-[#EEEEEC] dark:hover:bg-[#18181D] transition-colors cursor-pointer"
               aria-label="Close modal"
             >
               <X className="w-5 h-5" />
@@ -179,9 +179,9 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
         {/* Modal Body: Darkroom Viewport + Inspector Sidebar */}
         <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
           {/* Main Visual Viewport */}
-          <div className="relative flex-1 min-w-0 min-h-0 bg-[#090A0F] flex items-center justify-center overflow-auto p-4 pb-16 select-none group min-h-[350px]">
+          <div className="relative flex-1 min-w-0 min-h-0 bg-[#09090B] flex items-center justify-center overflow-auto p-4 pb-16 select-none group min-h-[350px]">
             {isImageLoading && (
-              <div className="absolute inset-0 flex items-center justify-center bg-[#090A0F]/70 z-20">
+              <div className="absolute inset-0 flex items-center justify-center bg-[#09090B]/75 z-20">
                 <div className="w-7 h-7 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
               </div>
             )}
@@ -219,7 +219,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate(-1)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-[#111318]/85 hover:bg-zinc-800 border border-zinc-800 text-zinc-100 backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-[#111114]/85 hover:bg-[#27272F] border border-white/[0.1] text-zinc-100 backdrop-blur-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
                   aria-label="Previous image"
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -227,7 +227,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate(1)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-[#111318]/85 hover:bg-zinc-800 border border-zinc-800 text-zinc-100 backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-[#111114]/85 hover:bg-[#27272F] border border-white/[0.1] text-zinc-100 backdrop-blur-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
                   aria-label="Next image"
                 >
                   <ChevronRight className="w-5 h-5" />
@@ -237,7 +237,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
 
             {/* Floating Zoom & Compare Toolbar */}
             <div className="absolute bottom-4 inset-x-0 flex justify-center items-center gap-2 pointer-events-auto">
-              <div className="bg-[#111318]/90 backdrop-blur-md border border-zinc-800 rounded-lg p-1 flex items-center gap-1 shadow-lg text-zinc-100">
+              <div className="bg-[#111114]/90 backdrop-blur-md border border-white/[0.1] rounded-lg p-1 flex items-center gap-1 shadow-lg text-zinc-100">
                 <button
                   type="button"
                   onClick={() => setZoomLevel((z) => Math.max(0.5, z - 0.25))}
@@ -287,26 +287,26 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
           </div>
 
           {/* Sidebar Metadata */}
-          <div className="w-full lg:w-84 bg-white dark:bg-[#111318] border-t lg:border-t-0 lg:border-l border-zinc-200 dark:border-zinc-800 p-5 flex flex-col justify-between overflow-y-auto">
+          <div className="w-full lg:w-84 bg-white dark:bg-[#111114] border-t lg:border-t-0 lg:border-l border-[#E2E2DF] dark:border-white/[0.08] p-5 flex flex-col justify-between overflow-y-auto">
             <div className="space-y-5">
               <div>
                 <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-3">
                   Resolution &amp; Geometry
                 </h4>
                 <div className="space-y-2 text-xs">
-                  <div className="flex justify-between items-center py-1.5 border-b border-zinc-100 dark:border-zinc-800/80">
+                  <div className="flex justify-between items-center py-1.5 border-b border-[#E2E2DF]/70 dark:border-white/[0.06]">
                     <span className="text-zinc-500 dark:text-zinc-400">Dimensions</span>
-                    <span className="font-mono font-semibold text-zinc-950 dark:text-zinc-100 tabular-nums">
+                    <span className="font-mono font-semibold text-[#111113] dark:text-[#F4F4F6] tabular-nums">
                       {displayWidth && displayHeight ? `${displayWidth} × ${displayHeight} px` : 'Auto-detected'}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center py-1.5 border-b border-zinc-100 dark:border-zinc-800/80">
+                  <div className="flex justify-between items-center py-1.5 border-b border-[#E2E2DF]/70 dark:border-white/[0.06]">
                     <span className="text-zinc-500 dark:text-zinc-400">Format</span>
-                    <span className="font-mono uppercase font-semibold text-zinc-950 dark:text-zinc-100">
+                    <span className="font-mono uppercase font-semibold text-[#111113] dark:text-[#F4F4F6]">
                       {image.format}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center py-1.5 border-b border-zinc-100 dark:border-zinc-800/80">
+                  <div className="flex justify-between items-center py-1.5 border-b border-[#E2E2DF]/70 dark:border-white/[0.06]">
                     <span className="text-zinc-500 dark:text-zinc-400">Resolution Tier</span>
                     <span className="font-semibold text-blue-600 dark:text-blue-400 uppercase tabular-nums">
                       {displayTier === '4k'
@@ -331,7 +331,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                       Unshrinking Method
                     </span>
                     <span
-                      className="font-mono text-[11px] text-zinc-900 dark:text-zinc-200 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 rounded-md block truncate"
+                      className="font-mono text-[11px] text-[#111113] dark:text-zinc-200 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] px-2.5 py-1.5 rounded-md block truncate"
                       title={image.unshrinkMethod}
                     >
                       {image.unshrinkMethod}
@@ -347,7 +347,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                         type="text"
                         readOnly
                         value={image.fullUrl}
-                        className="w-full text-[11px] font-mono bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-md px-2.5 py-1.5 pr-8 text-zinc-800 dark:text-zinc-200 truncate focus:outline-none focus:border-blue-600"
+                        className="w-full text-[11px] font-mono bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-md px-2.5 py-1.5 pr-8 text-[#111113] dark:text-zinc-200 truncate focus:outline-none focus:border-blue-600"
                       />
                       <button
                         onClick={handleCopyUrl}
@@ -440,7 +440,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 font-semibold text-xs rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white text-white dark:text-[#111113] font-semibold text-xs rounded-lg transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Open Full Image in New Webpage</span>
@@ -450,7 +450,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                 href={image.fullUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-1.5 py-2 px-4 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium text-xs rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-1.5 py-2 px-4 bg-[#EEEEEC] dark:bg-[#18181D] hover:bg-[#E2E2DF] dark:hover:bg-[#27272F] border border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 font-medium text-xs rounded-lg transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Open Direct Raw File</span>

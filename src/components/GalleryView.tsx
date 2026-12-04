@@ -199,17 +199,17 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
       }}
       whileHover={{ y: -2 }}
       onClick={() => onSelectImage(img)}
-      className={`group bg-white dark:bg-[#0E121B] border rounded-xl overflow-hidden transition-colors duration-150 flex flex-col cursor-pointer ${
+      className={`group fv-surface border rounded-xl overflow-hidden transition-colors duration-150 flex flex-col cursor-pointer ${
         isSelected
           ? 'border-blue-600 ring-2 ring-blue-600/20 shadow-sm'
-          : 'border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-400 dark:hover:border-white/25'
+          : 'border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-400 dark:hover:border-white/20'
       }`}
     >
       {/* Thumbnail Viewport */}
       <div
         className={`relative ${
           aspectMode === 'wide' ? 'aspect-video' : 'aspect-[4/3]'
-        } bg-zinc-100 dark:bg-[#090A0F] overflow-hidden flex items-center justify-center`}
+        } bg-[#EEEEEC] dark:bg-[#09090B] overflow-hidden flex items-center justify-center`}
       >
         {!isBroken && !isLoaded && (
           <div className="absolute inset-0 animate-pulse bg-zinc-200/80 dark:bg-zinc-800/60" />
@@ -376,7 +376,7 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
           )}
         </div>
 
-        <div className="pt-2.5 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
+        <div className="pt-2.5 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={(e) => {
@@ -763,16 +763,16 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Gallery Header & Filter Workbench */}
-      <section className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6 transition-colors">
+      <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F141F] dark:text-[#F3F6FA] truncate max-w-2xl">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#111113] dark:text-[#F4F4F6] truncate max-w-2xl">
               {pageTitle || 'Extracted Asset Contact Sheet'}
             </h2>
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 flex-wrap tabular-nums">
+            <div className="flex items-center gap-2 text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1 flex-wrap tabular-nums">
               {nestedGalleries.length > 0 && (
                 <>
-                  <span className="font-semibold text-[#0F141F] dark:text-slate-100">
+                  <span className="font-semibold text-[#111113] dark:text-[#F4F4F6]">
                     {nestedGalleries.length} nested {nestedGalleries.length === 1 ? 'gallery' : 'galleries'}
                   </span>
                   <span aria-hidden="true">·</span>
@@ -807,7 +807,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                 value={filters.searchQuery}
                 onChange={(e) => updateFilter('searchQuery', e.target.value)}
                 placeholder="Search filename, gallery, or URL..."
-                className="w-full pl-8.5 pr-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-950 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full pl-8.5 pr-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-[#111113] dark:text-[#F4F4F6] placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -815,7 +815,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               <div
                 role="group"
                 aria-label="Gallery grouping mode"
-                className="inline-flex items-center p-0.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg shrink-0"
+                className="inline-flex items-center p-0.5 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg shrink-0"
               >
                 <button
                   type="button"
@@ -825,7 +825,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   aria-pressed={groupByGallery}
                   className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                     groupByGallery
-                      ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
+                      ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                       : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
                   }`}
                 >
@@ -839,7 +839,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   aria-pressed={!groupByGallery}
                   className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                     !groupByGallery
-                      ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
+                      ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                       : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
                   }`}
                 >
@@ -851,7 +851,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             <div
               role="group"
               aria-label="Card framing aspect"
-              className="inline-flex items-center p-0.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg shrink-0"
+              className="inline-flex items-center p-0.5 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg shrink-0"
             >
               <button
                 type="button"
@@ -861,7 +861,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                 aria-pressed={aspectMode === 'contact'}
                 className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                   aspectMode === 'contact'
-                    ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
+                    ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                     : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
                 }`}
               >
@@ -875,7 +875,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                 aria-pressed={aspectMode === 'wide'}
                 className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                   aspectMode === 'wide'
-                    ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
+                    ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                     : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
                 }`}
               >
@@ -886,7 +886,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
         </div>
 
         {/* High-Level Filter Bar */}
-        <div className="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3 text-xs">
+        <div className="mt-5 pt-4 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <FilterChipsRow
               filters={filters}
@@ -895,7 +895,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               faceScanStatus={faceScanStatus}
             />
 
-            <span aria-hidden="true" className="hidden sm:inline-block h-4 w-px bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
+            <span aria-hidden="true" className="hidden sm:inline-block h-4 w-px bg-zinc-200 dark:bg-white/[0.08] mx-0.5" />
 
             <button
               type="button"
@@ -903,7 +903,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border whitespace-nowrap cursor-pointer ${
                 isCleanStackActive
                   ? 'bg-blue-600 text-white border-blue-600'
-                  : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:border-blue-500'
+                  : 'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-200 border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500'
               }`}
               title="Stack Full Masters + Previewable + Hide Icons/GIFs in one click"
             >
@@ -951,7 +951,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             </div>
           )}
 
-          <div className="pt-2.5 border-t border-zinc-100 dark:border-zinc-800/60 flex flex-wrap items-center justify-between gap-3">
+          <div className="pt-2.5 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 flex-wrap">
               <label className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
                 <span className="font-medium">Format</span>
@@ -959,7 +959,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   aria-label="Filter by format"
                   value={filters.format}
                   onChange={(e) => updateFilter('format', e.target.value)}
-                  className="bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-md px-2 py-1 text-zinc-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-md px-2 py-1 text-[#111113] dark:text-[#F4F4F6] font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   <option value="all">All Formats</option>
                   <option value="jpg">JPG / JPEG</option>
@@ -977,7 +977,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   aria-label="Filter by resolution tier"
                   value={filters.resolution}
                   onChange={(e) => updateFilter('resolution', e.target.value)}
-                  className="bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-md px-2 py-1 text-zinc-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-md px-2 py-1 text-[#111113] dark:text-[#F4F4F6] font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   <option value="all">All Tiers</option>
                   <option value="4k">4K Ultra HD (≥3840px)</option>
@@ -993,7 +993,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   aria-label="Filter by orientation"
                   value={filters.orientation}
                   onChange={(e) => updateFilter('orientation', e.target.value as OrientationFilter)}
-                  className="bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-md px-2 py-1 text-zinc-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-md px-2 py-1 text-[#111113] dark:text-[#F4F4F6] font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   <option value="all">All Orientations</option>
                   <option value="landscape">Landscape ({facets.landscape})</option>
@@ -1009,7 +1009,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     aria-label="Filter by child gallery"
                     value={filters.galleryId || 'all'}
                     onChange={(e) => updateFilter('galleryId', e.target.value)}
-                    className="bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-md px-2 py-1 text-zinc-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 max-w-[200px]"
+                    className="bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-md px-2 py-1 text-[#111113] dark:text-[#F4F4F6] font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 max-w-[200px]"
                   >
                     <option value="all">All Galleries ({images.length})</option>
                     {nestedGalleries.map((gal) => (
@@ -1030,13 +1030,13 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
       </section>
 
       {/* Batch Action Toolbar */}
-      <section className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-colors">
+      <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-colors">
         {/* Left Group: Selection */}
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={handleSelectAll}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] transition-colors whitespace-nowrap cursor-pointer"
           >
             {isAllSelected ? (
               <CheckSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -1059,7 +1059,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               aria-haspopup="menu"
               aria-expanded={openMenu === 'select'}
               onClick={() => setOpenMenu((prev) => (prev === 'select' ? null : 'select'))}
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-[#27272F] transition-colors whitespace-nowrap cursor-pointer"
             >
               <span>Select</span>
               <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
@@ -1069,7 +1069,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               <div
                 role="menu"
                 aria-label="Selection options"
-                className="absolute left-0 mt-1.5 w-56 rounded-xl bg-white dark:bg-[#131824] border border-[#DCE1EB] dark:border-white/[0.12] shadow-lg py-1.5 z-30 text-xs"
+                className="absolute left-0 mt-1.5 w-56 rounded-xl fv-glass border border-[#E2E2DF] dark:border-white/[0.1] shadow-xl py-1.5 z-30 text-xs"
               >
                 <button
                   type="button"
@@ -1146,9 +1146,9 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   onClick={() => onDownloadIndividually(directSaveTargets)}
                   disabled={directSaveTargets.length === 0 || isDownloadingZip || isDirectSaving}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-40 whitespace-nowrap cursor-pointer ${
-                    selectedIds.size === 0
-                      ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                      : 'bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200'
+                      selectedIds.size === 0
+                        ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6]'
                   }`}
                   title="Progressively download images directly in parallel without creating a ZIP"
                 >
@@ -1167,7 +1167,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     type="button"
                     onClick={() => onDownloadIndividually(directSaveTargets, { saveToFolder: true })}
                     disabled={directSaveTargets.length === 0 || isDownloadingZip || isDirectSaving}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-medium transition-colors disabled:opacity-40 whitespace-nowrap cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] rounded-lg text-xs font-medium transition-colors disabled:opacity-40 whitespace-nowrap cursor-pointer"
                     title="Choose a local folder and write all images directly to disk"
                   >
                     <FolderDown className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" />
@@ -1185,7 +1185,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 ${
               selectedIds.size > 0
                 ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                : 'bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                : 'bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-zinc-600 dark:text-zinc-400'
             }`}
             title="Download selected images as a .ZIP archive named after page title"
           >
@@ -1202,7 +1202,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
           <button
             type="button"
             onClick={() => setIsLinksModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             title="View, copy, and export full-res master links & subpage links"
           >
             <Link2 className="w-3.5 h-3.5" />
@@ -1219,13 +1219,13 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               aria-expanded={openMenu === 'studio'}
               disabled={filteredImages.length === 0 && selectedIds.size === 0}
               onClick={() => setOpenMenu((prev) => (prev === 'studio' ? null : 'studio'))}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0F141F] hover:bg-slate-800 dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-white rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white text-white dark:text-[#111113] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
             >
-              <Wand2 className="w-3.5 h-3.5 text-blue-400" />
+              <Wand2 className="w-3.5 h-3.5 text-blue-500" />
               <span className="tabular-nums">
                 Send to Studio ({selectedIds.size > 0 ? selectedIds.size : filteredImages.length})
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
+              <ChevronDown className="w-3.5 h-3.5 opacity-60" />
             </button>
 
             {openMenu === 'studio' && (() => {
@@ -1238,7 +1238,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                 <div
                   role="menu"
                   aria-label="Send images to studio or export tools"
-                  className="absolute right-0 mt-1.5 w-60 rounded-xl bg-white dark:bg-[#131824] border border-[#DCE1EB] dark:border-white/[0.12] shadow-lg py-1.5 z-30 text-xs"
+                  className="absolute right-0 mt-1.5 w-60 rounded-xl fv-glass border border-[#E2E2DF] dark:border-white/[0.1] shadow-xl py-1.5 z-30 text-xs"
                 >
                   {onStageInTray && (
                     <button
@@ -1371,12 +1371,12 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
 
       {/* Contact-Sheet Grid (Grouped by Child Gallery or Flat) */}
       {filteredImages.length === 0 ? (
-        <div className="text-center py-16 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-8">
-          <ImageIcon className="w-10 h-10 mx-auto text-slate-400 mb-3" />
-          <h3 className="text-base font-semibold text-[#0F141F] dark:text-white">
+        <div className="text-center py-16 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-8">
+          <ImageIcon className="w-10 h-10 mx-auto text-zinc-400 mb-3" />
+          <h3 className="text-base font-semibold text-[#111113] dark:text-[#F4F4F6]">
             No images match your stacked filters
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             {activeFilterCount} filter{activeFilterCount !== 1 ? 's' : ''} active. Remove one or reset the filter stack.
           </p>
           {activeFilterCount > 0 && (
@@ -1396,16 +1396,16 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             const allGroupSelected = section.items.every((i) => selectedIds.has(i.id));
             return (
               <section key={section.id} className="space-y-3.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#DCE1EB] dark:border-white/[0.08]">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#E2E2DF] dark:border-white/[0.08]">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono text-xs tabular-nums text-slate-400 shrink-0">
+                      <span className="font-mono text-xs tabular-nums text-zinc-400 shrink-0">
                         {String(sIdx + 1).padStart(2, '0')}.
                       </span>
-                      <h3 className="font-display text-base sm:text-lg font-bold text-[#0F141F] dark:text-white truncate">
+                      <h3 className="font-display text-base sm:text-lg font-bold text-[#111113] dark:text-[#F4F4F6] truncate">
                         {section.title}
                       </h3>
-                      <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                      <span className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 shrink-0">
                         · {section.items.length} photos
                       </span>
                     </div>
@@ -1413,7 +1413,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       href={section.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 truncate max-w-md mt-0.5"
+                      className="inline-flex items-center gap-1 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 truncate max-w-md mt-0.5"
                     >
                       <span className="truncate">{section.url}</span>
                       <ExternalLink className="w-2.5 h-2.5 shrink-0" />
@@ -1423,7 +1423,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleToggleSelectGalleryGroup(section.items)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-blue-500 rounded-lg text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer tabular-nums"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 rounded-lg text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer tabular-nums"
                   >
                     {allGroupSelected ? (
                       <CheckSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -1485,7 +1485,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             type="button"
             onClick={onLoadMorePosts}
             disabled={isLoadingMorePosts}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-zinc-900 hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#111113] hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
           >
             {isLoadingMorePosts ? (
               <>

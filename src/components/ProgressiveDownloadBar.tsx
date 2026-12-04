@@ -93,7 +93,7 @@ export const ProgressiveDownloadBar: React.FC<ProgressiveDownloadBarProps> = ({
     <section
       aria-label="Progressive direct download status"
       data-testid="progressive-download-bar"
-      className={`bg-white/95 dark:bg-[#0E121B]/95 backdrop-blur-md rounded-xl border border-[#DCE1EB] dark:border-white/[0.12] transition-colors ${
+      className={`fv-glass rounded-xl border border-[#E2E2DF] dark:border-white/[0.1] transition-colors ${
         compact ? 'p-3' : 'p-4'
       } ${className}`}
     >

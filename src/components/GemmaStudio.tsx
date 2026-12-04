@@ -1255,7 +1255,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Studio Header & Sub-Mode Switcher */}
-      <section className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 sm:p-6 transition-colors">
+      <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl p-5 sm:p-6 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
@@ -1271,7 +1271,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
               <span aria-hidden="true">·</span>
               <span className="truncate max-w-xs">{statusText}</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-display font-bold text-zinc-950 dark:text-zinc-50 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-display font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight">
               AI Chatbot &amp; Auto-Captioner
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-3xl">
@@ -1283,17 +1283,17 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
             <div
               role="tablist"
               aria-label="AI Chatbot Studio Mode"
-              className="inline-flex p-1 bg-zinc-100 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg"
+              className="inline-flex p-0.5 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={subMode === 'chat'}
                 onClick={() => setSubMode('chat')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   subMode === 'chat'
-                    ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-zinc-200'
                 }`}
               >
                 <MessageSquare className="w-3.5 h-3.5" />
@@ -1304,10 +1304,10 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                 role="tab"
                 aria-selected={subMode === 'caption'}
                 onClick={() => setSubMode('caption')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   subMode === 'caption'
-                    ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-zinc-200'
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
@@ -1320,7 +1320,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                 type="button"
                 onClick={handleWarmModel}
                 disabled={isWarming}
-                className="flex items-center gap-1.5 px-3 py-2 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-1.5 px-3 py-2 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 {isWarming ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
@@ -1345,7 +1345,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
       {subMode === 'chat' && (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Chat Conversation Column */}
-          <div className="lg:col-span-8 bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col overflow-hidden">
+          <div className="lg:col-span-8 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl flex flex-col overflow-hidden">
             <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
               <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -1374,7 +1374,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
             {/* Scrollable Messages Viewport */}
             <div
               ref={chatScrollRef}
-              className="h-[440px] sm:h-[480px] overflow-y-auto p-4 sm:p-5 space-y-4 bg-zinc-50/50 dark:bg-[#0B0C10]/60"
+              className="h-[440px] sm:h-[480px] overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#F6F6F4] dark:bg-[#09090B]"
             >
               {chatMessages.length === 0 && !isChatStreaming ? (
                 <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto px-4 space-y-3">
@@ -1409,7 +1409,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                           className={`max-w-[90%] sm:max-w-[82%] rounded-xl px-4 py-3 text-xs sm:text-sm leading-relaxed border ${
                             isUser
                               ? 'bg-blue-600 text-white border-blue-600'
-                              : 'bg-white dark:bg-[#141720] text-zinc-900 dark:text-zinc-100 border-zinc-200 dark:border-zinc-800'
+                              : 'fv-surface text-[#111113] dark:text-[#F4F4F6] border-[#E2E2DF] dark:border-white/[0.08]'
                           }`}
                         >
                           {msg.images && msg.images.length > 0 && (
@@ -1436,7 +1436,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
 
                   {isChatStreaming && (
                     <div className="flex flex-col items-start">
-                      <div className="max-w-[90%] sm:max-w-[82%] rounded-xl px-4 py-3 text-xs sm:text-sm leading-relaxed border bg-white dark:bg-[#141720] text-zinc-900 dark:text-zinc-100 border-zinc-200 dark:border-zinc-800">
+                      <div className="max-w-[90%] sm:max-w-[82%] rounded-xl px-4 py-3 text-xs sm:text-sm leading-relaxed border fv-surface text-[#111113] dark:text-[#F4F4F6] border-[#E2E2DF] dark:border-white/[0.08]">
                         {streamingAssistantText ? (
                           <FormattedChatText text={streamingAssistantText} streaming />
                         ) : (
@@ -1476,7 +1476,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
               className={`p-3.5 sm:p-4 border-t transition-colors ${
                 isChatDragging
                   ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/20'
-                  : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111318]'
+                  : 'border-[#E2E2DF] dark:border-white/[0.08] fv-surface'
               }`}
             >
               {chatAttachments.length > 0 && (
@@ -1523,7 +1523,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                     type="button"
                     onClick={() => chatFileInputRef.current?.click()}
                     disabled={chatAttachments.length >= 6 || isChatStreaming}
-                    className="flex items-center gap-1.5 px-3 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                    className="flex items-center gap-1.5 px-3 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors disabled:opacity-45 cursor-pointer whitespace-nowrap"
                     title="Attach up to 6 images to this message"
                   >
                     <ImagePlus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -1544,7 +1544,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                     }
                   }}
                   disabled={isChatStreaming}
-                  className="flex-1 min-w-0 px-3.5 py-2.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs sm:text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
 
                 {isChatStreaming ? (
@@ -1573,7 +1573,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
 
           {/* Right Prompt Presets & Multi-Image Shortcuts */}
           <aside className="lg:col-span-4 space-y-4">
-            <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 sm:p-5 space-y-3.5">
+            <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl p-4 sm:p-5 space-y-3.5">
               <h3 className="text-sm font-display font-bold text-zinc-950 dark:text-white">
                 Quick Multi-Image Prompts
               </h3>
@@ -1612,7 +1612,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                         handleSendChat(preset.prompt);
                       }
                     }}
-                    className="w-full text-left p-3 rounded-lg bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 hover:border-blue-500 transition-colors cursor-pointer"
+                    className="w-full text-left p-3 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 transition-colors cursor-pointer"
                   >
                     <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                       {preset.title}
@@ -1625,7 +1625,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
               </div>
             </div>
 
-            <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 sm:p-5 space-y-2.5">
+            <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl p-4 sm:p-5 space-y-2.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 Need Bulk Folder Captioning?
               </h3>
@@ -1635,7 +1635,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
               <button
                 type="button"
                 onClick={() => setSubMode('caption')}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] rounded-lg text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>Open Batch Auto-Captioner</span>
@@ -1648,7 +1648,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
       {/* ==================== MODE 2: BATCH AUTO-CAPTIONER ==================== */}
       {subMode === 'caption' && (
         <div className="space-y-5">
-          <section className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 sm:p-6 space-y-5">
+          <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl p-5 sm:p-6 space-y-5">
             {/* Source Tabs: Select Files vs Server Directory */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800">
               <div className="flex items-center gap-2 flex-wrap">
@@ -1658,7 +1658,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                     captionSourceMode === 'select'
                       ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-blue-500'
+                      : 'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-200 border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500'
                   }`}
                 >
                   <ImagePlus className="w-3.5 h-3.5" />
@@ -1670,7 +1670,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                     captionSourceMode === 'directory'
                       ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-blue-500'
+                      : 'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-200 border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500'
                   }`}
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
@@ -1682,7 +1682,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                 type="button"
                 onClick={handleLoadSampleBatchForCaption}
                 disabled={isCaptioning}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto"
               >
                 <Wand2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>Load 6 Sample Portraits</span>
@@ -1726,7 +1726,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                   className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors cursor-pointer ${
                     isCaptionDragging
                       ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/20'
-                      : 'border-zinc-300 dark:border-zinc-700 hover:border-blue-500 bg-zinc-50/60 dark:bg-[#0B0C10]'
+                      : 'border-[#E2E2DF] dark:border-white/[0.12] hover:border-blue-500 bg-[#F6F6F4] dark:bg-[#09090B]'
                   }`}
                 >
                   <ImagePlus className="w-7 h-7 mx-auto text-blue-600 dark:text-blue-400 mb-2" />
@@ -1789,13 +1789,13 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                       placeholder="e.g. ./public/samples/humans or /path/to/photos"
                       value={dirPathInput}
                       onChange={(e) => setDirPathInput(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs sm:text-sm font-mono text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="w-full pl-9 pr-3 py-2.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs sm:text-sm font-mono text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={() => setDirPathInput('./public/samples/humans')}
-                    className="px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-3.5 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                   >
                     Fill sample folder
                   </button>
@@ -1838,7 +1838,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                   value={captionStyle}
                   onChange={(e) => setCaptionStyle(e.target.value as CaptionStyle)}
                   disabled={isCaptioning}
-                  className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-3 py-2.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs sm:text-sm text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   {CAPTION_STYLES.map((st) => (
                     <option key={st.id} value={st.id}>
@@ -1862,7 +1862,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                   value={customCaptionFocus}
                   onChange={(e) => setCustomCaptionFocus(e.target.value)}
                   disabled={isCaptioning}
-                  className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-3 py-2.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs sm:text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
 
@@ -1910,7 +1910,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
             )}
 
             {isCaptioning && (
-              <div className="p-3.5 rounded-lg bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 space-y-2">
+              <div className="p-3.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-zinc-800 dark:text-zinc-200 flex items-center gap-2">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
@@ -1941,7 +1941,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
 
           {/* Caption Results & Export Bar */}
           {captionResults.length > 0 && (
-            <section className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 sm:p-6 space-y-4">
+            <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl p-5 sm:p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800">
                 <div>
                   <h2 className="text-base font-display font-bold text-zinc-950 dark:text-white">
@@ -1969,7 +1969,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                         'application/json'
                       )
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-medium cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-medium cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>JSON</span>
@@ -1983,7 +1983,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                         'text/csv'
                       )
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-medium cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-medium cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>CSV</span>
@@ -2003,7 +2003,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                         'text/markdown'
                       )
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-medium cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-medium cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Markdown</span>
@@ -2020,7 +2020,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                 </div>
               </div>
 
-              <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+              <div className="divide-y divide-[#E2E2DF] dark:divide-white/[0.06]">
                 {captionResults.map((item) => {
                   const thumb = previewUrlById[item.id];
                   return (
@@ -2063,7 +2063,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                                   item.id
                                 )
                               }
-                              className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500 rounded-md transition-colors cursor-pointer shrink-0"
+                              className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 rounded-md transition-colors cursor-pointer shrink-0"
                             >
                               {copiedId === item.id ? (
                                 <>
@@ -2093,7 +2093,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                               onChange={(e) =>
                                 handleUpdateResultText(item.id, 'caption', e.target.value)
                               }
-                              className="w-full px-3 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-md text-xs sm:text-sm font-medium text-zinc-950 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                              className="w-full px-3 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-md text-xs sm:text-sm font-medium text-zinc-950 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
                             />
                             {item.detailedDescription &&
                               item.detailedDescription !== item.caption && (
@@ -2108,7 +2108,7 @@ export const GemmaStudio: React.FC<GemmaStudioProps> = ({
                                       e.target.value
                                     )
                                   }
-                                  className="w-full px-3 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-md text-xs text-zinc-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                                  className="w-full px-3 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-md text-xs text-zinc-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-600"
                                 />
                               )}
                             {(item.subjects.length > 0 || item.tags.length > 0) && (

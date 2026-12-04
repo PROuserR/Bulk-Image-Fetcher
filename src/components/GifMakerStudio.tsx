@@ -794,16 +794,16 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
       />
 
       {/* Studio Top Bar */}
-      <section className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6 transition-colors space-y-4">
+      <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6 transition-colors space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
               <Film className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
-              <h1 className="font-display text-lg sm:text-xl font-bold text-[#0F141F] dark:text-[#F3F6FA] tracking-tight">
+              <h1 className="font-display text-lg sm:text-xl font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight">
                 GIF89a Motion Studio
               </h1>
             </div>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono tabular-nums">
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono tabular-nums">
               {sourceMode === 'video' ? (
                 <span>Trim a video clip and extract frames or convert directly to animated GIF89a</span>
               ) : items.length === 0 ? (
@@ -830,15 +830,15 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
           <div
             role="group"
             aria-label="GIF Source Mode"
-            className="inline-flex items-center self-start md:self-auto p-0.5 bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl shrink-0"
+            className="inline-flex items-center self-start md:self-auto p-0.5 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl shrink-0"
           >
             <button
               type="button"
               onClick={() => setSourceMode('frames')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 sourceMode === 'frames'
-                  ? 'bg-white dark:bg-[#171E2E] text-[#0F141F] dark:text-white shadow-xs'
-                  : 'text-slate-500 hover:text-[#0F141F] dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                  : 'text-zinc-500 hover:text-[#111113] dark:hover:text-zinc-200'
               }`}
             >
               <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -849,8 +849,8 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
               onClick={() => setSourceMode('video')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 sourceMode === 'video'
-                  ? 'bg-white dark:bg-[#171E2E] text-[#0F141F] dark:text-white shadow-xs'
-                  : 'text-slate-500 hover:text-[#0F141F] dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                  : 'text-zinc-500 hover:text-[#111113] dark:hover:text-zinc-200'
               }`}
             >
               <Video className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -860,13 +860,13 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
         </div>
 
         {sourceMode === 'frames' && (
-          <div className="pt-3 border-t border-[#DCE1EB] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+          <div className="pt-3 border-t border-[#E2E2DF] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isLoadingFiles || isEncoding}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>{items.length > 0 ? 'Add Images' : 'Select Images'}</span>
@@ -876,9 +876,9 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                 type="button"
                 onClick={() => folderInputRef.current?.click()}
                 disabled={isLoadingFiles || isEncoding}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
-                <FolderOpen className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
+                <FolderOpen className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                 <span>Select Folder</span>
               </button>
 
@@ -886,7 +886,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                 type="button"
                 onClick={handleLoadSampleSequence}
                 disabled={isLoadingFiles || isEncoding}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-blue-500 text-[#0F141F] dark:text-slate-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-[#111113] dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>Load Sample Sequence</span>
@@ -908,7 +908,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
         )}
 
         {(errorMsg || statusMsg) && (
-          <div className="pt-3 border-t border-[#DCE1EB] dark:border-white/[0.08]">
+          <div className="pt-3 border-t border-[#E2E2DF] dark:border-white/[0.08]">
             {errorMsg ? (
               <div className="flex items-center gap-2 text-xs text-rose-600 dark:text-rose-400 font-medium">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -953,20 +953,20 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
               ingestFiles(e.dataTransfer.files, false);
             }
           }}
-          className={`bg-white dark:bg-[#0E121B] border-2 border-dashed rounded-2xl p-10 sm:p-14 text-center transition-colors ${
+          className={`fv-surface border-2 border-dashed rounded-2xl p-10 sm:p-14 text-center transition-colors ${
             isDraggingOver
               ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/20'
-              : 'border-[#DCE1EB] dark:border-white/[0.1]'
+              : 'border-[#E2E2DF] dark:border-white/[0.1]'
           }`}
         >
           <div className="max-w-lg mx-auto flex flex-col items-center">
             <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 flex items-center justify-center mb-4">
               <Film className="w-6 h-6 text-blue-600 dark:text-blue-400" />
             </div>
-            <h2 className="font-display text-base sm:text-lg font-bold text-[#0F141F] dark:text-[#F3F6FA]">
+            <h2 className="font-display text-base sm:text-lg font-bold text-[#111113] dark:text-[#F4F4F6]">
               Drop images or a video clip to build an animated GIF
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
               Reorder frames or trim a video clip, set FPS or boomerang loops, resize to
               square/16:9/portrait, add crossfades &amp; captions, and export crisp 256-color GIF89a
               animations locally.
@@ -983,7 +983,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
               <button
                 type="button"
                 onClick={() => setSourceMode('video')}
-                className="flex items-center gap-2 px-4 py-2.5 bg-[#0F141F] dark:bg-white text-white dark:text-[#0F141F] hover:opacity-90 rounded-xl text-xs font-semibold transition-opacity whitespace-nowrap cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2.5 bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white text-white dark:text-[#111113] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Video className="w-4 h-4" />
                 <span>Extract Video Clip → GIF</span>
@@ -991,7 +991,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
               <button
                 type="button"
                 onClick={handleLoadSampleSequence}
-                className="flex items-center gap-2 px-4 py-2.5 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-blue-500 text-[#0F141F] dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-[#111113] dark:text-zinc-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Try 6-Frame Sample</span>
@@ -1017,10 +1017,10 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                   ingestFiles(e.dataTransfer.files, true);
                 }
               }}
-              className={`bg-white dark:bg-[#0E121B] border rounded-2xl p-4 sm:p-5 transition-colors ${
+              className={`fv-surface border rounded-2xl p-4 sm:p-5 transition-colors ${
                 isDraggingOver
                   ? 'border-blue-500 ring-2 ring-blue-500/20'
-                  : 'border-[#DCE1EB] dark:border-white/[0.08]'
+                  : 'border-[#E2E2DF] dark:border-white/[0.08]'
               }`}
             >
               {/* Stage Mode Switch + Live Dimensions */}
@@ -1028,15 +1028,15 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                 <div
                   role="group"
                   aria-label="GIF Stage View"
-                  className="inline-flex items-center p-0.5 bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.08] rounded-lg"
+                  className="inline-flex items-center p-0.5 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg"
                 >
                   <button
                     type="button"
                     onClick={() => setStageMode('preview')}
                     className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                       stageMode === 'preview'
-                        ? 'bg-white dark:bg-[#171E2E] text-[#0F141F] dark:text-white shadow-xs'
-                        : 'text-slate-500 hover:text-[#0F141F] dark:hover:text-slate-200'
+                        ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                        : 'text-zinc-500 hover:text-[#111113] dark:hover:text-zinc-200'
                     }`}
                   >
                     Live Preview
@@ -1047,8 +1047,8 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                     onClick={() => setStageMode('output')}
                     className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 ${
                       stageMode === 'output'
-                        ? 'bg-white dark:bg-[#171E2E] text-[#0F141F] dark:text-white shadow-xs'
-                        : 'text-slate-500 hover:text-[#0F141F] dark:hover:text-slate-200'
+                        ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                        : 'text-zinc-500 hover:text-[#111113] dark:hover:text-zinc-200'
                     }`}
                   >
                     {generatedGif
@@ -1057,7 +1057,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                   </button>
                 </div>
 
-                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                <div className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                   {stageMode === 'output' && generatedGif
                     ? `${generatedGif.width}×${generatedGif.height} · ${generatedGif.frameCount} frames`
                     : `${canvasDimensions.width}×${canvasDimensions.height} px · ${sequenceSteps.length} steps`}
@@ -1065,28 +1065,28 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
               </div>
 
               {/* Visual Canvas or Encoded GIF Output */}
-              <div className="bg-[#EEF1F6] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl p-4 flex items-center justify-center min-h-[320px] sm:min-h-[400px]">
+              <div className="bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl p-4 flex items-center justify-center min-h-[320px] sm:min-h-[400px]">
                 {stageMode === 'output' && generatedGif ? (
                   <div className="flex flex-col items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={generatedGif.url}
                       alt="Generated animated GIF preview"
-                      className="max-w-full max-h-[360px] rounded-lg shadow-sm border border-[#DCE1EB] dark:border-white/[0.08] object-contain"
+                      className="max-w-full max-h-[360px] rounded-lg shadow-sm border border-[#E2E2DF] dark:border-white/[0.08] object-contain"
                     />
                   </div>
                 ) : (
                   <canvas
                     ref={previewCanvasRef}
                     aria-label="Animated GIF sequence canvas preview"
-                    className="max-w-full max-h-[360px] rounded-lg shadow-sm border border-[#DCE1EB] dark:border-white/[0.08] object-contain"
+                    className="max-w-full max-h-[360px] rounded-lg shadow-sm border border-[#E2E2DF] dark:border-white/[0.08] object-contain"
                   />
                 )}
               </div>
 
               {/* Transport Controls (for Live Preview) or Quick Download Strip (for Rendered Output) */}
               {stageMode === 'preview' ? (
-                <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/70 flex flex-wrap items-center justify-between gap-3">
+                <div className="mt-4 pt-3 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -1100,7 +1100,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                       }}
                       disabled={sequenceSteps.length <= 1}
                       aria-label="Previous step"
-                      className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer disabled:opacity-40"
+                      className="p-2 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] hover:bg-zinc-200 dark:hover:bg-white/[0.12] text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer disabled:opacity-40"
                     >
                       <SkipBack className="w-4 h-4" />
                     </button>
@@ -1110,7 +1110,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                       onClick={() => setIsPlaying((p) => !p)}
                       disabled={sequenceSteps.length <= 1}
                       aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111113] dark:bg-[#F4F4F6] text-white dark:text-[#111113] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                     >
                       {isPlaying ? (
                         <>
@@ -1135,7 +1135,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                       }}
                       disabled={sequenceSteps.length <= 1}
                       aria-label="Next step"
-                      className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer disabled:opacity-40"
+                      className="p-2 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] hover:bg-zinc-200 dark:hover:bg-white/[0.12] text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer disabled:opacity-40"
                     >
                       <SkipForward className="w-4 h-4" />
                     </button>
@@ -1166,7 +1166,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                 </div>
               ) : (
                 generatedGif && (
-                  <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/70 flex flex-wrap items-center justify-between gap-3">
+                  <div className="mt-4 pt-3 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
                     <div className="text-xs font-mono tabular-nums text-zinc-600 dark:text-zinc-300">
                       Ready: {generatedGif.filename} · {formatBytesCompact(generatedGif.sizeBytes)}
                     </div>
@@ -1184,13 +1184,13 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
             </section>
 
             {/* Frame Sequence Timeline */}
-            <section className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5">
+            <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
-                  <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-[#F3F6FA]">
+                  <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                     Frame Timeline ({includedItems.length} active)
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     Reorder, duplicate, or exclude frames. Click any frame to jump preview.
                   </p>
                 </div>
@@ -1200,7 +1200,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                     type="button"
                     onClick={reverseTimelineOrder}
                     disabled={items.length < 2}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <ArrowLeftRight className="w-3.5 h-3.5" />
                     <span>Reverse List</span>
@@ -1208,7 +1208,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 transition-colors whitespace-nowrap cursor-pointer"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>Add More</span>
@@ -1230,10 +1230,10 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                       key={item.id}
                       className={`group rounded-xl border p-2 transition-colors ${
                         !item.included
-                          ? 'opacity-55 border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40'
+                          ? 'opacity-55 border-[#E2E2DF] dark:border-white/[0.06] bg-[#F6F6F4]/60 dark:bg-[#09090B]/40'
                           : isActiveInPreview
                             ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/20'
-                            : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-[#0D0F16]'
+                            : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B]'
                       }`}
                     >
                       <button
@@ -1249,7 +1249,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                             setCurrentStepIndex(stepIdx);
                           }
                         }}
-                        className="relative w-full aspect-square rounded-lg overflow-hidden bg-zinc-200 dark:bg-zinc-900 mb-2 block cursor-pointer"
+                        className="relative w-full aspect-square rounded-lg overflow-hidden bg-[#EEEEEC] dark:bg-[#18181D] mb-2 block cursor-pointer"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
@@ -1263,14 +1263,14 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                       </button>
 
                       <div className="px-0.5 space-y-1.5">
-                        <div className="text-[11px] font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                        <div className="text-[11px] font-medium text-[#111113] dark:text-[#F4F4F6] truncate">
                           {item.filename}
                         </div>
                         <div className="text-[10px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                           {item.width}×{item.height}
                         </div>
 
-                        <div className="flex items-center justify-between pt-1 border-t border-zinc-200/70 dark:border-zinc-800/80">
+                        <div className="flex items-center justify-between pt-1 border-t border-[#E2E2DF]/70 dark:border-white/[0.06]">
                           <div className="flex items-center gap-0.5">
                             <button
                               type="button"
@@ -1335,10 +1335,10 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
           </div>
 
           {/* Right Column: Animation & Export Inspector */}
-          <aside className="lg:col-span-4 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 space-y-5 lg:sticky lg:top-20">
-            <div className="flex items-center gap-2 pb-3 border-b border-[#DCE1EB] dark:border-white/[0.08]">
+          <aside className="lg:col-span-4 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-5 space-y-5 lg:sticky lg:top-20">
+            <div className="flex items-center gap-2 pb-3 border-b border-[#E2E2DF] dark:border-white/[0.08]">
               <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-[#F3F6FA]">
+              <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                 Animation Settings
               </h2>
             </div>
@@ -1392,7 +1392,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                     className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                       config.playbackOrder === mode.id
                         ? 'bg-blue-600 text-white border-blue-600'
-                        : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-white/20'
                     }`}
                   >
                     {mode.label}
@@ -1414,7 +1414,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                     clearGeneratedOutput();
                     updateConfig('crossfadeFrames', Number(e.target.value));
                   }}
-                  className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   <option value={0}>Hard Cut (0)</option>
                   <option value={1}>Soft (1 blend)</option>
@@ -1434,7 +1434,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                     clearGeneratedOutput();
                     updateConfig('loopCount', clampLoopCount(Number(e.target.value)));
                   }}
-                  className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   <option value={0}>Infinite Loop</option>
                   <option value={1}>Play Once (1×)</option>
@@ -1447,7 +1447,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
             </div>
 
             {/* Aspect Ratio & Dimensions */}
-            <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3">
+            <div className="pt-3 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-3">
               <span className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200">
                 Canvas Aspect &amp; Size
               </span>
@@ -1462,8 +1462,8 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                     }}
                     className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                       config.aspectPreset === opt.id
-                        ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
-                        : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
+                        ? 'bg-[#111113] dark:bg-[#F4F4F6] text-white dark:text-[#111113] border-[#111113] dark:border-[#F4F4F6]'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-white/20'
                     }`}
                   >
                     {opt.label}
@@ -1484,7 +1484,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                         clearGeneratedOutput();
                         updateConfig('customWidth', Number(e.target.value));
                       }}
-                      className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-900 dark:text-white font-mono tabular-nums"
+                      className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-zinc-900 dark:text-white font-mono tabular-nums"
                     />
                   </label>
                   <label className="text-xs text-zinc-600 dark:text-zinc-400">
@@ -1498,7 +1498,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                         clearGeneratedOutput();
                         updateConfig('customHeight', Number(e.target.value));
                       }}
-                      className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-900 dark:text-white font-mono tabular-nums"
+                      className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-zinc-900 dark:text-white font-mono tabular-nums"
                     />
                   </label>
                 </div>
@@ -1524,7 +1524,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                         className={`py-1 rounded-md text-xs font-mono tabular-nums font-semibold border transition-colors cursor-pointer ${
                           config.maxEdge === edge
                             ? 'bg-blue-600 text-white border-blue-600'
-                            : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
+                            : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300'
                         }`}
                       >
                         {edge}
@@ -1551,8 +1551,8 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                     }}
                     className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                       config.fitMode === fit.id
-                        ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
-                        : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
+                        ? 'bg-[#111113] dark:bg-[#F4F4F6] text-white dark:text-[#111113] border-[#111113] dark:border-[#F4F4F6]'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-white/20'
                     }`}
                   >
                     {fit.label}
@@ -1599,7 +1599,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
             </div>
 
             {/* Caption & Quality Options */}
-            <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3">
+            <div className="pt-3 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-3">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label
@@ -1615,7 +1615,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                       clearGeneratedOutput();
                       updateConfig('captionPosition', e.target.value as GifCaptionPosition);
                     }}
-                    className="text-[11px] bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded px-1.5 py-0.5 text-zinc-700 dark:text-zinc-300"
+                    className="text-[11px] bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded px-1.5 py-0.5 text-zinc-700 dark:text-zinc-300"
                   >
                     <option value="bottom">Bottom</option>
                     <option value="top">Top</option>
@@ -1632,7 +1632,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                     updateConfig('captionText', e.target.value);
                   }}
                   placeholder="Add optional text banner..."
-                  className="w-full px-3 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-3 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
 
@@ -1653,7 +1653,7 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
             </div>
 
             {/* Primary Export Action */}
-            <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 space-y-2.5">
+            <div className="pt-3 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-2.5">
               <button
                 type="button"
                 onClick={handleCreateGif}

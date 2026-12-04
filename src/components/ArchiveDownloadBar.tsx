@@ -113,7 +113,7 @@ export const ArchiveDownloadBar: React.FC<ArchiveDownloadBarProps> = ({
     <section
       aria-label="Compressed archive download progress"
       data-testid="archive-download-bar"
-      className={`bg-white/95 dark:bg-[#0E121B]/95 backdrop-blur-md rounded-xl border border-[#DCE1EB] dark:border-white/[0.12] transition-colors ${
+      className={`fv-glass rounded-xl border border-[#E2E2DF] dark:border-white/[0.1] transition-colors ${
         compact ? 'p-3' : 'p-4'
       } ${className}`}
     >

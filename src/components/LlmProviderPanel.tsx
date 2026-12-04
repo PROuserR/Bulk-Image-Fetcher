@@ -238,7 +238,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
   return (
     <section
       aria-label="LLM Provider and Endpoint Settings"
-      className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 sm:p-5 space-y-4 transition-colors"
+      className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl p-4 sm:p-5 space-y-4 transition-colors"
     >
       {/* Top Row: Provider Mode Switcher */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -285,7 +285,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
           <div
             role="radiogroup"
             aria-label="Select LLM Provider"
-            className="inline-flex flex-wrap p-1 bg-zinc-100 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg gap-0.5"
+            className="inline-flex flex-wrap p-1 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg gap-0.5"
           >
             <button
               type="button"
@@ -294,7 +294,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
               onClick={() => handleSelectProvider('builtin')}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 settings.provider === 'builtin'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
@@ -308,7 +308,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
               onClick={() => handleSelectProvider('gemini')}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 settings.provider === 'gemini'
-                  ? 'bg-white dark:bg-zinc-800 text-blue-700 dark:text-blue-300 shadow-xs'
+                  ? 'bg-white dark:bg-[#27272F] text-blue-700 dark:text-blue-300 shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
@@ -322,7 +322,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
               onClick={() => handleSelectProvider('ollama')}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 settings.provider === 'ollama'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
@@ -336,7 +336,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
               onClick={() => handleSelectProvider('openai-compat')}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 settings.provider === 'openai-compat'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
@@ -350,7 +350,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
               type="button"
               onClick={() => setIsExpanded((v) => !v)}
               aria-expanded={isExpanded}
-              className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:border-blue-500 transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-[#EEEEEC] dark:bg-[#18181D] text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:border-blue-500 transition-colors cursor-pointer"
             >
               {isExpanded ? 'Hide Config' : isOnline ? 'Configure Online AI' : 'Configure URL'}
             </button>
@@ -360,7 +360,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
 
       {/* Online Gemini Vision Panel */}
       {isOnline && isExpanded && (
-        <div className="pt-3.5 border-t border-zinc-200 dark:border-zinc-800 space-y-3.5">
+        <div className="pt-3.5 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-3.5">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
             <div className="md:col-span-5 space-y-1.5">
               <label
@@ -377,7 +377,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                     : DEFAULT_ONLINE_GEMINI_VISION_MODEL
                 }
                 onChange={(e) => onChange({ ...settings, model: e.target.value })}
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs sm:text-sm font-mono text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs sm:text-sm font-mono text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 {onlineModels.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -400,7 +400,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                 value={settings.systemPrompt}
                 onChange={(e) => onChange({ ...settings, systemPrompt: e.target.value })}
                 placeholder="Leave blank to use optimized multimodal vision defaults"
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -410,7 +410,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                 onClick={handleResetDefault}
                 title="Reset to Built-in Server Engine"
                 aria-label="Reset to Built-in Server Engine"
-                className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:text-rose-600 hover:border-rose-400 transition-colors cursor-pointer"
+                className="p-2 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-600 dark:text-zinc-300 hover:text-rose-600 hover:border-rose-400 transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -436,7 +436,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
           )}
 
           {onlineConfigured === null && (
-            <div className="px-3.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 text-xs flex items-center gap-2">
+            <div className="px-3.5 py-2 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-zinc-600 dark:text-zinc-400 text-xs flex items-center gap-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-blue-600 dark:text-blue-400" />
               <span>Checking Online Gemini Vision availability...</span>
             </div>
@@ -446,7 +446,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
 
       {/* Custom / Ollama Endpoint Form */}
       {isCustomEndpoint && isExpanded && (
-        <div className="pt-3.5 border-t border-zinc-200 dark:border-zinc-800 space-y-4">
+        <div className="pt-3.5 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-4">
           {/* Quick Presets */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mr-1">
@@ -461,7 +461,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                   settings.provider === preset.provider &&
                   normalizeLlmBaseUrl(settings.baseUrl, settings.provider) === preset.baseUrl
                     ? 'bg-blue-600/10 border-blue-500/40 text-blue-700 dark:text-blue-300'
-                    : 'bg-zinc-50 dark:bg-[#0B0C10] border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-blue-500'
+                    : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-blue-500'
                 }`}
               >
                 {preset.label}
@@ -507,7 +507,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                     ? 'http://localhost:11434 or your Ollama URL'
                     : 'http://localhost:1234/v1'
                 }
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs sm:text-sm font-mono text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs sm:text-sm font-mono text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -532,7 +532,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                         onChange({ ...settings, model: e.target.value });
                       }
                     }}
-                    className="flex-1 min-w-0 px-2.5 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs font-mono text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="flex-1 min-w-0 px-2.5 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs font-mono text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                   >
                     {discoveredModels.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -549,7 +549,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                       onChange({ ...settings, model: e.target.value })
                     }
                     placeholder="model:tag"
-                    className="w-32 px-2.5 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs font-mono text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-32 px-2.5 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs font-mono text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
               ) : (
@@ -563,7 +563,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                       ? 'e.g. gemma3:4b, llava:latest, qwen2.5vl:7b'
                       : 'e.g. local-model, gemma-3-12b-it'
                   }
-                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs sm:text-sm font-mono text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs sm:text-sm font-mono text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               )}
             </div>
@@ -587,7 +587,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                 onClick={handleResetDefault}
                 title="Reset to Built-in Server Engine"
                 aria-label="Reset to Built-in Server Engine"
-                className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:text-rose-600 hover:border-rose-400 transition-colors cursor-pointer"
+                className="p-2 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-600 dark:text-zinc-300 hover:text-rose-600 hover:border-rose-400 transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -612,7 +612,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                     transport: e.target.value as LlmTransportMode,
                   })
                 }
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 <option value="auto">
                   Auto (Direct Offline for localhost · Proxy Remote)
@@ -641,7 +641,7 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
                   onChange({ ...settings, systemPrompt: e.target.value })
                 }
                 placeholder="Leave blank to use optimized multimodal vision defaults"
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
           </div>

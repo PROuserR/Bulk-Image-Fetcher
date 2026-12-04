@@ -278,7 +278,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
         className={`w-8 sm:w-auto h-8 sm:h-9 sm:px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           isOpen || hasCustomOrOnline
             ? 'border-blue-600/40 bg-blue-600/10 text-blue-700 dark:text-blue-300'
-            : 'border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#131823] text-slate-700 dark:text-slate-200 hover:bg-[#E7EBF2] dark:hover:bg-white/[0.08]'
+            : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-200 hover:bg-[#E2E2DF] dark:hover:bg-[#27272F]'
         }`}
       >
         <Server className="w-3.5 h-3.5 shrink-0" />
@@ -296,12 +296,12 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
             exit={{ opacity: 0, y: -6, scale: 0.96 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
             style={{ transformOrigin: 'top right' }}
-            className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-14 sm:top-11 z-50 sm:w-[480px] max-h-[82vh] overflow-y-auto bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.12] rounded-2xl shadow-2xl p-4 space-y-4"
+            className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-14 sm:top-11 z-50 sm:w-[480px] max-h-[82vh] overflow-y-auto fv-glass border border-[#E2E2DF] dark:border-white/[0.1] rounded-2xl shadow-2xl p-4 space-y-4"
           >
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DCE1EB] dark:border-white/[0.08]">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E2E2DF] dark:border-white/[0.08]">
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
+              <span className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                 Online &amp; Local AI Engines
               </span>
             </div>
@@ -309,7 +309,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label="Close AI Engines"
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#0F141F] dark:hover:text-white hover:bg-[#F4F6F9] dark:hover:bg-white/[0.06] cursor-pointer"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-[#111113] dark:hover:text-white hover:bg-[#EEEEEC] dark:hover:bg-white/[0.06] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -318,7 +318,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
           {/* Section 1: Vision & Text LLM */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F141F] dark:text-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111113] dark:text-zinc-100">
                 <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>AI Assistant LLM</span>
               </div>
@@ -336,7 +336,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]">
               {(
                 [
                   { id: 'builtin', label: 'Local Gemma' },
@@ -351,8 +351,8 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                   onClick={() => handleLlmProviderSwitch(opt.id)}
                   className={`py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap truncate cursor-pointer ${
                     llmSettings.provider === opt.id
-                      ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                      ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-white shadow-xs'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                   }`}
                 >
                   {opt.label}
@@ -361,7 +361,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
             </div>
 
             {llmSettings.provider === 'builtin' ? (
-              <div className="px-3 py-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
+              <div className="px-3 py-2 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-[11px] text-zinc-600 dark:text-zinc-400 flex items-center gap-2">
                 <Cpu className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>Using built-in Gemma 4 E2B multimodal engine.</span>
               </div>
@@ -375,7 +375,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                       : DEFAULT_ONLINE_GEMINI_VISION_MODEL
                   }
                   onChange={(e) => updateLlm({ ...llmSettings, model: e.target.value })}
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   {ONLINE_GEMINI_VISION_MODELS.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -383,7 +383,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                     </option>
                   ))}
                 </select>
-                <div className="px-3 py-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
+                <div className="px-3 py-2 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-[11px] text-zinc-600 dark:text-zinc-400 flex items-center gap-2">
                   <Cloud className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                   <span>
                     {llmOnlineConfigured === false
@@ -407,13 +407,13 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                       }
                     }}
                     placeholder={DEFAULT_OLLAMA_BASE_URL}
-                    className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                   <button
                     type="button"
                     onClick={() => void handleTestLlm()}
                     disabled={llmTesting}
-                    className="h-8 px-2.5 rounded-lg bg-[#0F141F] dark:bg-blue-600 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
+                    className="h-8 px-2.5 rounded-lg bg-[#111113] dark:bg-blue-600 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
                   >
                     {llmTesting ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -435,7 +435,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                     onChange={(e) => {
                       if (e.target.value) updateLlm({ ...llmSettings, model: e.target.value });
                     }}
-                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                   >
                     {llmModels.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -450,7 +450,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                     value={llmSettings.model}
                     onChange={(e) => updateLlm({ ...llmSettings, model: e.target.value })}
                     placeholder="gemma3:4b"
-                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 )}
 
@@ -474,12 +474,12 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
             )}
           </div>
 
-          <div className="border-t border-[#DCE1EB] dark:border-white/[0.08]" />
+          <div className="border-t border-[#E2E2DF] dark:border-white/[0.08]" />
 
           {/* Section 2: Online & Local Image Generation Engine */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F141F] dark:text-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111113] dark:text-zinc-100">
                 <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>Image Generation API</span>
               </div>
@@ -500,7 +500,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
             <div
               role="radiogroup"
               aria-label="Image Generation Engine"
-              className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08]"
+              className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 rounded-xl bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]"
             >
               {IMAGE_GEN_BACKEND_PRESETS.map((preset) => (
                 <button
@@ -511,8 +511,8 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                   onClick={() => handleImgBackendSwitch(preset.backend)}
                   className={`py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     imgSettings.backend === preset.backend
-                      ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                      ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-white shadow-xs'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                   }`}
                 >
                   {preset.backend === 'gemini'
@@ -538,7 +538,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                       : DEFAULT_ONLINE_GEMINI_IMAGE_MODEL
                   }
                   onChange={(e) => updateImg({ ...imgSettings, model: e.target.value })}
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   {ONLINE_GEMINI_IMAGE_MODELS.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -546,7 +546,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                     </option>
                   ))}
                 </select>
-                <div className="px-3 py-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
+                <div className="px-3 py-2 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-[11px] text-zinc-600 dark:text-zinc-400 flex items-center gap-2">
                   <Cloud className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                   <span>
                     {imgOnlineConfigured === false
@@ -570,13 +570,13 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                       }
                     }}
                     placeholder={getDefaultBaseUrlForBackend(imgSettings.backend)}
-                    className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                   <button
                     type="button"
                     onClick={() => void handleTestImg()}
                     disabled={imgTesting}
-                    className="h-8 px-2.5 rounded-lg bg-[#0F141F] dark:bg-blue-600 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
+                    className="h-8 px-2.5 rounded-lg bg-[#111113] dark:bg-blue-600 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
                   >
                     {imgTesting ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -596,7 +596,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                     onChange={(e) => {
                       if (e.target.value) updateImg({ ...imgSettings, model: e.target.value });
                     }}
-                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                   >
                     {imgModels.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -611,7 +611,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
                     value={imgSettings.model}
                     onChange={(e) => updateImg({ ...imgSettings, model: e.target.value })}
                     placeholder="moss-image or checkpoint name"
-                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 )}
 
@@ -635,7 +635,7 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
             )}
           </div>
 
-          <div className="pt-1 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="pt-1 flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
             <WifiOff className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>
               Online Gemini uses server-side cloud AI; local &amp; LAN URLs connect directly offline.

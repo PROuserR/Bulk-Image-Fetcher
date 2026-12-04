@@ -926,15 +926,15 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
             ingestFiles(e.dataTransfer.files, 'Dropped Batch', false);
           }
         }}
-        className={`bg-white dark:bg-[#111318] border rounded-2xl p-6 sm:p-8 transition-colors ${
+        className={`fv-surface border rounded-2xl p-6 sm:p-8 transition-colors ${
           isDraggingFiles
             ? 'border-blue-600 ring-2 ring-blue-600/20'
-            : 'border-zinc-200 dark:border-zinc-800'
+            : 'border-[#E2E2DF] dark:border-white/[0.08]'
         }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-6">
           <div className="max-w-2xl">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-zinc-50 tracking-tight leading-[1.15] [text-wrap:balance]">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight leading-[1.15] [text-wrap:balance]">
               Classify humans offline by facial structure &amp; body proportions.
             </h1>
             <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mt-2">
@@ -945,7 +945,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
           <div
             role="tablist"
             aria-label="Classifier Input Mode"
-            className="grid grid-cols-2 sm:inline-flex items-center p-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-xl shrink-0"
+            className="grid grid-cols-2 sm:inline-flex items-center p-1 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl shrink-0"
           >
             <button
               type="button"
@@ -960,7 +960,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
               }}
               className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 intakeMode === 'browser'
-                  ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-200'
               }`}
             >
@@ -980,7 +980,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
               }}
               className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 intakeMode === 'disk'
-                  ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-200'
               }`}
             >
@@ -992,14 +992,14 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
 
         {/* Mode A: Upload / Drop 100+ Random Images */}
         {intakeMode === 'browser' && (
-          <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-4">
+          <div className="pt-4 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => filesInputRef.current?.click()}
                   disabled={isClassifying}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 disabled:opacity-45 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white text-white dark:text-[#111113] disabled:opacity-45 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <ImagePlus className="w-4 h-4 shrink-0" />
                   <span>{items.length > 0 ? 'Add More Images' : 'Select Images (100+)'}</span>
@@ -1009,7 +1009,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                   type="button"
                   onClick={() => folderInputRef.current?.click()}
                   disabled={isClassifying}
-                  className="flex items-center gap-2 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center gap-2 px-3.5 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <FolderOpen className="w-4 h-4 shrink-0 text-zinc-500" />
                   <span>Open Folder</span>
@@ -1019,7 +1019,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                   type="button"
                   onClick={handleLoadSampleBatch}
                   disabled={isClassifying}
-                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500/60 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500/60 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                   <span>Load Sample Portraits (6)</span>
@@ -1031,14 +1031,14 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                 <div
                   role="group"
                   aria-label="Output Folder Naming"
-                  className="inline-flex items-center p-0.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs"
+                  className="inline-flex items-center p-0.5 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs"
                 >
                   <button
                     type="button"
                     onClick={() => handleNamingModeSwitch('indexed')}
                     className={`px-2.5 py-1.5 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer ${
                       folderNamingMode === 'indexed'
-                        ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
+                        ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                         : 'text-zinc-500 dark:text-zinc-400'
                     }`}
                   >
@@ -1049,7 +1049,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                     onClick={() => handleNamingModeSwitch('descriptive')}
                     className={`px-2.5 py-1.5 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer ${
                       folderNamingMode === 'descriptive'
-                        ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
+                        ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                         : 'text-zinc-500 dark:text-zinc-400'
                     }`}
                   >
@@ -1111,7 +1111,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
         {intakeMode === 'disk' && (
           <form
             onSubmit={handleRunDiskClassification}
-            className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3"
+            className="pt-4 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-3"
           >
             <div className="flex flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
@@ -1123,7 +1123,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                   value={diskPathInput}
                   onChange={(e) => setDiskPathInput(e.target.value)}
                   placeholder="/path/to/100-random-images or ./public/samples/humans"
-                  className="w-full pl-10 pr-4 py-2.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-xl font-mono text-xs sm:text-sm text-zinc-950 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full pl-10 pr-4 py-2.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl font-mono text-xs sm:text-sm text-[#111113] dark:text-[#F4F4F6] placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
 
@@ -1212,7 +1212,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
 
       {/* Live Progress Bar */}
       {isClassifying && (
-        <section className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-3">
+        <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-sm font-semibold text-zinc-950 dark:text-white">
               <Loader2 className="w-4 h-4 animate-spin text-blue-600 dark:text-blue-400 shrink-0" />
@@ -1275,11 +1275,11 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
       )}
 
       {diskWriteSummary && (
-        <div className="px-4 py-3 bg-zinc-50 dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-mono text-zinc-700 dark:text-zinc-300 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 py-3 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl text-xs font-mono text-zinc-700 dark:text-zinc-300 flex flex-wrap items-center justify-between gap-2">
           <span>
             Wrote {diskWriteSummary.writtenFilesCount} files across{' '}
             {diskWriteSummary.foldersCount} folders into{' '}
-            <strong className="text-zinc-950 dark:text-white">{diskWriteSummary.outputDir}</strong>
+            <strong className="text-[#111113] dark:text-[#F4F4F6]">{diskWriteSummary.outputDir}</strong>
           </span>
         </div>
       )}
@@ -1287,10 +1287,10 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
       {/* Empty State Overview before any images are loaded */}
       {items.length === 0 && !isClassifying && (
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-          <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between gap-3">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between gap-3">
             <div>
               <div className="text-xs font-mono text-zinc-400 dark:text-zinc-500">01.</div>
-              <h3 className="font-display text-base font-bold text-zinc-950 dark:text-white mt-1.5">
+              <h3 className="font-display text-base font-bold text-[#111113] dark:text-[#F4F4F6] mt-1.5">
                 Facial &amp; Cranial Structure
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
@@ -1306,10 +1306,10 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
             </button>
           </div>
 
-          <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between gap-3">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between gap-3">
             <div>
               <div className="text-xs font-mono text-zinc-400 dark:text-zinc-500">02.</div>
-              <h3 className="font-display text-base font-bold text-zinc-950 dark:text-white mt-1.5">
+              <h3 className="font-display text-base font-bold text-[#111113] dark:text-[#F4F4F6] mt-1.5">
                 Somatic Body Proportions
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
@@ -1325,10 +1325,10 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
             </button>
           </div>
 
-          <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between gap-3">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between gap-3">
             <div>
               <div className="text-xs font-mono text-zinc-400 dark:text-zinc-500">03.</div>
-              <h3 className="font-display text-base font-bold text-zinc-950 dark:text-white mt-1.5">
+              <h3 className="font-display text-base font-bold text-[#111113] dark:text-[#F4F4F6] mt-1.5">
                 One Unique Folder per Human
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
@@ -1348,10 +1348,10 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
 
       {/* Unclassified Contact Sheet (when images loaded, before running AI) */}
       {items.length > 0 && clusters.length === 0 && (
-        <section className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-4">
+        <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-zinc-950 dark:text-white">
+              <h2 className="font-display text-lg font-bold text-[#111113] dark:text-[#F4F4F6]">
                 Queued Input Images ({items.length})
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
@@ -1364,9 +1364,9 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
             {items.map((item) => (
               <div
                 key={item.id}
-                className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-zinc-50 dark:bg-[#0B0C10]"
+                className="rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] overflow-hidden bg-[#F6F6F4] dark:bg-[#09090B]"
               >
-                <div className="aspect-[3/4] bg-zinc-100 dark:bg-zinc-950 overflow-hidden">
+                <div className="aspect-[3/4] bg-[#EEEEEC] dark:bg-[#09090B] overflow-hidden">
                   <img
                     src={item.previewUrl}
                     alt={item.filename}
@@ -1387,9 +1387,9 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
       {clusters.length > 0 && activeCluster && (
         <div className="space-y-5">
           {/* Global Export Toolbar */}
-          <section className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-0.5">
-              <h2 className="font-display text-lg font-bold text-zinc-950 dark:text-white">
+              <h2 className="font-display text-lg font-bold text-[#111113] dark:text-[#F4F4F6]">
                 Classified Output Folders
               </h2>
               <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums flex-wrap">
@@ -1413,7 +1413,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                   onChange={(e) => setDiskOutputDir(e.target.value)}
                   placeholder="Output directory path..."
                   aria-label="Disk output directory path"
-                  className="px-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-xl font-mono text-xs text-zinc-900 dark:text-zinc-100 w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="px-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl font-mono text-xs text-[#111113] dark:text-[#F4F4F6] w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               )}
 
@@ -1422,7 +1422,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                   type="button"
                   onClick={handleSaveToLocalFolders}
                   disabled={isExporting}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45"
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45"
                 >
                   <FolderDown className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" />
                   <span>
@@ -1455,9 +1455,9 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
           {/* Split-Pane Folder Tree & Image Inspector */}
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* LEFT SIDEBAR: Identity Folders */}
-            <aside className="lg:col-span-4 bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
-              <div className="px-4 py-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between">
-                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+            <aside className="lg:col-span-4 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl overflow-hidden">
+              <div className="px-4 py-3.5 border-b border-[#E2E2DF]/80 dark:border-white/[0.08] flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
                   Identity Folders
                 </span>
                 <span className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
@@ -1465,7 +1465,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                 </span>
               </div>
 
-              <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70 max-h-[600px] overflow-y-auto">
+              <div className="divide-y divide-[#E2E2DF]/60 dark:divide-white/[0.06] max-h-[600px] overflow-y-auto">
                 {clusters.map((cluster) => {
                   const isActive = cluster.clusterId === activeCluster.clusterId;
                   const coverItem = itemById.get(cluster.imageIds[0]);
@@ -1481,10 +1481,10 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                       className={`w-full text-left px-4 py-3 flex items-center gap-3 transition-colors cursor-pointer ${
                         isActive
                           ? 'bg-blue-50/70 dark:bg-blue-950/25'
-                          : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60'
+                          : 'hover:bg-[#EEEEEC]/60 dark:hover:bg-white/[0.04]'
                       }`}
                     >
-                      <div className="w-11 h-11 rounded-lg bg-zinc-100 dark:bg-zinc-900 overflow-hidden shrink-0 border border-zinc-200/70 dark:border-zinc-800 flex items-center justify-center">
+                      <div className="w-11 h-11 rounded-lg bg-[#EEEEEC] dark:bg-[#09090B] overflow-hidden shrink-0 border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-center">
                         {coverItem ? (
                           <img
                             src={coverItem.previewUrl}
@@ -1505,7 +1505,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                             className={`text-xs font-mono font-semibold truncate ${
                               isActive
                                 ? 'text-blue-700 dark:text-blue-400'
-                                : 'text-zinc-950 dark:text-zinc-100'
+                                : 'text-[#111113] dark:text-[#F4F4F6]'
                             }`}
                           >
                             {cluster.folderName}/
@@ -1527,9 +1527,9 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
             </aside>
 
             {/* RIGHT STAGE: Active Folder Details & Images */}
-            <div className="lg:col-span-8 bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="lg:col-span-8 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6 space-y-5">
               {/* Folder Header + Rename / Merge / Single ZIP */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-zinc-800/80">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2E2DF]/80 dark:border-white/[0.08]">
                 <div className="min-w-0">
                   {editingClusterId === activeCluster.clusterId ? (
                     <div className="flex items-center gap-2">
@@ -1543,7 +1543,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                         }}
                         aria-label="New folder name"
                         autoFocus
-                        className="px-2.5 py-1 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-300 dark:border-zinc-700 rounded-lg font-mono text-sm text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="px-2.5 py-1 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.12] rounded-lg font-mono text-sm text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                       />
                       <button
                         type="button"
@@ -1557,14 +1557,14 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                         type="button"
                         onClick={() => setEditingClusterId(null)}
                         aria-label="Cancel rename"
-                        className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                        className="p-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-600 dark:text-zinc-300 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <h3 className="font-display text-lg font-bold text-zinc-950 dark:text-white font-mono truncate">
+                      <h3 className="font-display text-lg font-bold text-[#111113] dark:text-[#F4F4F6] font-mono truncate">
                         {activeCluster.folderName}/
                       </h3>
                       <button
@@ -1598,7 +1598,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                         onChange={(e) => {
                           if (e.target.value) handleMergeActiveInto(e.target.value);
                         }}
-                        className="px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+                        className="px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
                       >
                         <option value="">Merge into...</option>
                         {clusters
@@ -1616,7 +1616,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                     type="button"
                     onClick={() => handleExportAllZip(activeCluster)}
                     disabled={isExporting}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Download Folder ZIP</span>
@@ -1626,9 +1626,9 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
 
               {/* Facial Structure & Body Proportions Summary */}
               {!activeCluster.isNonHuman && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-zinc-50/70 dark:bg-[#0B0C10] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl p-4">
                   <div>
-                    <div className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    <div className="font-semibold text-[#111113] dark:text-[#F4F4F6]">
                       Facial Structure Profile
                     </div>
                     <div className="text-zinc-600 dark:text-zinc-400 mt-1 space-y-0.5">
@@ -1645,7 +1645,7 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                     </div>
                   </div>
                   <div>
-                    <div className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    <div className="font-semibold text-[#111113] dark:text-[#F4F4F6]">
                       Body Proportions Profile
                     </div>
                     <div className="text-zinc-600 dark:text-zinc-400 mt-1 space-y-0.5">
@@ -1672,9 +1672,9 @@ export const HumanClassifierStudio: React.FC<HumanClassifierStudioProps> = ({
                   return (
                     <article
                       key={imgId}
-                      className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-[#0B0C10] overflow-hidden flex flex-col"
+                      className="rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] overflow-hidden flex flex-col"
                     >
-                      <div className="aspect-[3/4] bg-zinc-100 dark:bg-zinc-950 overflow-hidden">
+                      <div className="aspect-[3/4] bg-[#EEEEEC] dark:bg-[#09090B] overflow-hidden">
                         <img
                           src={item.previewUrl}
                           alt={item.filename}

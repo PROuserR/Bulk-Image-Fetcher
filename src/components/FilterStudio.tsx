@@ -760,15 +760,15 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
               ingestFiles(e.dataTransfer.files, false);
             }
           }}
-          className={`bg-white dark:bg-[#111318] border rounded-2xl p-6 sm:p-8 transition-colors ${
+          className={`fv-surface border rounded-2xl p-6 sm:p-8 transition-colors ${
             isDraggingFiles
               ? 'border-blue-600 ring-2 ring-blue-600/20'
-              : 'border-zinc-200 dark:border-zinc-800'
+              : 'border-[#E2E2DF] dark:border-white/[0.08]'
           }`}
         >
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
             <div className="max-w-2xl">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-zinc-50 tracking-tight leading-[1.15] [text-wrap:balance]">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight leading-[1.15] [text-wrap:balance]">
                 Color grade adjustments &amp; Snapchat-inspired AR lenses.
               </h1>
               <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mt-2">
@@ -791,7 +791,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                 type="button"
                 onClick={() => folderInputRef.current?.click()}
                 disabled={isLoadingFiles}
-                className="flex items-center gap-2 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-zinc-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
               >
                 <FolderOpen className="w-4 h-4 shrink-0 text-zinc-500" />
                 <span>Open Folder</span>
@@ -801,7 +801,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                 type="button"
                 onClick={handleLoadSamplePortraits}
                 disabled={isLoadingFiles}
-                className="flex items-center gap-1.5 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500/60 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500/60 text-[#111113] dark:text-zinc-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>Load 6 Sample Portraits</span>
@@ -836,10 +836,10 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
       {/* Empty State Showcase */}
       {!isLoadingFiles && items.length === 0 && (
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-          <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between gap-3">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between gap-3">
             <div>
               <div className="text-xs font-mono text-zinc-400 dark:text-zinc-500">01.</div>
-              <h3 className="font-display text-base font-bold text-zinc-950 dark:text-white mt-1.5">
+              <h3 className="font-display text-base font-bold text-[#111113] dark:text-[#F4F4F6] mt-1.5">
                 14-Control Adjustment Suite
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
@@ -855,10 +855,10 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
             </button>
           </div>
 
-          <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between gap-3">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between gap-3">
             <div>
               <div className="text-xs font-mono text-zinc-400 dark:text-zinc-500">02.</div>
-              <h3 className="font-display text-base font-bold text-zinc-950 dark:text-white mt-1.5">
+              <h3 className="font-display text-base font-bold text-[#111113] dark:text-[#F4F4F6] mt-1.5">
                 Snapchat-Inspired Lenses
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
@@ -877,10 +877,10 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
             </button>
           </div>
 
-          <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between gap-3">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between gap-3">
             <div>
               <div className="text-xs font-mono text-zinc-400 dark:text-zinc-500">03.</div>
-              <h3 className="font-display text-base font-bold text-zinc-950 dark:text-white mt-1.5">
+              <h3 className="font-display text-base font-bold text-[#111113] dark:text-[#F4F4F6] mt-1.5">
                 Before/After Split &amp; Batch Export
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
@@ -903,11 +903,11 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT 8 COLS: Interactive Stage + Filmstrip */}
           <div className="lg:col-span-8 space-y-5">
-            <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
               {/* Stage Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold text-zinc-950 dark:text-white truncate">
+                  <div className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
                     {activeItem.filename}
                   </div>
                   <div className="flex items-center gap-2 text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 mt-0.5">
@@ -935,7 +935,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                       compareSplit
                         ? 'bg-blue-600 text-white border-blue-600'
-                        : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-200 border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20'
                     }`}
                   >
                     <SplitSquareHorizontal className="w-3.5 h-3.5" />
@@ -947,7 +947,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                       <button
                         type="button"
                         onClick={handleAutoDetectFace}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <ScanFace className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                         <span>Auto-Detect Face</span>
@@ -957,7 +957,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                         type="button"
                         onClick={() => setShowAnchorGuide((v) => !v)}
                         aria-pressed={showAnchorGuide}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 rounded-lg text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-zinc-600 dark:text-zinc-300 rounded-lg text-xs font-medium hover:border-zinc-300 dark:hover:border-white/20 transition-colors cursor-pointer"
                         title="Toggle draggable face target marker"
                       >
                         {showAnchorGuide ? (
@@ -974,7 +974,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                     type="button"
                     onClick={handleResetAll}
                     disabled={activeEffectCount === 0}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:text-rose-600 dark:hover:text-rose-400 disabled:opacity-40 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:text-rose-600 dark:hover:text-rose-400 disabled:opacity-40 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Reset All</span>
@@ -983,7 +983,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
               </div>
 
               {/* Darkroom Viewport */}
-              <div className="bg-[#090A0F] rounded-xl p-3 sm:p-4 flex items-center justify-center min-h-[340px] sm:min-h-[440px] overflow-hidden select-none">
+              <div className="bg-[#09090B] border border-white/[0.08] rounded-xl p-3 sm:p-4 flex items-center justify-center min-h-[340px] sm:min-h-[440px] overflow-hidden select-none">
                 <div
                   ref={stageBoxRef}
                   className="relative inline-flex items-center justify-center max-w-full max-h-[540px] overflow-hidden rounded-lg shadow-2xl"
@@ -1069,13 +1069,13 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
             </div>
 
             {/* Filmstrip / Batch Queue */}
-            <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={toggleSelectAll}
-                    className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:text-zinc-950 dark:hover:text-white cursor-pointer"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:text-[#111113] dark:hover:text-white cursor-pointer"
                   >
                     {selectedItems.length === items.length && items.length > 0 ? (
                       <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -1113,10 +1113,10 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                       className={`group relative rounded-xl overflow-hidden border transition-all cursor-pointer ${
                         isActive
                           ? 'border-blue-600 ring-2 ring-blue-600/25'
-                          : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600'
+                          : 'border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-400 dark:hover:border-white/25'
                       }`}
                     >
-                      <div className="aspect-square bg-zinc-100 dark:bg-[#090A0F]">
+                      <div className="aspect-square bg-[#EEEEEC] dark:bg-[#09090B]">
                         <img
                           src={it.previewUrl}
                           alt={it.filename}
@@ -1147,7 +1147,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                           <span className="w-2.5 h-2.5 border border-white/80 rounded-[2px]" />
                         )}
                       </button>
-                      <div className="px-2 py-1 bg-white dark:bg-[#111318] text-[10px] font-mono text-zinc-600 dark:text-zinc-300 truncate">
+                      <div className="px-2 py-1 bg-[#F6F6F4] dark:bg-[#09090B] text-[10px] font-mono text-zinc-600 dark:text-zinc-300 truncate">
                         {it.filename}
                       </div>
                     </div>
@@ -1158,22 +1158,22 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
           </div>
 
           {/* RIGHT 4 COLS: 3-Tab Inspector */}
-          <aside className="lg:col-span-4 bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden flex flex-col">
+          <aside className="lg:col-span-4 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl overflow-hidden flex flex-col">
             {/* 3-Tab Switcher */}
             <div
               role="tablist"
               aria-label="Filter Studio Inspector Tabs"
-              className="grid grid-cols-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-[#0D0F16]"
+              className="grid grid-cols-3 border-b border-[#E2E2DF] dark:border-white/[0.08] bg-[#EEEEEC]/70 dark:bg-[#09090B]"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={inspectorTab === 'adjustments'}
                 onClick={() => setInspectorTab('adjustments')}
-                className={`flex items-center justify-center gap-1.5 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 py-3 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                   inspectorTab === 'adjustments'
-                    ? 'border-blue-600 text-zinc-950 dark:text-white bg-white dark:bg-[#111318]'
-                    : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    ? 'border-blue-600 text-[#111113] dark:text-[#F4F4F6] bg-white dark:bg-[#18181D]'
+                    : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-zinc-200'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -1185,10 +1185,10 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                 role="tab"
                 aria-selected={inspectorTab === 'lenses'}
                 onClick={() => setInspectorTab('lenses')}
-                className={`flex items-center justify-center gap-1.5 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 py-3 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                   inspectorTab === 'lenses'
-                    ? 'border-blue-600 text-zinc-950 dark:text-white bg-white dark:bg-[#111318]'
-                    : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    ? 'border-blue-600 text-[#111113] dark:text-[#F4F4F6] bg-white dark:bg-[#18181D]'
+                    : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-zinc-200'
                 }`}
               >
                 <Wand2 className="w-3.5 h-3.5" />
@@ -1200,10 +1200,10 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                 role="tab"
                 aria-selected={inspectorTab === 'export'}
                 onClick={() => setInspectorTab('export')}
-                className={`flex items-center justify-center gap-1.5 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 py-3 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                   inspectorTab === 'export'
-                    ? 'border-blue-600 text-zinc-950 dark:text-white bg-white dark:bg-[#111318]'
-                    : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    ? 'border-blue-600 text-[#111113] dark:text-[#F4F4F6] bg-white dark:bg-[#18181D]'
+                    : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-zinc-200'
                 }`}
               >
                 <Download className="w-3.5 h-3.5" />
@@ -1234,7 +1234,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                             className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
                               isSelected
                                 ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/30 text-zinc-950 dark:text-white'
-                                : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 text-zinc-800 dark:text-zinc-200'
+                                : 'border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-400 dark:hover:border-white/25 text-zinc-800 dark:text-zinc-200'
                             }`}
                           >
                             <span
@@ -1260,7 +1260,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                   ).map((group) => (
                     <div
                       key={group.id}
-                      className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3"
+                      className="pt-4 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-3"
                     >
                       <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         {group.title}
@@ -1348,7 +1348,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                             className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1 ${
                               isSelected
                                 ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/30 text-zinc-950 dark:text-white'
-                                : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 text-zinc-800 dark:text-zinc-200'
+                                : 'border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-400 dark:hover:border-white/25 text-zinc-800 dark:text-zinc-200'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1.5">
@@ -1368,7 +1368,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                   </div>
 
                   {/* Lens Intensity */}
-                  <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3">
+                  <div className="pt-4 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-3">
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <label
@@ -1401,7 +1401,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
 
                   {/* Face Anchor Alignment Controls */}
                   {currentLensMeta.needsFaceAnchor && (
-                    <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3">
+                    <div className="pt-4 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                           Face Alignment
@@ -1517,7 +1517,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                           format: e.target.value as OutputFormat,
                         }))
                       }
-                      className="w-full px-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs font-medium text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="w-full px-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs font-medium text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                     >
                       <option value="keep">Keep Original Format</option>
                       <option value="png">PNG (Lossless)</option>
@@ -1573,7 +1573,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                         }))
                       }
                       placeholder="{index3}_{name}_{w}x{h} (optional)"
-                      className="w-full px-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="w-full px-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
 
@@ -1593,7 +1593,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                           setOutputConfig((prev) => ({ ...prev, suffix: e.target.value }))
                         }
                         placeholder="_filtered"
-                        className="w-full px-3 py-2 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="w-full px-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                       />
                     </div>
                   )}
@@ -1602,7 +1602,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
             </div>
 
             {/* Persistent Export Footer pinned outside scrollable area */}
-            <div className="p-4 sm:p-5 bg-zinc-50/70 dark:bg-[#0D0F16] border-t border-zinc-200 dark:border-zinc-800 space-y-2.5 shrink-0">
+            <div className="p-4 sm:p-5 bg-[#F6F6F4] dark:bg-[#09090B] border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5 shrink-0">
               {exportProgress && (
                 <div className="flex items-center gap-2 text-xs font-mono text-blue-600 dark:text-blue-400">
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -1624,7 +1624,7 @@ export const FilterStudio: React.FC<FilterStudioProps> = ({
                 type="button"
                 onClick={handleBatchExportZip}
                 disabled={isExporting || selectedItems.length === 0}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-45 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 disabled:opacity-45 text-[#111113] dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 <FileArchive className="w-4 h-4 shrink-0" />
                 <span className="tabular-nums">

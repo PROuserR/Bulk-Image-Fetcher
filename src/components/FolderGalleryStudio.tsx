@@ -927,14 +927,14 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
       />
 
       {/* Studio Header Card */}
-      <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6">
+      <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0F141F] dark:text-[#F3F6FA] tracking-tight">
+            <h1 className="font-display text-xl sm:text-2xl font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight">
               Folder Gallery
             </h1>
             {items.length > 0 ? (
-              <p className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
+              <p className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                 {folderName} · {visibleItems.length}
                 {visibleItems.length !== items.length ? ` of ${items.length}` : ''} images ·{' '}
                 {subfolders.length} folder{subfolders.length === 1 ? '' : 's'}
@@ -943,7 +943,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                 {starredCount > 0 ? ` · ${starredCount} starred` : ''}
               </p>
             ) : (
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
                 Pick any local folder or drop directories to browse photos with live grid zooming, multi-field sorting, and a fullscreen lightbox viewer.
               </p>
             )}
@@ -964,7 +964,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isReadingFolder}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>Pick Files</span>
@@ -973,7 +973,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
             <button
               type="button"
               onClick={handleLoadSampleFolder}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>Try Sample Folder</span>
@@ -984,7 +984,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                 type="button"
                 onClick={handleClearGallery}
                 aria-label="Clear loaded folder"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear</span>
@@ -999,10 +999,10 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
         <motion.div
           animate={{ scale: isDragActive ? 1.012 : 1 }}
           transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-          className={`bg-white dark:bg-[#0E121B] border-2 border-dashed rounded-2xl p-10 sm:p-14 text-center transition-colors ${
+          className={`fv-surface border-2 border-dashed rounded-2xl p-10 sm:p-14 text-center transition-colors ${
             isDragActive
               ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/20'
-              : 'border-[#DCE1EB] dark:border-white/[0.12]'
+              : 'border-[#E2E2DF] dark:border-white/[0.12]'
           }`}
         >
           <div className="max-w-lg mx-auto space-y-4">
@@ -1012,15 +1012,15 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                 scale: isDragActive ? 1.08 : 1,
               }}
               transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-              className="w-12 h-12 mx-auto rounded-2xl bg-[#EEF1F6] dark:bg-white/[0.06] flex items-center justify-center text-blue-600 dark:text-blue-400"
+              className="w-12 h-12 mx-auto rounded-2xl bg-[#EEEEEC] dark:bg-[#18181D] flex items-center justify-center text-blue-600 dark:text-blue-400"
             >
               <FolderOpen className="w-6 h-6" />
             </motion.div>
             <div className="space-y-1.5">
-              <h2 className="font-display text-lg font-bold text-[#0F141F] dark:text-[#F3F6FA]">
+              <h2 className="font-display text-lg font-bold text-[#111113] dark:text-[#F4F4F6]">
                 Drop a folder here or pick a directory
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
                 Supports nested subfolders, JPG, PNG, WebP, GIF, AVIF, and SVG. All thumbnails, sorting, and zooming stay 100% private in your browser.
               </p>
             </div>
@@ -1036,7 +1036,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
               <button
                 type="button"
                 onClick={handleLoadSampleFolder}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Load Sample Shoot (10 Photos)</span>
@@ -1049,27 +1049,27 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
       {/* Gallery Controls Bar & Views */}
       {items.length > 0 && (
         <>
-          <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
             {/* Row 1: Search, Filters, Sort, Zoom & View Switch */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               {/* Search & Filter Group */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative w-full sm:w-40">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search filename..."
                     aria-label="Search gallery images"
-                    className="w-full h-9 pl-8 pr-7 rounded-xl bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.1] text-xs text-[#0F141F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full h-9 pl-8 pr-7 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-xs text-[#111113] dark:text-[#F4F4F6] placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
                       aria-label="Clear search"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1081,7 +1081,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     aria-label="Filter by subfolder"
                     value={subfolderFilter}
                     onChange={(e) => setSubfolderFilter(e.target.value)}
-                    className="h-9 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.1] text-xs text-[#0F141F] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+                    className="h-9 px-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-xs text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
                   >
                     <option value="all">Folders ({items.length})</option>
                     {subfolders.map((sf) => (
@@ -1097,7 +1097,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     aria-label="Filter by image format"
                     value={formatFilter}
                     onChange={(e) => setFormatFilter(e.target.value)}
-                    className="h-9 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.1] text-xs text-[#0F141F] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+                    className="h-9 px-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-xs text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
                   >
                     <option value="all">All Formats</option>
                     {availableFormats.map((fmt) => (
@@ -1114,7 +1114,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                   onChange={(e) =>
                     setOrientationFilter(e.target.value as GalleryOrientationFilter)
                   }
-                  className="h-9 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.1] text-xs text-[#0F141F] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+                  className="h-9 px-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-xs text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
                 >
                   <option value="all">All Ratios</option>
                   <option value="landscape">Landscape</option>
@@ -1130,7 +1130,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                   className={`h-9 px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     favoritesOnly
                       ? 'bg-amber-500/15 border-amber-400/60 text-amber-700 dark:text-amber-300'
-                      : 'bg-[#F4F6F9] dark:bg-[#090C12] border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/20'
+                      : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-600 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-white/20'
                   }`}
                 >
                   <Star className={`w-3.5 h-3.5 ${favoritesOnly ? 'fill-amber-400' : ''}`} />
@@ -1153,7 +1153,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                       ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
                       : faceScanStatus.isScanning
                         ? 'bg-blue-600/10 border-blue-500/40 text-blue-700 dark:text-blue-300'
-                        : 'bg-[#F4F6F9] dark:bg-[#090C12] border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/20'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-600 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-white/20'
                   }`}
                 >
                   {faceScanStatus.isScanning ? (
@@ -1182,12 +1182,12 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
 
               {/* Sort, Thumbnail Zoom & Layout Group */}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1 bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.1] rounded-xl p-1">
+                <div className="inline-flex items-center gap-1 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl p-1">
                   <select
                     aria-label="Sort gallery by"
                     value={sortField}
                     onChange={(e) => setSortField(e.target.value as GallerySortField)}
-                    className="h-7 px-1.5 bg-transparent text-xs font-medium text-[#0F141F] dark:text-slate-100 focus:outline-none cursor-pointer"
+                    className="h-7 px-1.5 bg-transparent text-xs font-medium text-[#111113] dark:text-[#F4F4F6] focus:outline-none cursor-pointer"
                   >
                     <option value="name">Sort: Name</option>
                     <option value="date">Sort: Date Modified</option>
@@ -1203,7 +1203,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     }
                     aria-label={`Sort direction: ${sortDirection === 'asc' ? 'Ascending' : 'Descending'}`}
                     title={sortDirection === 'asc' ? 'Ascending' : 'Descending'}
-                    className="h-7 px-2 rounded-lg bg-white dark:bg-[#151C28] border border-[#DCE1EB] dark:border-white/[0.08] text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    className="h-7 px-2 rounded-lg bg-white dark:bg-[#27272F] border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-medium text-zinc-700 dark:text-zinc-200 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
                     {sortDirection === 'asc' ? (
                       <>
@@ -1221,13 +1221,13 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
 
                 {/* Grid Zoom Density Slider (Left = Smaller/Compact, Right = Larger Thumbnails) */}
                 {layoutMode !== 'list' && (
-                  <div className="inline-flex items-center gap-1.5 h-9 px-2 rounded-xl bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.1]">
+                  <div className="inline-flex items-center gap-1.5 h-9 px-2 rounded-xl bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]">
                     <button
                       type="button"
                       onClick={() => setGridZoom((z) => Math.min(5, z + 1))}
                       aria-label="Smaller thumbnails"
                       title="Smaller thumbnails (more columns)"
-                      className="text-slate-500 hover:text-[#0F141F] dark:hover:text-white cursor-pointer"
+                      className="text-zinc-500 hover:text-[#111113] dark:hover:text-white cursor-pointer"
                     >
                       <ZoomOut className="w-3.5 h-3.5" />
                     </button>
@@ -1246,7 +1246,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                       onClick={() => setGridZoom((z) => Math.max(1, z - 1))}
                       aria-label="Larger thumbnails"
                       title="Larger thumbnails"
-                      className="text-slate-500 hover:text-[#0F141F] dark:hover:text-white cursor-pointer"
+                      className="text-zinc-500 hover:text-[#111113] dark:hover:text-white cursor-pointer"
                     >
                       <ZoomIn className="w-3.5 h-3.5" />
                     </button>
@@ -1260,11 +1260,11 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                       setGridFitMode((m) => (m === 'cover' ? 'contain' : 'cover'))
                     }
                     aria-label={`Thumbnail framing: ${gridFitMode}`}
-                    className="h-9 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="h-9 px-2.5 rounded-xl bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-medium text-zinc-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
                     {gridFitMode === 'cover' ? (
                       <>
-                        <Maximize className="w-3.5 h-3.5 text-slate-500" />
+                        <Maximize className="w-3.5 h-3.5 text-zinc-500" />
                         <span>Fill</span>
                       </>
                     ) : (
@@ -1280,7 +1280,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                 <div
                   role="group"
                   aria-label="Gallery layout mode"
-                  className="inline-flex items-center p-1 bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.1] rounded-xl"
+                  className="inline-flex items-center p-1 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl"
                 >
                   {(
                     [
@@ -1298,15 +1298,15 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                         aria-pressed={active}
                         className={`relative inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                           active
-                            ? 'text-[#0F141F] dark:text-white'
-                            : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-slate-200'
+                            ? 'text-[#111113] dark:text-[#F4F4F6]'
+                            : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-zinc-200'
                         }`}
                       >
                         {active && (
                           <motion.span
                             layoutId="folder-layout-mode"
                             transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                            className="absolute inset-0 rounded-lg bg-white dark:bg-[#182030] shadow-xs"
+                            className="absolute inset-0 rounded-lg bg-white dark:bg-[#27272F] shadow-xs"
                           />
                         )}
                         <Icon className="relative z-10 w-3.5 h-3.5" />
@@ -1319,7 +1319,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
             </div>
 
             {/* Row 2: Batch Selection, Quick Preview Actions & Studio Handoff */}
-            <div className="pt-2.5 border-t border-[#DCE1EB]/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <div className="pt-2.5 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -1347,12 +1347,12 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                 )}
 
                 {actionTargets.length > 0 && (
-                  <div className="inline-flex items-center gap-1 pl-2 border-l border-[#DCE1EB] dark:border-white/[0.1]">
+                  <div className="inline-flex items-center gap-1 pl-2 border-l border-[#E2E2DF] dark:border-white/[0.1]">
                     <button
                       type="button"
                       onClick={handleBatchStarSelected}
                       title="Toggle star on selected or visible images"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.05] hover:bg-slate-200/70 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-300 font-medium cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] hover:bg-[#E2E2DF] dark:hover:bg-white/[0.1] text-zinc-700 dark:text-zinc-300 font-medium cursor-pointer whitespace-nowrap"
                     >
                       <Star className="w-3 h-3 text-amber-500" />
                       <span className="hidden sm:inline">Star</span>
@@ -1361,7 +1361,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                       type="button"
                       onClick={handleBatchRotateSelected}
                       title="Rotate selected or visible images 90° clockwise"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.05] hover:bg-slate-200/70 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-300 font-medium cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] hover:bg-[#E2E2DF] dark:hover:bg-white/[0.1] text-zinc-700 dark:text-zinc-300 font-medium cursor-pointer whitespace-nowrap"
                     >
                       <RotateCw className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                       <span className="hidden sm:inline">Rotate 90°</span>
@@ -1379,7 +1379,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     type="button"
                     onClick={() => onStageInTray(toScrapedImages(actionTargets))}
                     disabled={actionTargets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                     title="Stage images into cross-studio Working Tray"
                   >
                     <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -1392,7 +1392,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     type="button"
                     onClick={() => onSendToImageEditor(toScrapedImages(actionTargets))}
                     disabled={actionTargets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>Edit Photo</span>
@@ -1404,7 +1404,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     type="button"
                     onClick={() => onSendToGifMaker(toScrapedImages(actionTargets))}
                     disabled={actionTargets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <Film className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>GIF89a</span>
@@ -1416,7 +1416,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     type="button"
                     onClick={() => onSendToHumanClassifier(toScrapedImages(actionTargets))}
                     disabled={actionTargets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>Face Sort</span>
@@ -1428,7 +1428,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     type="button"
                     onClick={() => onSendToGemmaCaptioner(toScrapedImages(actionTargets))}
                     disabled={actionTargets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>AI Assistant</span>
@@ -1448,7 +1448,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     }}
                     disabled={actionTargets.length === 0}
                     title="Send selected or visible photos to Img2Img (single or Batch Queue)"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>{actionTargets.length > 1 ? 'Batch Img2Img' : 'Img2Img'}</span>
@@ -1460,8 +1460,8 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
 
           {/* Empty Filter State */}
           {visibleItems.length === 0 ? (
-            <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-10 text-center space-y-3">
-              <p className="text-sm font-semibold text-[#0F141F] dark:text-slate-100">
+            <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-10 text-center space-y-3">
+              <p className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F6]">
                 No images match the current filter criteria.
               </p>
               <button
@@ -1525,11 +1525,11 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
             /* LIST DETAILS VIEW */
             <div
               data-testid="folder-gallery-list"
-              className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl overflow-x-auto"
+              className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl overflow-x-auto"
             >
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#DCE1EB] dark:border-white/[0.08] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E2E2DF] dark:border-white/[0.08] text-zinc-500 dark:text-zinc-400">
                     <th className="py-2.5 px-3 font-semibold w-10">Sel</th>
                     <th className="py-2.5 px-3 font-semibold">Image</th>
                     <th className="py-2.5 px-3 font-semibold">Folder</th>
@@ -1540,13 +1540,13 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#DCE1EB]/70 dark:divide-white/[0.06]">
+                <tbody className="divide-y divide-[#E2E2DF]/70 dark:divide-white/[0.06]">
                   {renderedItems.map((item) => {
                     const isSelected = selectedIds.has(item.id);
                     return (
                       <tr
                         key={item.id}
-                        className="hover:bg-[#F4F6F9]/75 dark:hover:bg-white/[0.03] transition-colors"
+                        className="hover:bg-[#EEEEEC]/75 dark:hover:bg-white/[0.03] transition-colors"
                       >
                         <td className="py-2 px-3">
                           <input
@@ -1554,7 +1554,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                             checked={isSelected}
                             onChange={() => handleToggleSelect(item.id)}
                             aria-label={`Select ${item.filename}`}
-                            className="rounded border-slate-300 accent-blue-600 cursor-pointer"
+                            className="rounded border-zinc-300 accent-blue-600 cursor-pointer"
                           />
                         </td>
                         <td className="py-2 px-3">
@@ -1570,9 +1570,9 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                               referrerPolicy="no-referrer"
                               loading="lazy"
                               decoding="async"
-                              className="w-9 h-9 rounded-lg object-cover shrink-0 bg-[#EEF1F6] dark:bg-[#090C12]"
+                              className="w-9 h-9 rounded-lg object-cover shrink-0 bg-[#EEEEEC] dark:bg-[#09090B]"
                             />
-                            <span className="font-semibold text-[#0F141F] dark:text-[#F3F6FA] group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate max-w-[220px]">
+                            <span className="font-semibold text-[#111113] dark:text-[#F4F4F6] group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate max-w-[220px]">
                               {item.filename}
                             </span>
                           </button>
@@ -1612,7 +1612,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                               type="button"
                               onClick={() => setLightboxItemId(item.id)}
                               aria-label={`View ${item.filename}`}
-                              className="px-2.5 py-1 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] text-xs font-semibold text-[#0F141F] dark:text-slate-200 hover:bg-blue-600 hover:text-white transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] hover:bg-blue-600 hover:text-white transition-colors cursor-pointer"
                             >
                               Open
                             </button>
@@ -1630,7 +1630,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
           {hasMoreToRender && (
             <div
               ref={loadMoreSentinelRef}
-              className="flex items-center justify-center gap-3 py-4 text-xs text-slate-500 dark:text-slate-400"
+              className="flex items-center justify-center gap-3 py-4 text-xs text-zinc-500 dark:text-zinc-400"
             >
               <span className="font-mono tabular-nums">
                 Showing {renderedCount} of {visibleItems.length}
@@ -1638,7 +1638,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
               <button
                 type="button"
                 onClick={() => setVisibleLimit((prev) => prev + 120)}
-                className="px-3.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] font-semibold text-[#0F141F] dark:text-slate-100 hover:border-blue-500 transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] font-semibold text-[#111113] dark:text-[#F4F4F6] hover:border-blue-500 transition-colors cursor-pointer"
               >
                 Load More
               </button>

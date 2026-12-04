@@ -460,14 +460,12 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
               void addLocalFiles(e.dataTransfer.files);
             }
           }}
-          className={`bg-white dark:bg-[#0E121B] border rounded-2xl p-4 space-y-3 transition-colors ${
-            isDragOver
-              ? 'border-blue-600 bg-blue-600/[0.04]'
-              : 'border-[#DCE1EB] dark:border-white/[0.08]'
+          className={`fv-surface rounded-2xl p-4 space-y-3 transition-colors ${
+            isDragOver ? 'border-[#2F6BFF] bg-[#2F6BFF]/[0.04]' : ''
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
+            <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
               Source Image{queue.length > 1 ? `s (${queue.length})` : ''}
             </h2>
             <div className="flex items-center gap-1.5">
@@ -475,7 +473,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 type="button"
                 data-testid="converter-upload-btn"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111113] hover:bg-[#1E1E22] dark:bg-[#3B6CFF] dark:hover:bg-[#2F6BFF] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>{queue.length > 0 ? 'Add Images' : 'Choose Image'}</span>
@@ -485,7 +483,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                   type="button"
                   onClick={handleClearQueue}
                   aria-label="Clear converter queue"
-                  className="p-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] text-[#71717A] hover:text-red-500 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -494,26 +492,26 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
           </div>
 
           {queue.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/[0.14] bg-[#F4F6F9] dark:bg-[#0B0D13] p-5 text-center space-y-2.5">
-              <p className="text-xs text-slate-600 dark:text-slate-300">
+            <div className="rounded-xl border border-dashed border-[#D4D4D8] dark:border-white/[0.14] bg-[#F6F6F4] dark:bg-[#09090B] p-5 text-center space-y-2.5">
+              <p className="text-xs text-[#52525B] dark:text-[#A1A1AA]">
                 Drop any image here, paste from clipboard (Ctrl+V), or browse PNG, JPEG, WebP, AVIF, ICO, BMP, TIFF, GIF, or SVG files.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] text-xs font-semibold text-[#0F141F] dark:text-white hover:border-blue-500/40 whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] hover:border-[#2F6BFF]/40 whitespace-nowrap cursor-pointer"
                 >
-                  <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <ImagePlus className="w-3.5 h-3.5 text-[#2F6BFF] dark:text-[#3B6CFF]" />
                   <span>Browse Files</span>
                 </button>
                 {onLoadSamplePhotos && (
                   <button
                     type="button"
                     onClick={onLoadSamplePhotos}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] text-xs font-semibold text-[#0F141F] dark:text-white hover:border-blue-500/40 whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] hover:border-[#2F6BFF]/40 whitespace-nowrap cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#2F6BFF] dark:text-[#3B6CFF]" />
                     <span>Load Sample Photos</span>
                   </button>
                 )}
@@ -529,8 +527,8 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                     key={item.id}
                     className={`flex items-center gap-2.5 p-1.5 rounded-xl border transition-colors ${
                       isSelected
-                        ? 'border-blue-600 bg-blue-600/[0.06]'
-                        : 'border-[#DCE1EB] dark:border-white/[0.08] bg-[#F4F6F9] dark:bg-[#131823]'
+                        ? 'border-[#2F6BFF] dark:border-[#3B6CFF] bg-[#2F6BFF]/[0.06]'
+                        : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#18181D]'
                     }`}
                   >
                     <button
@@ -546,13 +544,13 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                         src={item.sourceUrl}
                         alt={item.filename}
                         referrerPolicy="no-referrer"
-                        className="w-10 h-10 rounded-lg object-cover bg-[#0B0D12] border border-[#DCE1EB] dark:border-white/[0.08] shrink-0"
+                        className="w-10 h-10 rounded-lg object-cover bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-semibold text-[#0F141F] dark:text-white truncate">
+                        <div className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
                           {item.filename}
                         </div>
-                        <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                        <div className="text-[11px] font-mono tabular-nums text-[#71717A] dark:text-[#A1A1AA] truncate">
                           {item.sourceFormat} · {item.width}×{item.height}
                           {item.sizeBytes > 0 ? ` · ${formatBytesCompact(item.sizeBytes)}` : ''}
                           {converted ? ` → ${converted.format.toUpperCase()}` : ''}
@@ -563,7 +561,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                       type="button"
                       aria-label={`Remove ${item.filename}`}
                       onClick={() => handleRemoveItem(item.id)}
-                      className="p-1 text-slate-400 hover:text-red-500 shrink-0 cursor-pointer"
+                      className="p-1 text-[#71717A] hover:text-red-500 shrink-0 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -575,13 +573,13 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
         </div>
 
         {/* Target Format Selection & Encoding Options */}
-        <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-4">
+        <div className="fv-surface rounded-2xl p-4 space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#0F141F] dark:text-white">
+              <span className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
                 Target Format
               </span>
-              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+              <span className="font-mono text-[11px] text-[#71717A] dark:text-[#A1A1AA] truncate max-w-[180px]">
                 {expectedOutFilename}
               </span>
             </div>
@@ -603,8 +601,8 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                     onClick={() => setTargetFormat(fmt.id)}
                     className={`h-9 px-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center justify-center gap-1 ${
                       isActive
-                        ? 'border-blue-600 bg-blue-600 text-white'
-                        : 'border-[#DCE1EB] dark:border-white/[0.08] bg-[#F4F6F9] dark:bg-[#131823] text-[#0F141F] dark:text-slate-200 hover:border-blue-500/40'
+                        ? 'border-[#2F6BFF] bg-[#2F6BFF] dark:border-[#3B6CFF] dark:bg-[#3B6CFF] text-white'
+                        : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#18181D] text-[#111113] dark:text-[#E4E4E7] hover:border-[#2F6BFF]/40'
                     }`}
                   >
                     <span>{fmt.label}</span>
@@ -613,22 +611,22 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
               })}
             </div>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[#71717A] dark:text-[#A1A1AA]">
               {selectedMeta.summary}
             </p>
           </div>
 
           {/* Quality Slider (JPEG, WebP, AVIF) */}
           {selectedMeta.supportsQuality && (
-            <div className="space-y-1.5 pt-2 border-t border-[#DCE1EB]/80 dark:border-white/[0.08]">
+            <div className="space-y-1.5 pt-2.5 border-t border-[#E2E2DF] dark:border-white/[0.08]">
               <div className="flex items-center justify-between text-xs">
                 <label
                   htmlFor="converter-quality-slider"
-                  className="font-semibold text-[#0F141F] dark:text-slate-200"
+                  className="font-semibold text-[#111113] dark:text-[#E4E4E7]"
                 >
                   Encoding Quality
                 </label>
-                <span className="font-mono tabular-nums font-semibold text-[#0F141F] dark:text-white">
+                <span className="font-mono tabular-nums font-semibold text-[#111113] dark:text-[#F4F4F6]">
                   {lossless ? '100% (Lossless)' : `${quality}%`}
                 </span>
               </div>
@@ -641,15 +639,15 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 disabled={lossless}
                 value={lossless ? 100 : quality}
                 onChange={(e) => setQuality(Number(e.target.value))}
-                className="w-full accent-blue-600 cursor-pointer disabled:opacity-50"
+                className="w-full accent-[#2F6BFF] cursor-pointer disabled:opacity-50"
               />
               {(targetFormat === 'webp' || targetFormat === 'avif') && (
-                <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer pt-0.5">
+                <label className="flex items-center gap-2 text-xs text-[#52525B] dark:text-[#A1A1AA] cursor-pointer pt-0.5">
                   <input
                     type="checkbox"
                     checked={lossless}
                     onChange={(e) => setLossless(e.target.checked)}
-                    className="rounded accent-blue-600 cursor-pointer"
+                    className="rounded accent-[#2F6BFF] cursor-pointer"
                   />
                   <span>Lossless {selectedMeta.label} compression</span>
                 </label>
@@ -659,12 +657,12 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
 
           {/* Transparency Matte Color for Opaque Targets (JPEG) */}
           {!selectedMeta.supportsAlpha && (
-            <div className="space-y-2 pt-2 border-t border-[#DCE1EB]/80 dark:border-white/[0.08]">
+            <div className="space-y-2 pt-2.5 border-t border-[#E2E2DF] dark:border-white/[0.08]">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#0F141F] dark:text-slate-200">
+                <span className="font-semibold text-[#111113] dark:text-[#E4E4E7]">
                   Transparency Fill Matte
                 </span>
-                <span className="font-mono text-[11px] uppercase text-slate-500 dark:text-slate-400">
+                <span className="font-mono text-[11px] uppercase text-[#71717A] dark:text-[#A1A1AA]">
                   {matteColor}
                 </span>
               </div>
@@ -672,7 +670,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 {[
                   { color: '#FFFFFF', label: 'White' },
                   { color: '#000000', label: 'Black' },
-                  { color: '#F4F6F9', label: 'Studio Gray' },
+                  { color: '#F6F6F4', label: 'Stone' },
                 ].map((opt) => (
                   <button
                     key={opt.color}
@@ -680,21 +678,21 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                     onClick={() => setMatteColor(opt.color)}
                     className={`px-2.5 py-1 rounded-lg border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
                       matteColor.toUpperCase() === opt.color
-                        ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300 font-semibold'
-                        : 'border-[#DCE1EB] dark:border-white/[0.08] bg-[#F4F6F9] dark:bg-[#131823] text-slate-600 dark:text-slate-300'
+                        ? 'border-[#2F6BFF] bg-[#2F6BFF]/10 text-[#2F6BFF] dark:text-[#93B4FF] font-semibold'
+                        : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#18181D] text-[#52525B] dark:text-[#A1A1AA]'
                     }`}
                   >
                     {opt.label}
                   </button>
                 ))}
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 cursor-pointer ml-auto">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#71717A] dark:text-[#A1A1AA] cursor-pointer ml-auto">
                   <span>Custom</span>
                   <input
                     type="color"
                     aria-label="Custom matte color"
                     value={matteColor}
                     onChange={(e) => setMatteColor(e.target.value)}
-                    className="w-7 h-7 rounded border border-[#DCE1EB] dark:border-white/[0.1] bg-transparent cursor-pointer"
+                    className="w-7 h-7 rounded border border-[#E2E2DF] dark:border-white/[0.1] bg-transparent cursor-pointer"
                   />
                 </label>
               </div>
@@ -703,8 +701,8 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
 
           {/* ICO Size Picker */}
           {targetFormat === 'ico' && (
-            <div className="space-y-2 pt-2 border-t border-[#DCE1EB]/80 dark:border-white/[0.08]">
-              <span className="block text-xs font-semibold text-[#0F141F] dark:text-slate-200">
+            <div className="space-y-2 pt-2.5 border-t border-[#E2E2DF] dark:border-white/[0.08]">
+              <span className="block text-xs font-semibold text-[#111113] dark:text-[#E4E4E7]">
                 Icon Canvas Size
               </span>
               <div className="grid grid-cols-3 gap-1.5">
@@ -715,8 +713,8 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                     onClick={() => setIcoSize(sz)}
                     className={`h-8 rounded-lg border font-mono text-xs font-semibold tabular-nums whitespace-nowrap cursor-pointer transition-colors ${
                       icoSize === sz
-                        ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300'
-                        : 'border-[#DCE1EB] dark:border-white/[0.08] bg-[#F4F6F9] dark:bg-[#131823] text-slate-600 dark:text-slate-300'
+                        ? 'border-[#2F6BFF] bg-[#2F6BFF]/10 text-[#2F6BFF] dark:text-[#93B4FF]'
+                        : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#18181D] text-[#52525B] dark:text-[#A1A1AA]'
                     }`}
                   >
                     {sz}×{sz}
@@ -727,11 +725,11 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
           )}
 
           {/* Output Scale & Optional Suffix */}
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#DCE1EB]/80 dark:border-white/[0.08]">
+          <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-[#E2E2DF] dark:border-white/[0.08]">
             <div>
               <label
                 htmlFor="converter-scale-select"
-                className="block text-xs font-semibold text-[#0F141F] dark:text-slate-200 mb-1"
+                className="block text-xs font-semibold text-[#111113] dark:text-[#E4E4E7] mb-1"
               >
                 Resolution Scale
               </label>
@@ -739,7 +737,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 id="converter-scale-select"
                 value={scalePercent}
                 onChange={(e) => setScalePercent(Number(e.target.value))}
-                className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-semibold text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
               >
                 {CONVERTER_SCALE_OPTIONS.map((pct) => (
                   <option key={pct} value={pct}>
@@ -751,7 +749,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
             <div>
               <label
                 htmlFor="converter-suffix-input"
-                className="block text-xs font-semibold text-[#0F141F] dark:text-slate-200 mb-1"
+                className="block text-xs font-semibold text-[#111113] dark:text-[#E4E4E7] mb-1"
               >
                 Filename Suffix
               </label>
@@ -762,7 +760,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 maxLength={24}
                 onChange={(e) => setFilenameSuffix(e.target.value)}
                 placeholder="e.g. _web"
-                className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-xs text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
               />
             </div>
           </div>
@@ -783,7 +781,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
               data-testid="convert-single-btn"
               disabled={!activeItem || isConverting || isBatchZipping}
               onClick={() => void handleConvertActive()}
-              className="w-full h-10 px-4 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-45 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+              className="w-full h-10 px-4 rounded-xl bg-[#111113] hover:bg-[#1E1E22] dark:bg-[#3B6CFF] dark:hover:bg-[#2F6BFF] disabled:opacity-45 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
             >
               {isConverting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -791,9 +789,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 <RefreshCw className="w-4 h-4" />
               )}
               <span>
-                {isConverting
-                  ? 'Converting...'
-                  : `Convert to ${selectedMeta.label}`}
+                {isConverting ? 'Converting...' : `Convert to ${selectedMeta.label}`}
               </span>
             </button>
 
@@ -803,21 +799,19 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 data-testid="convert-batch-zip-btn"
                 disabled={isConverting || isBatchZipping}
                 onClick={() => void handleBatchConvertAndZip()}
-                className="w-full h-9 px-4 rounded-xl border border-[#DCE1EB] dark:border-white/[0.12] bg-[#F4F6F9] dark:bg-[#131823] hover:border-blue-500/40 disabled:opacity-45 text-xs font-semibold text-[#0F141F] dark:text-white flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                className="w-full h-9 px-4 rounded-xl border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:border-[#2F6BFF]/40 disabled:opacity-45 text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
               >
                 {isBatchZipping ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <FileArchive className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <FileArchive className="w-3.5 h-3.5 text-[#2F6BFF] dark:text-[#3B6CFF]" />
                 )}
-                <span>
-                  Convert All ({queue.length}) &amp; Download ZIP
-                </span>
+                <span>Convert All ({queue.length}) &amp; Download ZIP</span>
               </button>
             )}
 
             {progressLabel && (
-              <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 text-center truncate">
+              <p className="text-[11px] font-mono text-[#71717A] dark:text-[#A1A1AA] text-center truncate">
                 {progressLabel}
               </p>
             )}
@@ -826,10 +820,10 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
       </div>
 
       {/* Right Column: Live Comparison Preview & Download Stage */}
-      <div className="lg:col-span-7 xl:col-span-8 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
+      <div className="lg:col-span-7 xl:col-span-8 fv-surface rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
-            <h2 className="font-display text-sm sm:text-base font-bold text-[#0F141F] dark:text-white truncate">
+            <h2 className="font-display text-sm sm:text-base font-bold text-[#111113] dark:text-[#F4F4F6] truncate">
               {activeResult
                 ? activeResult.filename
                 : activeItem
@@ -838,15 +832,15 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
             </h2>
 
             {activeItem ? (
-              <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
                 <span>
                   Source: {activeItem.sourceFormat} · {activeItem.width}×{activeItem.height}
                   {activeItem.sizeBytes > 0 ? ` · ${formatBytesCompact(activeItem.sizeBytes)}` : ''}
                 </span>
                 {activeResult && (
                   <>
-                    <ArrowRight className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
-                    <span className="text-[#0F141F] dark:text-white font-semibold">
+                    <ArrowRight className="w-3 h-3 text-[#2F6BFF] dark:text-[#3B6CFF] shrink-0" />
+                    <span className="text-[#111113] dark:text-[#F4F4F6] font-semibold">
                       {activeResult.format.toUpperCase()} · {activeResult.width}×{activeResult.height} ·{' '}
                       {formatBytesCompact(activeResult.sizeBytes)}
                     </span>
@@ -857,7 +851,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                           className={
                             activeDelta.direction === 'smaller'
                               ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-                              : 'text-slate-600 dark:text-slate-300'
+                              : 'text-[#52525B] dark:text-[#A1A1AA]'
                           }
                         >
                           {activeDelta.label}
@@ -868,7 +862,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 )}
               </div>
             ) : (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#71717A] dark:text-[#A1A1AA]">
                 Upload or pick an image from Photo Editor to inspect and convert its format.
               </p>
             )}
@@ -878,7 +872,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
             <div
               role="tablist"
               aria-label="Preview Source vs Converted"
-              className="inline-flex p-0.5 rounded-lg bg-[#F4F6F9] dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08] shrink-0"
+              className="inline-flex p-0.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] shrink-0"
             >
               <button
                 type="button"
@@ -887,8 +881,8 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 onClick={() => setPreviewView('converted')}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                   previewView === 'converted'
-                    ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-white shadow-xs'
+                    : 'text-[#71717A] dark:text-[#A1A1AA]'
                 }`}
               >
                 Converted
@@ -900,8 +894,8 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 onClick={() => setPreviewView('original')}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                   previewView === 'original'
-                    ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-white shadow-xs'
+                    : 'text-[#71717A] dark:text-[#A1A1AA]'
                 }`}
               >
                 Original
@@ -910,25 +904,25 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
           )}
         </div>
 
-        {/* Preview Canvas Frame (with subtle checkerboard background for transparency inspection) */}
+        {/* Preview Canvas Frame */}
         <div
-          className="relative min-h-[340px] max-h-[480px] rounded-xl border border-[#DCE1EB] dark:border-white/[0.08] overflow-hidden flex items-center justify-center p-4"
+          className="relative min-h-[340px] max-h-[480px] rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] overflow-hidden flex items-center justify-center p-4"
           style={{
             backgroundImage:
-              'linear-gradient(45deg, rgba(148,163,184,0.12) 25%, transparent 25%), linear-gradient(-45deg, rgba(148,163,184,0.12) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(148,163,184,0.12) 75%), linear-gradient(-45deg, transparent 75%, rgba(148,163,184,0.12) 75%)',
+              'linear-gradient(45deg, rgba(113,113,122,0.08) 25%, transparent 25%), linear-gradient(-45deg, rgba(113,113,122,0.08) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(113,113,122,0.08) 75%), linear-gradient(-45deg, transparent 75%, rgba(113,113,122,0.08) 75%)',
             backgroundSize: '20px 20px',
             backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
           }}
         >
           {!activeItem ? (
             <div className="text-center max-w-sm space-y-2 py-10">
-              <div className="w-11 h-11 rounded-xl bg-[#F4F6F9] dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08] flex items-center justify-center mx-auto text-slate-400">
+              <div className="w-11 h-11 rounded-xl bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-center mx-auto text-[#71717A]">
                 <RefreshCw className="w-5 h-5" />
               </div>
-              <p className="text-sm font-semibold text-[#0F141F] dark:text-white">
+              <p className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F6]">
                 Ready for Format Conversion
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#71717A] dark:text-[#A1A1AA]">
                 Choose an image on the left, select your target format (PNG, JPEG, WebP, AVIF, ICO, BMP, TIFF, or GIF), and convert cleanly in one click.
               </p>
             </div>
@@ -951,14 +945,14 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
           ) : (
             <div className="text-center space-y-2 py-10 px-4">
               <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
-              <p className="text-sm font-semibold text-[#0F141F] dark:text-white">
+              <p className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F6]">
                 {activeResult?.filename} Ready
               </p>
-              <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
+              <p className="text-xs font-mono text-[#71717A] dark:text-[#A1A1AA]">
                 {activeResult?.format.toUpperCase()} · {activeResult?.width}×{activeResult?.height} ·{' '}
                 {formatBytesCompact(activeResult?.sizeBytes || 0)}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#71717A] dark:text-[#A1A1AA]">
                 TIFF preview is omitted by browsers; click Download below to save your lossless file.
               </p>
             </div>
@@ -981,9 +975,9 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                   type="button"
                   data-testid="stage-converted-tray-btn"
                   onClick={handleStageConvertedInTray}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#131823] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-white whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:border-[#2F6BFF]/40 text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] whitespace-nowrap cursor-pointer"
                 >
-                  <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <Layers className="w-3.5 h-3.5 text-[#2F6BFF] dark:text-[#3B6CFF]" />
                   <span>+ Tray</span>
                 </button>
               )}
@@ -992,7 +986,7 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
                 type="button"
                 data-testid="download-converted-btn"
                 onClick={handleDownloadActiveConverted}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2F6BFF] hover:bg-[#2558E0] dark:bg-[#3B6CFF] dark:hover:bg-[#2F6BFF] text-white text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Download {activeResult.filename}</span>

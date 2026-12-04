@@ -1022,17 +1022,17 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
 
       {/* Studio Header Card (hidden when embedded in Unified Photo Editor) */}
       {!embedded && (
-        <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
               <span className="w-8 h-8 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                 <Pencil className="w-4 h-4" />
               </span>
-              <h1 className="font-display text-lg sm:text-xl font-bold text-[#0F141F] dark:text-[#F3F6FA] tracking-tight">
+              <h1 className="font-display text-lg sm:text-xl font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight">
                 Image Editor Studio
               </h1>
             </div>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
               Rotate or flip freely, paint and erase on a non-destructive layer, style custom typography, and layer crisp stickers or photos inside your frame.
             </p>
           </div>
@@ -1041,7 +1041,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white text-white dark:text-[#111113] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <ImagePlus className="w-3.5 h-3.5" />
               <span>Open Photos</span>
@@ -1050,7 +1050,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
             <button
               type="button"
               onClick={handleLoadSamplePhotos}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500/40 text-xs font-semibold text-[#111113] dark:text-zinc-200 transition-colors whitespace-nowrap cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>Load Sample Photos</span>
@@ -1067,7 +1067,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                   setErrorMsg(null);
                 }}
                 aria-label="Clear Editor Queue"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-500 hover:text-red-500 transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-medium text-zinc-500 hover:text-rose-500 transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear</span>
@@ -1102,21 +1102,21 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
       {/* Empty Intake Dropzone */}
       {!activeItem ? (
         <div
-          className={`bg-white dark:bg-[#0E121B] border-2 border-dashed rounded-2xl p-10 sm:p-14 text-center transition-colors ${
+          className={`fv-surface border-2 border-dashed rounded-2xl p-10 sm:p-14 text-center transition-colors ${
             isDraggingFiles
               ? 'border-blue-500 bg-blue-500/5'
-              : 'border-[#DCE1EB] dark:border-white/[0.12]'
+              : 'border-[#E2E2DF] dark:border-white/[0.12]'
           }`}
         >
           <div className="max-w-md mx-auto space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] flex items-center justify-center mx-auto text-blue-600 dark:text-blue-400">
+            <div className="w-12 h-12 rounded-2xl bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-center mx-auto text-blue-600 dark:text-blue-400">
               <Brush className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="font-display text-base sm:text-lg font-bold text-[#0F141F] dark:text-white">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#111113] dark:text-[#F4F4F6]">
                 Drop a photo here or open local images
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
                 Supports PNG, JPEG, WebP, and SVG. Rotate angles cleanly, paint freehand with an undoable eraser, style captions, or insert stickers and layered cutouts.
               </p>
             </div>
@@ -1124,7 +1124,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <ImagePlus className="w-3.5 h-3.5" />
                 <span>Select Image Files</span>
@@ -1132,7 +1132,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
               <button
                 type="button"
                 onClick={handleLoadSamplePhotos}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-semibold text-[#0F141F] dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-semibold text-[#111113] dark:text-zinc-200 hover:border-blue-500/40 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>Try With Studio Portraits</span>
@@ -1144,7 +1144,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
         <div className="space-y-4">
           {/* Filmstrip Queue (when multiple photos loaded) */}
           {items.length > 1 && (
-            <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 overflow-x-auto">
+            <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 overflow-x-auto">
               <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 shrink-0 mr-1">
                 Queue ({items.length})
               </span>
@@ -1188,9 +1188,9 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
           {/* Main Workbench: Darkroom Canvas + Contextual Inspector */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left Canvas Stage */}
-            <div className="lg:col-span-8 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl overflow-hidden">
+            <div className="lg:col-span-8 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl overflow-hidden">
               {/* Top Interactive Toolbar */}
-              <div className="px-3.5 py-2.5 border-b border-[#DCE1EB] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+              <div className="px-3.5 py-2.5 border-b border-[#E2E2DF] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
                 {/* Tool Modes: full strip standalone OR contextual sub-mode toggle when unified bar controls top tools */}
                 {embedded && externalToolMode !== undefined ? (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1203,7 +1203,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                             toolMode === 'brush'
                               ? 'bg-blue-600 text-white'
-                              : 'bg-[#F4F6F9] dark:bg-white/[0.05] text-slate-700 dark:text-slate-300'
+                              : 'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-300'
                           }`}
                         >
                           <Brush className="w-3.5 h-3.5" />
@@ -1216,7 +1216,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                             toolMode === 'eraser'
                               ? 'bg-blue-600 text-white'
-                              : 'bg-[#F4F6F9] dark:bg-white/[0.05] text-slate-700 dark:text-slate-300'
+                              : 'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-300'
                           }`}
                         >
                           <Eraser className="w-3.5 h-3.5" />
@@ -1224,7 +1224,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         </button>
                       </div>
                     ) : (
-                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
                         {toolMode === 'text'
                           ? 'Text Overlay Mode'
                           : toolMode === 'sticker'
@@ -1255,7 +1255,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                             active
                               ? 'bg-blue-600 text-white'
-                              : 'bg-[#F4F6F9] dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 hover:bg-[#E7EBF2] dark:hover:bg-white/[0.1]'
+                              : 'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-white/[0.1]'
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5" />
@@ -1281,7 +1281,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         },
                       }))
                     }
-                    className="w-8 h-8 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.08] cursor-pointer"
+                    className="w-8 h-8 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-[#EEEEEC] dark:hover:bg-[#18181D] cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                   </button>
@@ -1298,7 +1298,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         },
                       }))
                     }
-                    className="w-8 h-8 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.08] cursor-pointer"
+                    className="w-8 h-8 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-[#EEEEEC] dark:hover:bg-[#18181D] cursor-pointer"
                   >
                     <RotateCw className="w-3.5 h-3.5" />
                   </button>
@@ -1316,7 +1316,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                     className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer ${
                       currentDoc.transform.flipH
                         ? 'border-blue-500 bg-blue-600/12 text-blue-600 dark:text-blue-400'
-                        : 'border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.08]'
+                        : 'border-[#E2E2DF] dark:border-white/[0.08] text-zinc-600 dark:text-zinc-300 hover:bg-[#EEEEEC] dark:hover:bg-[#18181D]'
                     }`}
                   >
                     <FlipHorizontal2 className="w-3.5 h-3.5" />
@@ -1335,20 +1335,20 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                     className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer ${
                       currentDoc.transform.flipV
                         ? 'border-blue-500 bg-blue-600/12 text-blue-600 dark:text-blue-400'
-                        : 'border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.08]'
+                        : 'border-[#E2E2DF] dark:border-white/[0.08] text-zinc-600 dark:text-zinc-300 hover:bg-[#EEEEEC] dark:hover:bg-[#18181D]'
                     }`}
                   >
                     <FlipVertical2 className="w-3.5 h-3.5" />
                   </button>
 
-                  <span className="w-px h-5 bg-[#DCE1EB] dark:bg-white/[0.1] mx-1" />
+                  <span className="w-px h-5 bg-[#E2E2DF] dark:bg-white/[0.08] mx-1" />
 
                   <button
                     type="button"
                     aria-label="Undo"
                     disabled={!canUndo}
                     onClick={handleUndo}
-                    className="w-8 h-8 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                    className="w-8 h-8 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-[#EEEEEC] dark:hover:bg-[#18181D] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <Undo2 className="w-3.5 h-3.5" />
                   </button>
@@ -1357,7 +1357,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                     aria-label="Redo"
                     disabled={!canRedo}
                     onClick={handleRedo}
-                    className="w-8 h-8 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                    className="w-8 h-8 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-[#EEEEEC] dark:hover:bg-[#18181D] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <Redo2 className="w-3.5 h-3.5" />
                   </button>
@@ -1366,7 +1366,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                     type="button"
                     onClick={handleResetDocument}
                     disabled={activeEditsCount === 0}
-                    className="px-2.5 h-8 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-red-500 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                    className="px-2.5 h-8 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-rose-500 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                   >
                     Reset
                   </button>
@@ -1374,7 +1374,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
               </div>
 
               {/* Calibrated Darkroom Canvas Surface */}
-              <div className="relative bg-[#0B0D12] min-h-[360px] sm:min-h-[480px] flex items-center justify-center p-4 sm:p-6 overflow-hidden select-none">
+              <div className="relative bg-[#09090B] min-h-[360px] sm:min-h-[480px] flex items-center justify-center p-4 sm:p-6 overflow-hidden select-none">
                 <div className="relative inline-flex items-center justify-center max-w-full">
                   <canvas
                     ref={canvasRef}
@@ -1415,9 +1415,9 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
               </div>
 
               {/* Canvas Telemetry Footer */}
-              <div className="px-4 py-2.5 border-t border-[#DCE1EB] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <div className="px-4 py-2.5 border-t border-[#E2E2DF] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-[#0F141F] dark:text-slate-200 font-semibold truncate max-w-[220px]">
+                  <span className="text-[#111113] dark:text-zinc-200 font-semibold truncate max-w-[220px]">
                     {activeItem.filename}
                   </span>
                   <span>
@@ -1426,7 +1426,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                   <span>Angle: {currentDoc.transform.rotationDeg}°</span>
                   <span>Edits: {activeEditsCount}</span>
                 </div>
-                <div className="font-sans text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="font-sans text-[11px] text-zinc-500 dark:text-zinc-400">
                   {toolMode === 'brush' && 'Drag on canvas to paint freehand strokes'}
                   {toolMode === 'eraser' && 'Drag to erase paint strokes cleanly'}
                   {toolMode === 'text' && 'Click anywhere on canvas to drop text'}
@@ -1441,9 +1441,9 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
             <aside className="lg:col-span-4 space-y-4">
               {/* Rotation & Transform Controls */}
               {(!embedded || (unifiedToolHint ? unifiedToolHint === 'rotate' : toolMode === 'select')) && (
-              <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
+              <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
+                  <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                     Rotate &amp; Orientation
                   </h2>
                   <span className="font-mono text-xs tabular-nums text-blue-600 dark:text-blue-400 font-semibold">
@@ -1501,7 +1501,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         },
                       }))
                     }
-                    className="py-1.5 px-2 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.05] border border-[#DCE1EB] dark:border-white/[0.08] text-xs font-semibold text-[#0F141F] dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
+                    className="py-1.5 px-2 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-semibold text-[#111113] dark:text-zinc-200 hover:border-blue-500/40 cursor-pointer"
                   >
                     -90°
                   </button>
@@ -1516,7 +1516,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         },
                       }))
                     }
-                    className="py-1.5 px-2 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.05] border border-[#DCE1EB] dark:border-white/[0.08] text-xs font-semibold text-[#0F141F] dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
+                    className="py-1.5 px-2 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-semibold text-[#111113] dark:text-zinc-200 hover:border-blue-500/40 cursor-pointer"
                   >
                     +90°
                   </button>
@@ -1531,7 +1531,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                     className={`py-1.5 px-2 rounded-lg border text-xs font-semibold cursor-pointer ${
                       currentDoc.transform.flipH
                         ? 'bg-blue-600/12 border-blue-500 text-blue-600 dark:text-blue-400'
-                        : 'bg-[#F4F6F9] dark:bg-white/[0.05] border-[#DCE1EB] dark:border-white/[0.08] text-[#0F141F] dark:text-slate-200'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-[#111113] dark:text-zinc-200'
                     }`}
                   >
                     Flip H
@@ -1547,7 +1547,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                     className={`py-1.5 px-2 rounded-lg border text-xs font-semibold cursor-pointer ${
                       currentDoc.transform.flipV
                         ? 'bg-blue-600/12 border-blue-500 text-blue-600 dark:text-blue-400'
-                        : 'bg-[#F4F6F9] dark:bg-white/[0.05] border-[#DCE1EB] dark:border-white/[0.08] text-[#0F141F] dark:text-slate-200'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-[#111113] dark:text-zinc-200'
                     }`}
                   >
                     Flip V
@@ -1592,9 +1592,9 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
 
               {/* Paint Brush & Eraser Controls */}
               {(toolMode === 'brush' || toolMode === 'eraser') && (
-                <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-3.5">
+                <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 space-y-3.5">
                   <div className="flex items-center justify-between">
-                    <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
+                    <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                       {toolMode === 'eraser' ? 'Paint Eraser' : 'Paint Brush'}
                     </h2>
                     {currentDoc.strokes.length > 0 && (
@@ -1630,7 +1630,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         ))}
                         <label
                           title="Custom Color"
-                          className="w-6 h-6 rounded-full border border-[#DCE1EB] dark:border-white/20 overflow-hidden cursor-pointer flex items-center justify-center bg-gradient-to-tr from-red-500 via-green-400 to-blue-500"
+                          className="w-6 h-6 rounded-full border border-[#E2E2DF] dark:border-white/20 overflow-hidden cursor-pointer flex items-center justify-center bg-gradient-to-tr from-red-500 via-green-400 to-blue-500"
                         >
                           <input
                             type="color"
@@ -1688,9 +1688,9 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
               {(toolMode === 'text' ||
                 unifiedToolHint === 'text' ||
                 selectedElement?.kind === 'text') && (
-                <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
+                <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
+                    <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                       Text Layer
                     </h2>
                     <button
@@ -1722,7 +1722,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                               el.kind === 'text' ? { ...el, text: e.target.value } : el
                             )
                           }
-                          className="w-full px-3 py-2 rounded-xl bg-[#F4F6F9] dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] text-xs text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          className="w-full px-3 py-2 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-xs text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                         />
                       </div>
 
@@ -1744,7 +1744,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                                   : el
                               )
                             }
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] text-xs text-[#0F141F] dark:text-white cursor-pointer"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-xs text-[#111113] dark:text-[#F4F4F6] cursor-pointer"
                           >
                             {EDITOR_FONT_OPTIONS.map((f) => (
                               <option key={f.id} value={f.id}>
@@ -1768,7 +1768,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                               className={`flex-1 h-8 rounded-lg border flex items-center justify-center cursor-pointer ${
                                 selectedElement.bold
                                   ? 'border-blue-500 bg-blue-600/12 text-blue-600 dark:text-blue-400'
-                                  : 'border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300'
+                                  : 'border-[#E2E2DF] dark:border-white/[0.1] text-slate-600 dark:text-slate-300'
                               }`}
                             >
                               <Bold className="w-3.5 h-3.5" />
@@ -1785,7 +1785,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                               className={`flex-1 h-8 rounded-lg border flex items-center justify-center cursor-pointer ${
                                 selectedElement.italic
                                   ? 'border-blue-500 bg-blue-600/12 text-blue-600 dark:text-blue-400'
-                                  : 'border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300'
+                                  : 'border-[#E2E2DF] dark:border-white/[0.1] text-slate-600 dark:text-slate-300'
                               }`}
                             >
                               <Italic className="w-3.5 h-3.5" />
@@ -1811,7 +1811,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                                   className={`flex-1 h-8 rounded-lg border flex items-center justify-center cursor-pointer ${
                                     selectedElement.align === al.id
                                       ? 'border-blue-500 bg-blue-600/12 text-blue-600 dark:text-blue-400'
-                                      : 'border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300'
+                                      : 'border-[#E2E2DF] dark:border-white/[0.1] text-slate-600 dark:text-slate-300'
                                   }`}
                                 >
                                   <Icon className="w-3.5 h-3.5" />
@@ -1833,7 +1833,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                                 el.kind === 'text' ? { ...el, color: e.target.value } : el
                               )
                             }
-                            className="w-full h-8 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-transparent cursor-pointer"
+                            className="w-full h-8 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-transparent cursor-pointer"
                           />
                         </label>
                         <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -1846,7 +1846,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                                 el.kind === 'text' ? { ...el, strokeColor: e.target.value } : el
                               )
                             }
-                            className="w-full h-8 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-transparent cursor-pointer"
+                            className="w-full h-8 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-transparent cursor-pointer"
                           />
                         </label>
                         <div className="flex flex-col justify-between gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -1866,7 +1866,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                             className={`h-8 rounded-lg border text-xs font-semibold cursor-pointer ${
                               selectedElement.backgroundColor
                                 ? 'border-blue-500 bg-blue-600/12 text-blue-600 dark:text-blue-400'
-                                : 'border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300'
+                                : 'border-[#E2E2DF] dark:border-white/[0.1] text-slate-600 dark:text-slate-300'
                             }`}
                           >
                             {selectedElement.backgroundColor ? 'On' : 'Off'}
@@ -1931,15 +1931,15 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
               {(toolMode === 'sticker' ||
                 unifiedToolHint === 'stickers' ||
                 (!embedded && toolMode === 'select')) && (
-                <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-3.5">
+                <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
+                    <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                       Stickers &amp; Insert Images
                     </h2>
                     <button
                       type="button"
                       onClick={() => overlayInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#111113] dark:text-zinc-200 cursor-pointer"
                     >
                       <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>Insert Image</span>
@@ -1955,7 +1955,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         onClick={() => handleAddSticker(item.id)}
                         title={`Add ${item.label} sticker`}
                         aria-label={`Add ${item.label} sticker`}
-                        className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl bg-[#F4F6F9] dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-blue-500/50 hover:bg-blue-600/5 transition-colors cursor-pointer"
+                        className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500/50 hover:bg-blue-600/5 transition-colors cursor-pointer"
                       >
                         <StickerThumbnail
                           stickerId={item.id}
@@ -1971,7 +1971,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
 
                   {/* Quick Embed Another Queue Photo Inside */}
                   {items.length > 1 && (
-                    <div className="pt-2 border-t border-[#DCE1EB] dark:border-white/[0.08] space-y-1.5">
+                    <div className="pt-2 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-1.5">
                       <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         Insert Queue Photo Inside Canvas
                       </span>
@@ -1982,7 +1982,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                             type="button"
                             onClick={() => void handleInsertQueueItemInside(q)}
                             title={`Insert ${q.filename} inside`}
-                            className="w-10 h-10 rounded-lg overflow-hidden border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500 shrink-0 cursor-pointer"
+                            className="w-10 h-10 rounded-lg overflow-hidden border border-[#E2E2DF] dark:border-white/[0.1] hover:border-blue-500 shrink-0 cursor-pointer"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -2001,9 +2001,9 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
 
               {/* Selected Sticker / Embedded Image Properties + Common Layer Actions */}
               {selectedElement && (
-                <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
+                <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white truncate">
+                    <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6] truncate">
                       {selectedElement.kind === 'text'
                         ? 'Selected Text Layer'
                         : selectedElement.kind === 'sticker'
@@ -2021,7 +2021,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                             elements: moveElementOrder(doc.elements, selectedElement.id, 'forward'),
                           }))
                         }
-                        className="w-7 h-7 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.08] cursor-pointer"
+                        className="w-7 h-7 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#EEEEEC] dark:hover:bg-white/[0.08] cursor-pointer"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
                       </button>
@@ -2035,7 +2035,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                             elements: moveElementOrder(doc.elements, selectedElement.id, 'backward'),
                           }))
                         }
-                        className="w-7 h-7 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.08] cursor-pointer"
+                        className="w-7 h-7 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#EEEEEC] dark:hover:bg-white/[0.08] cursor-pointer"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
                       </button>
@@ -2054,7 +2054,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                           commitDoc((doc) => ({ ...doc, elements: [...doc.elements, clone] }));
                           setSelectedElementId(dupId);
                         }}
-                        className="w-7 h-7 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.08] cursor-pointer"
+                        className="w-7 h-7 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#EEEEEC] dark:hover:bg-white/[0.08] cursor-pointer"
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
@@ -2069,7 +2069,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                           }));
                           setSelectedElementId(null);
                         }}
-                        className="w-7 h-7 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] flex items-center justify-center text-red-500 hover:bg-red-500/10 cursor-pointer"
+                        className="w-7 h-7 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] flex items-center justify-center text-red-500 hover:bg-red-500/10 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -2088,7 +2088,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                               el.kind === 'sticker' ? { ...el, color: e.target.value } : el
                             )
                           }
-                          className="w-full h-8 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-transparent cursor-pointer"
+                          className="w-full h-8 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-transparent cursor-pointer"
                         />
                       </label>
                       <label className="flex flex-col gap-1 text-[11px] text-slate-500">
@@ -2101,7 +2101,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                               el.kind === 'sticker' ? { ...el, accentColor: e.target.value } : el
                             )
                           }
-                          className="w-full h-8 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-transparent cursor-pointer"
+                          className="w-full h-8 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-transparent cursor-pointer"
                         />
                       </label>
                     </div>
@@ -2178,7 +2178,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         className={`h-8 rounded-lg border text-xs font-semibold cursor-pointer ${
                           selectedElement.flipX
                             ? 'border-blue-500 bg-blue-600/12 text-blue-600 dark:text-blue-400'
-                            : 'border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300'
+                            : 'border-[#E2E2DF] dark:border-white/[0.1] text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         Flip Image
@@ -2235,7 +2235,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
 
               {/* Active Elements Layer Stack */}
               {currentDoc.elements.length > 0 && (
-                <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-2">
+                <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 space-y-2">
                   <div className="flex items-center justify-between">
                     <h2 className="font-display text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Layers ({currentDoc.elements.length})
@@ -2255,7 +2255,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                           className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 cursor-pointer ${
                             isSel
                               ? 'bg-blue-600/12 border border-blue-500/40 text-blue-600 dark:text-blue-400 font-semibold'
-                              : 'bg-[#F4F6F9] dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 hover:bg-[#E7EBF2] dark:hover:bg-white/[0.08]'
+                              : 'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-300 hover:bg-[#E2E2DF] dark:hover:bg-white/[0.08]'
                           }`}
                         >
                           <span className="truncate">
@@ -2276,8 +2276,8 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
               )}
 
               {/* Export & Studio Handoff Card */}
-              <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
-                <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
+              <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 space-y-3">
+                <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                   Export Edited Photo
                 </h2>
 
@@ -2290,7 +2290,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                       className={`py-1.5 rounded-lg text-xs font-mono font-semibold uppercase border cursor-pointer ${
                         exportFormat === fmt
                           ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-[#F4F6F9] dark:bg-white/[0.05] border-[#DCE1EB] dark:border-white/[0.08] text-slate-600 dark:text-slate-300'
+                          : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-600 dark:text-zinc-300'
                       }`}
                     >
                       {fmt}
@@ -2300,7 +2300,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
 
                 {exportFormat !== 'png' && (
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-slate-500">
+                    <div className="flex justify-between text-[11px] text-zinc-500">
                       <span>Quality</span>
                       <span className="font-mono tabular-nums">{exportQuality}%</span>
                     </div>
@@ -2319,7 +2319,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                   type="button"
                   onClick={() => void handleDownloadEdited()}
                   disabled={isExporting}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isExporting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -2338,7 +2338,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         type="button"
                         disabled={isExporting}
                         onClick={() => void handleSendCurrentToPipeline('crop')}
-                        className="py-2 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="py-2 px-2.5 rounded-xl bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500/40 text-xs font-semibold text-[#111113] dark:text-zinc-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Crop className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                         <span>Apply &amp; Crop</span>
@@ -2349,7 +2349,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         type="button"
                         disabled={isExporting}
                         onClick={() => void handleSendCurrentToPipeline('filters')}
-                        className="py-2 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="py-2 px-2.5 rounded-xl bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500/40 text-xs font-semibold text-[#111113] dark:text-zinc-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Wand2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                         <span>Apply &amp; Filter</span>
@@ -2362,7 +2362,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                         onClick={() => void handleSendCurrentToPipeline('tray')}
                         className={`${
                           onSendToCropResize && onSendToFilterStudio ? 'col-span-2 ' : ''
-                        }py-2 px-2.5 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.1] hover:border-blue-500/40 text-xs font-semibold text-[#0F141F] dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50`}
+                        }py-2 px-2.5 rounded-xl bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500/40 text-xs font-semibold text-[#111113] dark:text-zinc-200 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50`}
                       >
                         <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                         <span>+ Stage in Tray</span>

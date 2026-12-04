@@ -1470,7 +1470,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       className="space-y-5"
     >
       {/* Top Endpoint Connector Card */}
-      <div className="bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl transition-colors">
+      <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl transition-colors">
         <div className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -1481,11 +1481,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               )}
             </span>
             <div className="min-w-0">
-              <h1 className="font-display text-sm sm:text-base font-bold text-[#0F141F] dark:text-[#F3F6FA] tracking-tight">
+              <h1 className="font-display text-sm sm:text-base font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight">
                 AI Image Studio
               </h1>
               {isOnlineBackend ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                   <span className="font-mono text-slate-700 dark:text-slate-300">
                     Online Cloud API
                   </span>
@@ -1504,7 +1504,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </span>
                 </p>
               ) : (
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                   <span className="font-mono text-slate-700 dark:text-slate-300">
                     {settings.baseUrl}
                   </span>
@@ -1540,7 +1540,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             <button
               type="button"
               onClick={() => setIsConnectorOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:bg-[#EAEFF6] dark:hover:bg-white/[0.08] text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:bg-[#E2E2DF] dark:hover:bg-white/[0.08] text-xs font-semibold text-[#111113] dark:text-zinc-200 transition-colors cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>
@@ -1562,13 +1562,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         </div>
 
         {isConnectorOpen && (
-          <div className="px-4 sm:px-5 pb-4 pt-3 border-t border-[#DCE1EB] dark:border-white/[0.08] space-y-4">
+          <div className="px-4 sm:px-5 pb-4 pt-3 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-4">
             {/* Backend Protocol Selector */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div
                 role="radiogroup"
                 aria-label="Image Generation API Backend"
-                className="inline-flex flex-wrap p-1 bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl gap-1"
+                className="inline-flex flex-wrap p-1 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl gap-1"
               >
                 {IMAGE_GEN_BACKEND_PRESETS.map((preset) => {
                   const isActive = settings.backend === preset.backend;
@@ -1581,8 +1581,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       onClick={() => handleSelectBackend(preset.backend)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                         isActive
-                          ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                          ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                          : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                       }`}
                     >
                       {preset.label}
@@ -1599,7 +1599,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                       showComfyWorkflowEditor || settings.comfyWorkflowTemplate.trim()
                         ? 'border-blue-600/40 bg-blue-600/10 text-blue-700 dark:text-blue-300'
-                        : 'border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] text-slate-600 dark:text-slate-300'
+                        : 'border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <Code2 className="w-3.5 h-3.5" />
@@ -1614,7 +1614,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 <button
                   type="button"
                   onClick={handleResetEndpointDefaults}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Reset</span>
@@ -1634,7 +1634,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   >
                     <label
                       htmlFor="online-gemini-image-model"
-                      className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                      className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
                     >
                       Online Image Model
                     </label>
@@ -1646,7 +1646,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           : DEFAULT_ONLINE_GEMINI_IMAGE_MODEL
                       }
                       onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
-                      className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="w-full h-9 px-3 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-mono text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                     >
                       {ONLINE_GEMINI_IMAGE_MODELS.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -1658,13 +1658,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
                   {settings.model === 'gemini-nano-banana-2.1' && (
                     <div className="md:col-span-4">
-                      <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                      <span className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
                         Output Resolution Tier
                       </span>
                       <div
                         role="radiogroup"
                         aria-label="Gemini Image Resolution"
-                        className="grid grid-cols-3 gap-1 h-9 p-1 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1]"
+                        className="grid grid-cols-3 gap-1 h-9 p-1 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1]"
                       >
                         {(['1K', '2K', '4K'] as GeminiImageSize[]).map((sz) => (
                           <button
@@ -1677,8 +1677,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                             }
                             className={`rounded-md text-xs font-mono font-semibold transition-colors cursor-pointer ${
                               (settings.geminiImageSize || '1K') === sz
-                                ? 'bg-white dark:bg-[#1A202E] text-blue-600 dark:text-blue-300 shadow-xs'
-                                : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                                ? 'bg-white dark:bg-[#27272F] text-blue-600 dark:text-blue-300 shadow-xs'
+                                : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                             }`}
                           >
                             {sz}
@@ -1722,7 +1722,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   >
                     <label
                       htmlFor="img-gen-base-url"
-                      className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                      className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
                     >
                       API Base URL
                     </label>
@@ -1741,7 +1741,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         }
                       }}
                       placeholder={getDefaultBaseUrlForBackend(settings.backend)}
-                      className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="w-full h-9 px-3 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-mono text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
 
@@ -1749,7 +1749,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     <div className="md:col-span-2">
                       <label
                         htmlFor="img-gen-custom-path"
-                        className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                        className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
                       >
                         Generate Path
                       </label>
@@ -1764,7 +1764,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           })
                         }
                         placeholder="/generate"
-                        className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="w-full h-9 px-3 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-mono text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                       />
                     </div>
                   )}
@@ -1776,7 +1776,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   >
                     <label
                       htmlFor="img-gen-model-input"
-                      className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                      className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
                     >
                       Model / Checkpoint
                     </label>
@@ -1795,7 +1795,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               updateSettings({ ...settings, model: e.target.value });
                             }
                           }}
-                          className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-mono text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                         >
                           {!discoveredModels.some((m) => m.id === settings.model) && (
                             <option value="">Custom ({settings.model || 'enter below'})</option>
@@ -1820,7 +1820,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               ? 'moss_image.safetensors or click Connect'
                               : 'moss-image'
                         }
-                        className="w-full h-9 px-3 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-mono text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="w-full h-9 px-3 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-mono text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                       />
                     )}
                   </div>
@@ -1829,7 +1829,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     <div className="flex-1 min-w-0">
                       <label
                         htmlFor="img-gen-routing"
-                        className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                        className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
                       >
                         Routing
                       </label>
@@ -1842,7 +1842,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                             transport: e.target.value as ImageGenTransportMode,
                           })
                         }
-                        className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                       >
                         <option value="auto">Auto (Offline)</option>
                         <option value="browser-direct">Browser Direct</option>
@@ -1854,7 +1854,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       type="button"
                       onClick={() => void handleConnectAndLoadModels()}
                       disabled={isProbing}
-                      className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                      className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-[#111113] hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
                     >
                       {isProbing ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1869,27 +1869,27 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 {/* Custom Model Override Input when models dropdown is displayed */}
                 {discoveredModels.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400">Active model ID:</span>
+                    <span className="text-zinc-500 dark:text-zinc-400">Active model ID:</span>
                     <input
                       id="img-gen-model-input"
                       type="text"
                       value={settings.model}
                       onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
                       aria-label="Override active model ID"
-                      className="h-7 px-2.5 rounded-md bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs text-[#0F141F] dark:text-white min-w-[220px] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="h-7 px-2.5 rounded-md bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs text-[#111113] dark:text-[#F4F4F6] min-w-[220px] focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
                 )}
 
                 {/* ComfyUI Smart Zero-JSON Pipeline Bar + CLIP/VAE Auto-Picker */}
                 {settings.backend === 'comfyui' && (
-                  <div className="p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-3">
+                  <div className="p-3 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-3">
                     <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
                       <div className="space-y-0.5 min-w-0">
-                        <div className="text-[11px] font-semibold text-[#0F141F] dark:text-white">
+                        <div className="text-[11px] font-semibold text-[#111113] dark:text-[#F4F4F6]">
                           ComfyUI Graph Automation
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                           {resolvedComfyPipeline === 'qwen-image'
                             ? 'Zero-JSON Qwen 2.1 / Qwen-Image pipeline active (auto-builds Txt2Img & Edit graphs from UI controls).'
                             : resolvedComfyPipeline === 'flux-unet'
@@ -1903,7 +1903,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       <div
                         role="radiogroup"
                         aria-label="ComfyUI Pipeline Mode"
-                        className="inline-flex flex-wrap xl:flex-nowrap shrink-0 gap-1 p-1 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08]"
+                        className="inline-flex flex-wrap xl:flex-nowrap shrink-0 gap-1 p-1 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
                       >
                         {COMFY_PIPELINE_OPTIONS.map((opt) => {
                           const isSelected = activeComfyPipeline === opt.id;
@@ -1964,8 +1964,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               }}
                               className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                                 isSelected
-                                  ? 'bg-[#0F141F] dark:bg-blue-600 text-white'
-                                  : 'text-slate-600 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                                  ? 'bg-[#111113] dark:bg-blue-600 text-white'
+                                  : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                               }`}
                             >
                               {opt.label}
@@ -1977,11 +1977,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
                     {(resolvedComfyPipeline === 'qwen-image' ||
                       resolvedComfyPipeline === 'flux-unet') && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1 border-t border-[#DCE1EB] dark:border-white/[0.06]">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1 border-t border-[#E2E2DF] dark:border-white/[0.06]">
                         <div>
                           <label
                             htmlFor="comfy-clip-input"
-                            className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                            className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
                           >
                             Text Encoder (CLIPLoader)
                           </label>
@@ -1992,7 +1992,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               onChange={(e) =>
                                 updateSettings({ ...settings, comfyClipModel: e.target.value })
                               }
-                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                             >
                               {comfyCapabilities.clipModels.map((c) => (
                                 <option key={c} value={c}>
@@ -2013,7 +2013,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                   ? 'qwen_2.5_vl_7b_fp8_scaled.safetensors'
                                   : 't5xxl_fp8_e4m3fn.safetensors'
                               }
-                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                             />
                           )}
                         </div>
@@ -2021,7 +2021,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         <div>
                           <label
                             htmlFor="comfy-vae-input"
-                            className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                            className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
                           >
                             VAE Model (VAELoader)
                           </label>
@@ -2032,7 +2032,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               onChange={(e) =>
                                 updateSettings({ ...settings, comfyVaeModel: e.target.value })
                               }
-                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                             >
                               {comfyCapabilities.vaeModels.map((v) => (
                                 <option key={v} value={v}>
@@ -2053,7 +2053,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                   ? 'qwen_image_vae.safetensors'
                                   : 'ae.safetensors'
                               }
-                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                              className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                             />
                           )}
                         </div>
@@ -2064,13 +2064,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
                 {/* ComfyUI Custom API Workflow JSON Auto-Mapper & Preset Library */}
                 {settings.backend === 'comfyui' && showComfyWorkflowEditor && (
-                  <div className="p-3.5 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-3">
+                  <div className="p-3.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="text-xs font-semibold text-[#0F141F] dark:text-white">
+                        <div className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
                           Custom ComfyUI API Workflow JSON (Auto-Mapped to UI)
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                           Drop or paste ANY ComfyUI <span className="font-mono">Save (API Format)</span> JSON — FrameVault automatically injects your Prompt, Reference Image, Seed, Steps, CFG, Dimensions, and Model without editing placeholders.
                         </p>
                       </div>
@@ -2089,7 +2089,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         <button
                           type="button"
                           onClick={() => workflowFileInputRef.current?.click()}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E2E2DF] dark:border-white/[0.1] bg-white dark:bg-[#18181D] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
                         >
                           <FileJson className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                           <span>Import .json</span>
@@ -2103,7 +2103,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               comfyWorkflowTemplate: SAMPLE_QWEN_EDIT_COMFY_WORKFLOW,
                             })
                           }
-                          className="px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
+                          className="px-2.5 py-1 rounded-md border border-[#E2E2DF] dark:border-white/[0.1] bg-white dark:bg-[#18181D] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-500/40 cursor-pointer"
                         >
                           Load Qwen 2.1 Edit Example
                         </button>
@@ -2117,7 +2117,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                 comfyWorkflowTemplate: '',
                               })
                             }
-                            className="px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] font-medium text-slate-500 hover:text-red-500 cursor-pointer"
+                            className="px-2.5 py-1 rounded-md border border-[#E2E2DF] dark:border-white/[0.1] text-[11px] font-medium text-slate-500 hover:text-red-500 cursor-pointer"
                           >
                             Clear &amp; Use Zero-JSON Graph
                           </button>
@@ -2134,7 +2134,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                             <span>{workflowAnalysis.error}</span>
                           </div>
                         ) : (
-                          <div className="p-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.08] space-y-2">
+                          <div className="p-2.5 rounded-lg fv-surface border border-[#E2E2DF] dark:border-white/[0.08] space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                               <span className="font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -2144,7 +2144,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                     : `Auto-mapped ${workflowAnalysis.nodeCount} nodes — use UI controls directly:`}
                                 </span>
                               </span>
-                              <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                              <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
                                 {workflowAnalysis.positiveNodes[0] && (
                                   <span>
                                     Prompt #{workflowAnalysis.positiveNodes[0].nodeId} (
@@ -2166,7 +2166,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                             </div>
 
                             {!workflowAnalysis.hasPlaceholders && (
-                              <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-[#DCE1EB] dark:border-white/[0.06] text-[11px]">
+                              <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-[#E2E2DF] dark:border-white/[0.06] text-[11px]">
                                 {(
                                   [
                                     { key: 'bindPrompts', label: 'Drive Prompts' },
@@ -2221,7 +2221,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         if (f) handleWorkflowFileUpload(f);
                       }}
                       placeholder="Drop a ComfyUI Save (API Format) .json file or paste JSON here..."
-                      className="w-full p-2.5 rounded-lg bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="w-full p-2.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-[11px] text-[#111113] dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
 
                     {/* Save & Switch Workflow Presets */}
@@ -2233,7 +2233,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           onChange={(e) => setWorkflowSaveName(e.target.value)}
                           placeholder="Preset name (e.g. Qwen 2.1 Edit)"
                           aria-label="Workflow preset name"
-                          className="h-7 w-56 max-w-full px-2.5 rounded-md bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          className="h-7 w-56 max-w-full px-2.5 rounded-md bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                         />
                         <button
                           type="button"
@@ -2247,7 +2247,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                             setWorkflowSaveName('');
                             onNotify?.('Saved workflow preset');
                           }}
-                          className="h-7 px-2.5 rounded-md bg-[#0F141F] dark:bg-blue-600 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                          className="h-7 px-2.5 rounded-md bg-[#111113] dark:bg-blue-600 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
                         >
                           <Bookmark className="w-3 h-3" />
                           <span>Save Preset</span>
@@ -2259,7 +2259,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           {savedWorkflows.map((wf) => (
                             <div
                               key={wf.id}
-                              className="inline-flex items-center rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] overflow-hidden"
+                              className="inline-flex items-center rounded-md border border-[#E2E2DF] dark:border-white/[0.1] bg-white dark:bg-[#18181D] overflow-hidden"
                             >
                               <button
                                 type="button"
@@ -2279,7 +2279,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                 type="button"
                                 aria-label={`Delete workflow ${wf.name}`}
                                 onClick={() => setSavedWorkflows(deleteComfyWorkflowPreset(wf.id))}
-                                className="px-1.5 py-1 text-slate-400 hover:text-red-500 border-l border-[#DCE1EB] dark:border-white/[0.08] cursor-pointer"
+                                className="px-1.5 py-1 text-slate-400 hover:text-red-500 border-l border-[#E2E2DF] dark:border-white/[0.08] cursor-pointer"
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -2318,16 +2318,16 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       {/* Main Two-Column Image Studio Workbench */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Control Rail */}
-        <div className="lg:col-span-5 xl:col-span-4 bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="lg:col-span-5 xl:col-span-4 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
           {/* Generation Mode Switch */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#0F141F] dark:text-slate-200 whitespace-nowrap">
+            <span className="text-xs font-semibold text-[#111113] dark:text-zinc-200 whitespace-nowrap">
               Mode
             </span>
             <div
               role="radiogroup"
               aria-label="Generation Mode"
-              className="inline-flex p-0.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] shrink-0"
+              className="inline-flex p-0.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] shrink-0"
             >
               <button
                 type="button"
@@ -2336,8 +2336,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 onClick={() => setMode('txt2img')}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   mode === 'txt2img'
-                    ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                    : 'text-zinc-500 dark:text-zinc-400'
                 }`}
               >
                 Text to Image
@@ -2349,8 +2349,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 onClick={() => setMode('img2img')}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   mode === 'img2img'
-                    ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                    : 'text-zinc-500 dark:text-zinc-400'
                 }`}
               >
                 Image to Image
@@ -2360,12 +2360,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
           {/* Image-to-Image Dropzone (Single or Batch Queue) + Paste + Quick Edit Presets + Denoise */}
           {mode === 'img2img' && (
-            <div className="p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-3">
+            <div className="p-3 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div
                   role="tablist"
                   aria-label="Reference Input Mode"
-                  className="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08]"
+                  className="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
                 >
                   <button
                     type="button"
@@ -2374,8 +2374,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     onClick={() => setImg2imgInputMode('single')}
                     className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       img2imgInputMode === 'single'
-                        ? 'bg-[#0F141F] text-white dark:bg-blue-600'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                        ? 'bg-[#111113] text-white dark:bg-blue-600'
+                        : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                     }`}
                   >
                     Single Image
@@ -2387,8 +2387,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     onClick={() => setImg2imgInputMode('batch')}
                     className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       img2imgInputMode === 'batch'
-                        ? 'bg-[#0F141F] text-white dark:bg-blue-600'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                        ? 'bg-[#111113] text-white dark:bg-blue-600'
+                        : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                     }`}
                   >
                     Batch Queue{batchQueue.length > 0 ? ` (${batchQueue.length})` : ''}
@@ -2486,11 +2486,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       <img
                         src={initImageDataUrl}
                         alt="Image to image reference"
-                        className="w-16 h-16 rounded-lg object-cover border border-[#DCE1EB] dark:border-white/[0.1] bg-[#0B0E14] shrink-0"
+                        className="w-16 h-16 rounded-lg object-cover border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#09090B] shrink-0"
                       />
                       {isOnlineBackend ||
                       (settings.backend === 'comfyui' && resolvedComfyPipeline === 'qwen-image') ? (
-                        <div className="flex-1 min-w-0 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <div className="flex-1 min-w-0 text-[11px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
                           {matchedInputLabel && (
                             <div className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 truncate mb-0.5">
                               Matched {matchedInputLabel}
@@ -2503,10 +2503,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       ) : (
                         <div className="flex-1 min-w-0 space-y-1.5">
                           <div className="flex items-center justify-between text-[11px]">
-                            <span className="text-slate-600 dark:text-slate-300 font-medium">
+                            <span className="text-zinc-600 dark:text-zinc-300 font-medium">
                               Denoising Strength
                             </span>
-                            <span className="font-mono tabular-nums font-semibold text-[#0F141F] dark:text-white">
+                            <span className="font-mono tabular-nums font-semibold text-[#111113] dark:text-[#F4F4F6]">
                               {denoisingStrength.toFixed(2)}
                             </span>
                           </div>
@@ -2546,7 +2546,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     className={`w-full py-4 px-3 rounded-lg border border-dashed flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer ${
                       isDragOverImg2Img
                         ? 'border-blue-600 bg-blue-600/8 text-blue-600 dark:text-blue-400'
-                        : 'border-slate-300 dark:border-white/[0.14] text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-white/25'
+                        : 'border-slate-300 dark:border-white/[0.14] text-zinc-500 dark:text-zinc-400 hover:border-slate-400 dark:hover:border-white/25'
                     }`}
                   >
                     <Upload className="w-4 h-4" />
@@ -2577,17 +2577,17 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     className={`p-3 rounded-lg border border-dashed text-center space-y-2 transition-colors ${
                       isDragOverImg2Img
                         ? 'border-blue-600 bg-blue-600/8'
-                        : 'border-slate-300 dark:border-white/[0.14] bg-white/60 dark:bg-[#131823]/60'
+                        : 'border-slate-300 dark:border-white/[0.14] bg-white/60 dark:bg-[#18181D]/60'
                     }`}
                   >
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    <p className="text-[11px] text-zinc-600 dark:text-zinc-300">
                       Queue up to {MAX_BATCH_QUEUE_ITEMS} images to apply the same edit prompt (e.g. Remove Watermark) sequentially.
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => batchFilesInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#1A202E] hover:border-blue-500/40 text-[11px] font-semibold text-[#0F141F] dark:text-white whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:border-blue-500/40 text-[11px] font-semibold text-[#111113] dark:text-[#F4F4F6] whitespace-nowrap cursor-pointer"
                       >
                         <Upload className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                         <span>Add Images</span>
@@ -2595,7 +2595,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       <button
                         type="button"
                         onClick={() => batchFolderInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#1A202E] hover:border-blue-500/40 text-[11px] font-semibold text-[#0F141F] dark:text-white whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:border-blue-500/40 text-[11px] font-semibold text-[#111113] dark:text-[#F4F4F6] whitespace-nowrap cursor-pointer"
                       >
                         <FolderOpen className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                         <span>Add Folder</span>
@@ -2607,7 +2607,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <label
                       htmlFor="batch-match-aspect"
-                      className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium cursor-pointer select-none"
+                      className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300 font-medium cursor-pointer select-none"
                     >
                       <input
                         id="batch-match-aspect"
@@ -2619,7 +2619,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       <span>Match each image&apos;s aspect ratio</span>
                     </label>
                     {batchQueue.length > 0 && (
-                      <span className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <span className="font-mono text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                         {batchSummary.done}/{batchSummary.total} done
                         {batchSummary.error > 0 ? ` · ${batchSummary.error} failed` : ''}
                       </span>
@@ -2630,10 +2630,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     !(settings.backend === 'comfyui' && resolvedComfyPipeline === 'qwen-image') && (
                       <div className="space-y-1">
                         <div className="flex items-center justify-between text-[11px]">
-                          <span className="text-slate-600 dark:text-slate-300 font-medium">
+                          <span className="text-zinc-600 dark:text-zinc-300 font-medium">
                             Denoising Strength
                           </span>
-                          <span className="font-mono tabular-nums font-semibold text-[#0F141F] dark:text-white">
+                          <span className="font-mono tabular-nums font-semibold text-[#111113] dark:text-[#F4F4F6]">
                             {denoisingStrength.toFixed(2)}
                           </span>
                         </div>
@@ -2657,14 +2657,14 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         {batchQueue.map((item, idx) => (
                           <div
                             key={item.id}
-                            className={`flex items-center gap-2 p-1.5 rounded-lg border bg-white dark:bg-[#131823] ${
+                            className={`flex items-center gap-2 p-1.5 rounded-lg border bg-white dark:bg-[#18181D] ${
                               item.status === 'processing'
                                 ? 'border-blue-600'
                                 : item.status === 'error'
                                   ? 'border-red-500/40'
                                   : item.status === 'done'
                                     ? 'border-emerald-500/35'
-                                    : 'border-[#DCE1EB] dark:border-white/[0.08]'
+                                    : 'border-[#E2E2DF] dark:border-white/[0.08]'
                             }`}
                           >
                             <button
@@ -2680,7 +2680,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                   ? 'Click to compare Before vs After in Studio Stage'
                                   : item.filename
                               }
-                              className="w-9 h-9 rounded-md overflow-hidden bg-[#0B0E14] shrink-0 border border-[#DCE1EB] dark:border-white/[0.08] cursor-pointer"
+                              className="w-9 h-9 rounded-md overflow-hidden bg-[#EEEEEC] dark:bg-[#09090B] shrink-0 border border-[#E2E2DF] dark:border-white/[0.08] cursor-pointer"
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
@@ -2692,7 +2692,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center justify-between gap-1.5 min-w-0">
-                                <span className="text-[11px] font-semibold text-[#0F141F] dark:text-slate-200 truncate">
+                                <span className="text-[11px] font-semibold text-[#111113] dark:text-zinc-200 truncate">
                                   {idx + 1}. {item.filename}
                                 </span>
                                 {item.sourceWidth && item.sourceHeight && (
@@ -2703,7 +2703,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               </div>
                               <div className="flex items-center gap-1.5 text-[10px] font-medium">
                                 {item.status === 'pending' && (
-                                  <span className="text-slate-500 dark:text-slate-400">
+                                  <span className="text-zinc-500 dark:text-zinc-400">
                                     Queued
                                   </span>
                                 )}
@@ -2768,7 +2768,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               <button
                                 type="button"
                                 onClick={handleClearCompletedBatch}
-                                className="text-[11px] font-medium text-slate-500 hover:text-[#0F141F] dark:text-slate-400 dark:hover:text-white whitespace-nowrap cursor-pointer"
+                                className="text-[11px] font-medium text-zinc-500 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-white whitespace-nowrap cursor-pointer"
                               >
                                 Clear Done
                               </button>
@@ -2779,7 +2779,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               type="button"
                               onClick={() => void handleExportBatchZip()}
                               disabled={isExportingBatchZip}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] hover:border-blue-500/40 text-[11px] font-semibold text-[#0F141F] dark:text-slate-200 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E2E2DF] dark:border-white/[0.1] bg-white dark:bg-[#18181D] hover:border-blue-500/40 text-[11px] font-semibold text-[#111113] dark:text-zinc-200 whitespace-nowrap cursor-pointer disabled:opacity-50"
                             >
                               {isExportingBatchZip ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -2814,12 +2814,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 className={`p-2.5 rounded-xl border space-y-2 transition-colors ${
                   isDragOverExtraRefs
                     ? 'border-blue-600 bg-blue-600/8'
-                    : 'border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823]'
+                    : 'border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D]'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300 whitespace-nowrap">
                       Swap / Style References
                     </span>
                     <span className="font-mono text-[10px] tabular-nums text-slate-400 dark:text-slate-500 whitespace-nowrap">
@@ -2833,7 +2833,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         type="button"
                         data-testid="add-extra-ref-btn"
                         onClick={() => extraRefsFileInputRef.current?.click()}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#1A202E] hover:border-blue-500/40 text-[11px] font-semibold text-[#0F141F] dark:text-white whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:border-blue-500/40 text-[11px] font-semibold text-[#111113] dark:text-[#F4F4F6] whitespace-nowrap cursor-pointer"
                       >
                         <ImagePlus className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                         <span>Add Ref</span>
@@ -2869,7 +2869,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => extraRefsFileInputRef.current?.click()}
-                    className="w-full py-2.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-white/[0.12] hover:border-blue-500/40 text-[11px] text-slate-500 dark:text-slate-400 text-center transition-colors cursor-pointer"
+                    className="w-full py-2.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-white/[0.12] hover:border-blue-500/40 text-[11px] text-zinc-500 dark:text-zinc-400 text-center transition-colors cursor-pointer"
                   >
                     Attach Outfit, Shoes, or Style images (Image 2–5) to swap onto{' '}
                     {img2imgInputMode === 'batch' ? 'every batch photo' : 'Image 1'}
@@ -2884,13 +2884,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         <div
                           key={ref.id}
                           data-testid={`extra-ref-row-${idx}`}
-                          className="flex items-center gap-2 p-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.08] bg-[#F4F6F9] dark:bg-[#0B0D13]"
+                          className="flex items-center gap-2 p-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B]"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={ref.dataUrl}
                             alt={`Reference Image ${idx + 2}: ${ref.label}`}
-                            className="w-9 h-9 rounded-md object-cover bg-[#0B0E14] border border-[#DCE1EB] dark:border-white/[0.08] shrink-0"
+                            className="w-9 h-9 rounded-md object-cover bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] shrink-0"
                           />
                           <div className="flex-1 min-w-0 space-y-0.5">
                             <div className="flex items-center justify-between gap-1.5 min-w-0">
@@ -2921,7 +2921,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                     )
                                   );
                                 }}
-                                className="w-full h-6 px-1.5 rounded bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] font-medium text-[#0F141F] dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                                className="w-full h-6 px-1.5 rounded bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] text-[11px] font-medium text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-1 focus:ring-blue-600"
                               >
                                 {EXTRA_REFERENCE_ROLE_OPTIONS.map((roleOpt) => (
                                   <option key={roleOpt} value={roleOpt}>
@@ -2946,7 +2946,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                     );
                                   }}
                                   placeholder="Label (e.g. Jacket)"
-                                  className="flex-1 min-w-0 h-6 px-1.5 rounded bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                                  className="flex-1 min-w-0 h-6 px-1.5 rounded bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-1 focus:ring-blue-600"
                                 />
                                 <button
                                   type="button"
@@ -2984,7 +2984,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       );
                     })}
 
-                    <p className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 pt-0.5">
+                    <p className="text-[10px] leading-snug text-zinc-500 dark:text-zinc-400 pt-0.5">
                       {isOnlineBackend
                         ? `Online Gemini sends Image 1 (${
                             img2imgInputMode === 'batch' ? 'each queued photo' : 'main subject'
@@ -3008,7 +3008,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               {/* 1-Click Qwen 2.1 Quick Edit Presets */}
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                     Qwen 2.1 Quick Edit Presets
                   </span>
                 </div>
@@ -3029,8 +3029,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         onClick={() => setQuickEditCategory(category.id)}
                         className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           isSelected
-                            ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white border border-[#DCE1EB] dark:border-white/[0.12] shadow-xs'
-                            : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                            ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] border border-[#E2E2DF] dark:border-white/[0.12] shadow-xs'
+                            : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                         }`}
                       >
                         {category.label}
@@ -3051,8 +3051,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         onClick={() => handleApplyQuickEditPreset(preset)}
                         className={`px-2 py-1 rounded-md border text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                           isActive
-                            ? 'border-blue-600 bg-blue-600/10 text-[#0F141F] dark:text-white font-semibold'
-                            : 'border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823] hover:border-blue-500/40 text-slate-700 dark:text-slate-300'
+                            ? 'border-blue-600 bg-blue-600/10 text-[#111113] dark:text-[#F4F4F6] font-semibold'
+                            : 'border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] hover:border-blue-500/40 text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         {preset.label}
@@ -3062,7 +3062,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 </div>
 
                 {activeQuickEditPreset && (
-                  <p className="text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                  <p className="text-[10px] leading-snug text-zinc-500 dark:text-zinc-400">
                     {activeQuickEditPreset.hint}
                   </p>
                 )}
@@ -3075,7 +3075,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="img-gen-prompt"
-                className="text-xs font-semibold text-[#0F141F] dark:text-slate-200 whitespace-nowrap"
+                className="text-xs font-semibold text-[#111113] dark:text-zinc-200 whitespace-nowrap"
               >
                 Prompt
               </label>
@@ -3083,7 +3083,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 <button
                   type="button"
                   onClick={handleSurpriseMix}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
                   title="Load an unexpected scene prompt paired with curated artistic styles"
                 >
                   <Dices className="w-3 h-3" />
@@ -3098,7 +3098,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         mode === 'img2img' ? initImageDataUrl : undefined
                       )
                     }
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
                     title="Brainstorm and refine prompts inside the floating Chat drawer"
                   >
                     <MessageCircle className="w-3 h-3" />
@@ -3129,7 +3129,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 }
               }}
               placeholder="Describe your subject or short idea, or let the Chat LLM write one... (Ctrl/Cmd + Enter)"
-              className="w-full p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs sm:text-[13px] leading-relaxed text-[#0F141F] dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
+              className="w-full p-3 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs sm:text-[13px] leading-relaxed text-[#111113] dark:text-[#F4F4F6] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
             />
 
             {/* Chat LLM Prompt Director Strip */}
@@ -3152,7 +3152,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       onClick={() => void handleRunPromptArchitect('expand')}
                       disabled={isGenerating}
                       title="Expand your idea (or Img2Img reference photo) into an art-directed prompt + matching styles via the linked Chat LLM"
-                      className="h-7 px-2.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
+                      className="h-7 px-2.5 rounded-lg bg-[#111113] hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
                     >
                       <Wand2 className="w-3 h-3" />
                       <span>
@@ -3168,7 +3168,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       onClick={() => void handleRunPromptArchitect('variations')}
                       disabled={isGenerating}
                       title="Generate 3 distinct prompt & style concepts using the linked Chat LLM"
-                      className="h-7 px-2.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] hover:border-blue-500/40 text-[11px] font-semibold text-[#0F141F] dark:text-slate-200 inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
+                      className="h-7 px-2.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] hover:border-blue-500/40 text-[11px] font-semibold text-[#111113] dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
                     >
                       <Sparkles className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                       <span>3 Concepts</span>
@@ -3177,7 +3177,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 )}
               </div>
 
-              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate max-w-full">
+              <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 truncate max-w-full">
                 {promptEnhanceStatus || `LLM: ${activeChatLlmLabel}`}
               </span>
             </div>
@@ -3193,7 +3193,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             )}
 
             {promptDirectorNotice && (
-              <div className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-blue-600/8 border border-blue-600/20 text-[11px] text-[#0F141F] dark:text-slate-200">
+              <div className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-blue-600/8 border border-blue-600/20 text-[11px] text-[#111113] dark:text-zinc-200">
                 <div className="min-w-0 space-y-0.5">
                   <div className="font-semibold text-blue-700 dark:text-blue-300 truncate">
                     {promptDirectorNotice.sourceLabel}
@@ -3207,7 +3207,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     <button
                       type="button"
                       onClick={handleUndoPromptEnhancement}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#DCE1EB] dark:border-white/[0.12] bg-white dark:bg-[#131823] text-[10px] font-semibold hover:border-blue-500/40 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E2E2DF] dark:border-white/[0.12] bg-white dark:bg-[#18181D] text-[10px] font-semibold hover:border-blue-500/40 cursor-pointer"
                     >
                       <Undo2 className="w-2.5 h-2.5" />
                       <span>Undo</span>
@@ -3226,9 +3226,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             )}
 
             {promptVariations.length > 0 && (
-              <div className="p-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-2">
+              <div className="p-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[#0F141F] dark:text-slate-200">
+                  <span className="text-[11px] font-semibold text-[#111113] dark:text-zinc-200">
                     LLM Prompt Concepts (Click to load)
                   </span>
                   <button
@@ -3253,10 +3253,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         });
                         setPromptVariations([]);
                       }}
-                      className="w-full p-2 rounded-lg border border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823] hover:border-blue-500/50 text-left transition-colors cursor-pointer space-y-1"
+                      className="w-full p-2 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] hover:border-blue-500/50 text-left transition-colors cursor-pointer space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-[#0F141F] dark:text-white truncate">
+                        <span className="text-[11px] font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
                           {variant.title}
                         </span>
                         {variant.aspectRatio && (
@@ -3265,7 +3265,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 leading-snug">
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400 line-clamp-2 leading-snug">
                         {variant.prompt}
                       </p>
                     </button>
@@ -3276,21 +3276,21 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
           </div>
 
           {/* Prompt Styles Workbench */}
-          <div className="p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08] space-y-2.5">
+          <div className="p-3 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
                 <Palette className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span className="text-xs font-semibold text-[#0F141F] dark:text-slate-200 whitespace-nowrap">
+                <span className="text-xs font-semibold text-[#111113] dark:text-zinc-200 whitespace-nowrap">
                   Prompt Styles
                 </span>
-                <span className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                <span className="font-mono text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                   {selectedStyleIds.length}/{MAX_ACTIVE_IMAGE_STYLES}
                 </span>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
                 {(styleSearchQuery.trim() || activeStyleCategory !== 'all') && (
-                  <span className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  <span className="font-mono text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                     {visibleStylePresets.length}/{IMAGE_GEN_STYLES.length}
                   </span>
                 )}
@@ -3315,7 +3315,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 onChange={(e) => setStyleSearchQuery(e.target.value)}
                 aria-label="Filter prompt styles"
                 placeholder={`Search ${IMAGE_GEN_STYLES.length} styles (e.g. anime, cyberpunk, polaroid)...`}
-                className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] text-[11px] text-[#0F141F] dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] text-[11px] text-[#111113] dark:text-zinc-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
               {styleSearchQuery && (
                 <button
@@ -3346,8 +3346,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     onClick={() => setActiveStyleCategory(category.id)}
                     className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
-                        ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white border border-[#DCE1EB] dark:border-white/[0.12] shadow-xs'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                        ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] border border-[#E2E2DF] dark:border-white/[0.12] shadow-xs'
+                        : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                     }`}
                   >
                     {category.label}
@@ -3369,8 +3369,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       onClick={() => handleToggleStyle(style.id)}
                       className={`p-2 rounded-lg border text-left transition-colors cursor-pointer space-y-1.5 ${
                         isSelected
-                          ? 'border-blue-600 bg-blue-600/10 text-[#0F141F] dark:text-white'
-                          : 'border-[#DCE1EB] dark:border-white/[0.08] bg-white dark:bg-[#131823] text-[#0F141F] dark:text-slate-200 hover:border-slate-300 dark:hover:border-white/20'
+                          ? 'border-blue-600 bg-blue-600/10 text-[#111113] dark:text-[#F4F4F6]'
+                          : 'border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] text-[#111113] dark:text-zinc-200 hover:border-slate-300 dark:hover:border-white/20'
                       }`}
                     >
                       <div
@@ -3394,7 +3394,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                             <CheckCircle2 className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
                           )}
                         </div>
-                        <p className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-[10px] leading-snug text-zinc-500 dark:text-zinc-400 truncate">
                           {style.tagline}
                         </p>
                       </div>
@@ -3402,8 +3402,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   );
                 })
               ) : (
-                <div className="col-span-2 py-4 px-3 rounded-lg border border-dashed border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#131823] text-center space-y-1.5">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="col-span-2 py-4 px-3 rounded-lg border border-dashed border-[#E2E2DF] dark:border-white/[0.1] bg-white dark:bg-[#18181D] text-center space-y-1.5">
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                     No styles match &ldquo;{styleSearchQuery.trim()}&rdquo;
                   </p>
                   <button
@@ -3422,7 +3422,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
             {/* Intensity Control & Compiled Prompt Preview */}
             {selectedStyleIds.length > 0 && (
-              <div className="pt-2 border-t border-[#DCE1EB] dark:border-white/[0.08] space-y-2">
+              <div className="pt-2 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
                     Style Strength
@@ -3430,7 +3430,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   <div
                     role="radiogroup"
                     aria-label="Style Strength"
-                    className="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08]"
+                    className="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
                   >
                     {IMAGE_GEN_STYLE_INTENSITIES.map((opt) => (
                       <button
@@ -3442,8 +3442,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         onClick={() => setStyleIntensity(opt.id)}
                         className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                           styleIntensity === opt.id
-                            ? 'bg-[#0F141F] text-white dark:bg-blue-600'
-                            : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                            ? 'bg-[#111113] text-white dark:bg-blue-600'
+                            : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                         }`}
                       >
                         {opt.label}
@@ -3452,9 +3452,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </div>
                 </div>
 
-                <div className="p-2.5 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.08] space-y-1.5">
+                <div className="p-2.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
                       Active Stack: {selectedStylePresets.map((s) => s.name).join(' + ')}
                     </span>
                     {compiledPrompt && (
@@ -3470,7 +3470,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </div>
                   <p
                     data-testid="compiled-prompt-preview"
-                    className="text-[11px] leading-relaxed text-[#0F141F] dark:text-slate-200 line-clamp-3"
+                    className="text-[11px] leading-relaxed text-[#111113] dark:text-zinc-200 line-clamp-3"
                   >
                     {compiledPrompt
                       ? compiledPrompt
@@ -3485,7 +3485,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
           <div className="space-y-1.5">
             <label
               htmlFor="img-gen-negative-prompt"
-              className="block text-xs font-semibold text-[#0F141F] dark:text-slate-200"
+              className="block text-xs font-semibold text-[#111113] dark:text-zinc-200"
             >
               {isOnlineBackend ? 'Avoid Elements (Optional)' : 'Negative Prompt'}
             </label>
@@ -3495,17 +3495,17 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               value={negativePrompt}
               onChange={(e) => setNegativePrompt(e.target.value)}
               placeholder="Things to avoid (blurry, watermark, artifacts...)"
-              className="w-full p-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-xs leading-relaxed text-[#0F141F] dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
+              className="w-full p-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs leading-relaxed text-[#111113] dark:text-zinc-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
             />
           </div>
 
           {/* Aspect Ratio Presets & Dimensions */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#0F141F] dark:text-slate-200">
+              <span className="text-xs font-semibold text-[#111113] dark:text-zinc-200">
                 {isOnlineBackend ? 'Aspect Ratio' : 'Canvas Resolution'}
               </span>
-              <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+              <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                 {isOnlineBackend
                   ? mapDimensionsToGeminiAspectRatio(width, height)
                   : `${width} × ${height}`}
@@ -3527,7 +3527,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       isSelected
                         ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300 font-semibold'
-                        : 'border-[#DCE1EB] dark:border-white/[0.08] bg-[#F4F6F9] dark:bg-[#0B0D13] text-slate-600 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                        : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                     }`}
                   >
                     {preset.label}
@@ -3550,7 +3550,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     step={64}
                     value={width}
                     onChange={(e) => setWidth(Number(e.target.value) || 1024)}
-                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
                 <div className="col-span-1 flex justify-center">
@@ -3558,7 +3558,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     type="button"
                     onClick={handleSwapDimensions}
                     aria-label="Swap width and height"
-                    className="p-1 text-slate-400 hover:text-[#0F141F] dark:hover:text-white cursor-pointer"
+                    className="p-1 text-slate-400 hover:text-[#111113] dark:hover:text-white cursor-pointer"
                   >
                     <ArrowRightLeft className="w-3.5 h-3.5" />
                   </button>
@@ -3575,7 +3575,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     step={64}
                     value={height}
                     onChange={(e) => setHeight(Number(e.target.value) || 1024)}
-                    className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
               </div>
@@ -3590,11 +3590,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   <div className="flex items-center justify-between text-[11px] mb-1">
                     <label
                       htmlFor="img-gen-steps"
-                      className="font-semibold text-slate-600 dark:text-slate-400"
+                      className="font-semibold text-zinc-600 dark:text-zinc-400"
                     >
                       Steps
                     </label>
-                    <span className="font-mono tabular-nums text-[#0F141F] dark:text-white font-semibold">
+                    <span className="font-mono tabular-nums text-[#111113] dark:text-[#F4F4F6] font-semibold">
                       {steps}
                     </span>
                   </div>
@@ -3614,11 +3614,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   <div className="flex items-center justify-between text-[11px] mb-1">
                     <label
                       htmlFor="img-gen-cfg"
-                      className="font-semibold text-slate-600 dark:text-slate-400"
+                      className="font-semibold text-zinc-600 dark:text-zinc-400"
                     >
                       CFG Scale
                     </label>
-                    <span className="font-mono tabular-nums text-[#0F141F] dark:text-white font-semibold">
+                    <span className="font-mono tabular-nums text-[#111113] dark:text-[#F4F4F6] font-semibold">
                       {cfgScale.toFixed(1)}
                     </span>
                   </div>
@@ -3637,7 +3637,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 <div>
                   <label
                     htmlFor="img-gen-seed"
-                    className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                    className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
                   >
                     Seed (-1 random)
                   </label>
@@ -3647,14 +3647,14 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       type="number"
                       value={seed}
                       onChange={(e) => setSeed(Number(e.target.value))}
-                      className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                     <button
                       type="button"
                       onClick={() => setSeed(-1)}
                       title="Randomize seed"
                       aria-label="Randomize seed"
-                      className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] text-slate-600 dark:text-slate-300 hover:text-[#0F141F] dark:hover:text-white shrink-0 cursor-pointer"
+                      className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-slate-600 dark:text-slate-300 hover:text-[#111113] dark:hover:text-white shrink-0 cursor-pointer"
                     >
                       <Dices className="w-3.5 h-3.5" />
                     </button>
@@ -3664,7 +3664,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         onClick={() => setSeed(activeArtifact.seed)}
                         title={`Lock active seed (${activeArtifact.seed})`}
                         aria-label="Lock active seed"
-                        className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 shrink-0 cursor-pointer"
+                        className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 shrink-0 cursor-pointer"
                       >
                         <Lock className="w-3.5 h-3.5" />
                       </button>
@@ -3678,7 +3678,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               <div className="flex items-center justify-between mb-1">
                 <label
                   htmlFor="img-gen-batch"
-                  className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                  className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400"
                 >
                   Batch Count
                 </label>
@@ -3708,7 +3708,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       className={`rounded-lg border font-mono text-xs font-semibold transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                         activeCount === count
                           ? 'border-blue-600 bg-blue-600 text-white'
-                          : 'border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#0B0D13] text-slate-600 dark:text-slate-400'
+                          : 'border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-600 dark:text-zinc-400'
                       }`}
                     >
                       {count}
@@ -3724,7 +3724,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             <div>
               <label
                 htmlFor="img-gen-sampler"
-                className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1"
+                className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
               >
                 Sampler
               </label>
@@ -3734,7 +3734,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   availableSamplers.includes(sampler) ? sampler : availableSamplers[0] || ''
                 }
                 onChange={(e) => setSampler(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-xs text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 {availableSamplers.map((s) => (
                   <option key={s} value={s}>
@@ -3771,13 +3771,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </span>
                 </button>
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
                     <span className="truncate">{batchProgressText || 'Processing batch...'}</span>
                     <span className="font-mono tabular-nums">
                       {batchSummary.completedPercent}%
                     </span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-[#EAEFF6] dark:bg-white/[0.08] overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-[#EEEEEC] dark:bg-white/[0.08] overflow-hidden">
                     <div
                       className="h-full bg-blue-600 transition-all duration-300"
                       style={{ width: `${Math.max(6, batchSummary.completedPercent)}%` }}
@@ -3796,13 +3796,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   <span>Cancel Generation</span>
                 </button>
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
                     <span className="truncate">{genStatus || 'Generating...'}</span>
                     <span className="font-mono tabular-nums">
                       {Math.round(genProgress * 100)}%
                     </span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-[#EAEFF6] dark:bg-white/[0.08] overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-[#EEEEEC] dark:bg-white/[0.08] overflow-hidden">
                     <div
                       className="h-full bg-blue-600 transition-all duration-300"
                       style={{ width: `${Math.max(8, Math.round(genProgress * 100))}%` }}
@@ -3814,7 +3814,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               <button
                 type="button"
                 onClick={() => void handleStartBatchProcess()}
-                className="w-full h-10 px-4 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full h-10 px-4 rounded-xl bg-[#111113] hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>
@@ -3829,7 +3829,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               <button
                 type="button"
                 onClick={() => void handleGenerate()}
-                className="w-full h-10 px-4 rounded-xl bg-[#0F141F] hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full h-10 px-4 rounded-xl bg-[#111113] hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>
@@ -3847,11 +3847,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         {/* Right Canvas & Session History */}
         <div className="lg:col-span-7 xl:col-span-8 space-y-5 min-w-0">
           {/* Active Canvas Output Stage */}
-          <div className="bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl overflow-hidden">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl overflow-hidden">
             {activeArtifact ? (
               <div>
                 {/* Crisp Dark/Light Calibrated Stage (with optional Img2Img Split Compare) */}
-                <div className="relative bg-[#ECEFF5] dark:bg-[#090B10] flex items-center justify-center p-4 sm:p-6 min-h-[360px] max-h-[640px]">
+                <div className="relative bg-[#EEEEEC] dark:bg-[#09090B] flex items-center justify-center p-4 sm:p-6 min-h-[360px] max-h-[640px]">
                   {compareMode && activeArtifact.sourceInitDataUrl ? (
                     <div className="relative inline-block max-w-full max-h-[560px] rounded-lg overflow-hidden select-none shadow-sm">
                       {/* After: Generated Render */}
@@ -3933,8 +3933,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 </div>
 
                 {/* Unboxed Inline Telemetry & Prompt Summary */}
-                <div className="p-4 sm:p-5 border-t border-[#DCE1EB] dark:border-white/[0.08] space-y-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                <div className="p-4 sm:p-5 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                     <span>
                       {activeArtifact.backend === 'gemini'
                         ? `${activeArtifact.width}×${activeArtifact.height} · ${activeArtifact.mode === 'img2img' ? 'Online Edit' : 'Online Txt2Img'}${activeArtifact.sourceReferenceCount ? ` (+${activeArtifact.sourceReferenceCount} refs)` : ''} · ${(activeArtifact.durationMs / 1000).toFixed(1)}s`
@@ -3945,7 +3945,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     </span>
                   </div>
 
-                  <p className="text-xs sm:text-[13px] text-[#0F141F] dark:text-slate-200 leading-relaxed line-clamp-2">
+                  <p className="text-xs sm:text-[13px] text-[#111113] dark:text-zinc-200 leading-relaxed line-clamp-2">
                     {activeArtifact.prompt}
                   </p>
 
@@ -3954,7 +3954,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleDownloadSingle(activeArtifact)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F141F] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-[#0F141F] text-xs font-semibold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111113] hover:bg-zinc-800 dark:bg-[#F4F4F6] dark:hover:bg-white text-white dark:text-[#111113] text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Download PNG</span>
@@ -3963,7 +3963,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     <button
                       type="button"
                       onClick={() => handleUseAsImg2Img(activeArtifact)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:border-slate-300 dark:hover:border-white/20 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:border-zinc-300 dark:hover:border-white/20 text-xs font-semibold text-[#111113] dark:text-zinc-200 transition-colors cursor-pointer"
                     >
                       <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>Use for Img2Img</span>
@@ -3972,7 +3972,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     <button
                       type="button"
                       onClick={() => handleReuseParameters(activeArtifact)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:border-slate-300 dark:hover:border-white/20 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:border-zinc-300 dark:hover:border-white/20 text-xs font-semibold text-[#111113] dark:text-zinc-200 transition-colors cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Reuse Prompt &amp; Seed</span>
@@ -3984,7 +3984,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         onClick={() =>
                           onStageInTray([generatedArtifactToScrapedImage(activeArtifact)])
                         }
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-600/8 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-600/8 transition-colors cursor-pointer"
                       >
                         <Layers className="w-3.5 h-3.5" />
                         <span>+ Tray</span>
@@ -3997,7 +3997,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         onClick={() =>
                           onSendToImageEditor([generatedArtifactToScrapedImage(activeArtifact)])
                         }
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#0F141F] dark:hover:text-white transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-[#111113] dark:hover:text-white transition-colors cursor-pointer"
                       >
                         <SlidersHorizontal className="w-3.5 h-3.5" />
                         <span>Edit Photo</span>
@@ -4012,7 +4012,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                             history.map((item) => generatedArtifactToScrapedImage(item))
                           )
                         }
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#0F141F] dark:hover:text-white transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-[#111113] dark:hover:text-white transition-colors cursor-pointer"
                       >
                         <Film className="w-3.5 h-3.5" />
                         <span>GIF89a</span>
@@ -4025,7 +4025,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         onClick={() =>
                           onSendToGemmaCaptioner([generatedArtifactToScrapedImage(activeArtifact)])
                         }
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#0F141F] dark:hover:text-white transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-[#111113] dark:hover:text-white transition-colors cursor-pointer"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>AI Assistant</span>
@@ -4037,15 +4037,15 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             ) : (
               /* Clean Empty Studio Canvas */
               <div className="p-6 sm:p-10 flex flex-col items-center justify-center text-center min-h-[380px] space-y-6">
-                <div className="w-12 h-12 rounded-2xl bg-[#F4F6F9] dark:bg-white/[0.05] border border-[#DCE1EB] dark:border-white/[0.08] flex items-center justify-center text-blue-600 dark:text-blue-400">
+                <div className="w-12 h-12 rounded-2xl bg-[#F6F6F4] dark:bg-white/[0.05] border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-center text-blue-600 dark:text-blue-400">
                   <Images className="w-6 h-6" />
                 </div>
 
                 <div className="max-w-md space-y-1.5">
-                  <h2 className="font-display text-base sm:text-lg font-bold text-[#0F141F] dark:text-white tracking-tight">
+                  <h2 className="font-display text-base sm:text-lg font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight">
                     Ready for Online or Local AI Image Synthesis
                   </h2>
-                  <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs sm:text-[13px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
                     Generate images online with Gemini AI, or connect your local Automatic1111 / Forge, ComfyUI, OpenAI-compatible Images API, or custom REST server.
                   </p>
                 </div>
@@ -4063,12 +4063,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           setPrompt(starter.prompt);
                           setNegativePrompt(starter.negative);
                         }}
-                        className="p-3 rounded-xl border border-[#DCE1EB] dark:border-white/[0.08] bg-[#F4F6F9] dark:bg-[#0B0D13] hover:border-blue-500/40 text-left transition-colors cursor-pointer space-y-1"
+                        className="p-3 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] hover:border-blue-500/40 text-left transition-colors cursor-pointer space-y-1"
                       >
-                        <div className="text-xs font-semibold text-[#0F141F] dark:text-white">
+                        <div className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
                           {starter.label}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
                           {starter.prompt}
                         </div>
                       </button>
@@ -4081,13 +4081,13 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
           {/* Session Render History Filmstrip */}
           {history.length > 0 && (
-            <div className="bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3.5">
+            <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h2 className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
+                  <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                     Session Outputs
                   </h2>
-                  <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
                     {history.length} render{history.length === 1 ? '' : 's'}
                   </span>
                 </div>
@@ -4113,7 +4113,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     type="button"
                     onClick={() => void handleExportSessionZip()}
                     disabled={isExportingZip}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:border-slate-300 dark:hover:border-white/20 text-xs font-semibold text-[#0F141F] dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:border-zinc-300 dark:hover:border-white/20 text-xs font-semibold text-[#111113] dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                   >
                     {isExportingZip ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -4129,7 +4129,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       setHistory([]);
                       setSelectedArtifactId(null);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-500 hover:text-red-500 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-medium text-slate-500 hover:text-red-500 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Clear</span>
@@ -4145,10 +4145,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => setSelectedArtifactId(item.id)}
-                      className={`group relative aspect-square rounded-xl overflow-hidden border text-left transition-all cursor-pointer bg-[#0B0E14] ${
+                      className={`group relative aspect-square rounded-xl overflow-hidden border text-left transition-all cursor-pointer bg-[#EEEEEC] dark:bg-[#09090B] ${
                         isSelected
                           ? 'border-blue-600 ring-2 ring-blue-600/40'
-                          : 'border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-400 dark:hover:border-white/25'
+                          : 'border-[#E2E2DF] dark:border-white/[0.08] hover:border-slate-400 dark:hover:border-white/25'
                       }`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}

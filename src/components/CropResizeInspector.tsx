@@ -93,11 +93,11 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
   onDownloadActiveSingle,
 }) => {
   return (
-    <aside className="lg:col-span-4 bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-6">
+    <aside className="lg:col-span-4 fv-surface rounded-2xl p-5 space-y-6">
       {/* Section 1: Crop Framing */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-sm font-bold text-zinc-950 dark:text-white">
+          <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
             1. Crop Framing
           </h2>
           <button
@@ -117,8 +117,8 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
               onClick={() => onSelectAspectPreset(preset.id)}
               className={`py-1.5 px-2 rounded-lg text-xs font-mono font-medium transition-colors whitespace-nowrap cursor-pointer border ${
                 aspectPreset === preset.id
-                  ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white'
-                  : 'bg-zinc-50 dark:bg-[#0B0C10] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400'
+                  ? 'bg-[#111113] text-white border-[#111113] dark:bg-[#F4F4F6] dark:text-[#111113] dark:border-[#F4F4F6]'
+                  : 'bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-700 dark:text-zinc-300 border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-400 dark:hover:border-white/[0.16]'
               }`}
             >
               {preset.label}
@@ -135,7 +135,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
               max={Math.max(0, activeItem.width - 1)}
               value={activeItem.cropRect.x}
               onChange={(e) => onUpdateCropNumeric('x', Number(e.target.value))}
-              className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono tabular-nums text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono tabular-nums text-[#111113] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
           <div>
@@ -146,7 +146,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
               max={Math.max(0, activeItem.height - 1)}
               value={activeItem.cropRect.y}
               onChange={(e) => onUpdateCropNumeric('y', Number(e.target.value))}
-              className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono tabular-nums text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono tabular-nums text-[#111113] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
           <div>
@@ -157,7 +157,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
               max={activeItem.width}
               value={activeItem.cropRect.width}
               onChange={(e) => onUpdateCropNumeric('width', Number(e.target.value))}
-              className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono tabular-nums text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono tabular-nums text-[#111113] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
           <div>
@@ -168,19 +168,19 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
               max={activeItem.height}
               value={activeItem.cropRect.height}
               onChange={(e) => onUpdateCropNumeric('height', Number(e.target.value))}
-              className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono tabular-nums text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono tabular-nums text-[#111113] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
         </div>
       </div>
 
       {/* Section 2: Resize Dimensions */}
-      <div className="pt-5 border-t border-zinc-200 dark:border-zinc-800 space-y-3">
-        <h2 className="font-display text-sm font-bold text-zinc-950 dark:text-white">
+      <div className="pt-5 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-3">
+        <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
           2. Resize Dimensions
         </h2>
 
-        <div className="grid grid-cols-4 gap-1 p-1 bg-zinc-100 dark:bg-zinc-900 rounded-xl border border-zinc-200/80 dark:border-zinc-800">
+        <div className="grid grid-cols-4 gap-1 p-1 bg-[#EEEEEC] dark:bg-[#09090B] rounded-xl border border-[#E2E2DF] dark:border-white/[0.08]">
           {(
             [
               { id: 'original', label: 'Original' },
@@ -195,8 +195,8 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
               onClick={() => onChangeResizeConfig((prev) => ({ ...prev, mode: m.id }))}
               className={`py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
                 resizeConfig.mode === m.id
-                  ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-200'
+                  ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-white shadow-xs'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-zinc-200'
               }`}
             >
               {m.label}
@@ -233,7 +233,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                       return { ...prev, width: w };
                     });
                   }}
-                  className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono tabular-nums text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono tabular-nums text-[#111113] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
 
@@ -247,7 +247,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                 className={`p-2 rounded-lg border transition-colors cursor-pointer ${
                   resizeConfig.lockAspect
                     ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-zinc-50 dark:bg-[#0B0C10] text-zinc-500 border-zinc-200 dark:border-zinc-800'
+                    : 'bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-500 border-[#E2E2DF] dark:border-white/[0.08]'
                 }`}
               >
                 {resizeConfig.lockAspect ? (
@@ -275,7 +275,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                       height: Math.max(1, Number(e.target.value) || 1),
                     }))
                   }
-                  className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono tabular-nums text-zinc-950 dark:text-white disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono tabular-nums text-[#111113] dark:text-white disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
             </div>
@@ -290,8 +290,8 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                     onClick={() => onChangeResizeConfig((prev) => ({ ...prev, fit: fitOpt }))}
                     className={`px-2.5 py-1 rounded-md capitalize font-medium transition-colors border cursor-pointer ${
                       resizeConfig.fit === fitOpt
-                        ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white'
-                        : 'bg-zinc-50 dark:bg-[#0B0C10] text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800'
+                        ? 'bg-[#111113] text-white border-[#111113] dark:bg-[#F4F4F6] dark:text-[#111113] dark:border-[#F4F4F6]'
+                        : 'bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-600 dark:text-zinc-300 border-[#E2E2DF] dark:border-white/[0.08]'
                     }`}
                   >
                     {fitOpt}
@@ -315,7 +315,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                       fit: 'cover',
                     }))
                   }
-                  className="px-2 py-1 rounded-md bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-[11px] font-mono text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-md bg-[#EEEEEC] hover:bg-[#E2E2DF] dark:bg-[#18181D] dark:hover:bg-[#27272F] text-[11px] font-mono text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
                 >
                   {p.label}
                 </button>
@@ -339,7 +339,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                     maxEdge: Math.max(32, Number(e.target.value) || 32),
                   }))
                 }
-                className="w-28 px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono tabular-nums text-right text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-28 px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono tabular-nums text-right text-[#111113] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -351,7 +351,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                   className={`px-2 py-1 rounded-md font-mono text-[11px] cursor-pointer ${
                     resizeConfig.maxEdge === edge
                       ? 'bg-blue-600 text-white'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+                      : 'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-300'
                   }`}
                 >
                   {edge}px
@@ -401,8 +401,8 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
       </div>
 
       {/* Section 3: Output Format & Naming */}
-      <div className="pt-5 border-t border-zinc-200 dark:border-zinc-800 space-y-3 text-xs">
-        <h2 className="font-display text-sm font-bold text-zinc-950 dark:text-white">
+      <div className="pt-5 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-3 text-xs">
+        <h2 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
           3. Output &amp; Directory Naming
         </h2>
 
@@ -421,8 +421,8 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
               onClick={() => onChangeOutputConfig((prev) => ({ ...prev, format: fmt.id }))}
               className={`py-1.5 rounded-lg font-semibold transition-colors border cursor-pointer ${
                 outputConfig.format === fmt.id
-                  ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white'
-                  : 'bg-zinc-50 dark:bg-[#0B0C10] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800'
+                  ? 'bg-[#111113] text-white border-[#111113] dark:bg-[#F4F4F6] dark:text-[#111113] dark:border-[#F4F4F6]'
+                  : 'bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-700 dark:text-zinc-300 border-[#E2E2DF] dark:border-white/[0.08]'
               }`}
             >
               {fmt.label}
@@ -434,7 +434,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
           <div className="space-y-1">
             <div className="flex items-center justify-between text-zinc-600 dark:text-zinc-400">
               <span>Quality</span>
-              <span className="font-mono font-semibold tabular-nums text-zinc-950 dark:text-white">
+              <span className="font-mono font-semibold tabular-nums text-[#111113] dark:text-white">
                 {outputConfig.quality}%
               </span>
             </div>
@@ -466,7 +466,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                 }))
               }
               placeholder="{index3}_{name}_{w}x{h} (optional)"
-              className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono text-[#111113] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
 
@@ -480,7 +480,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                   onChangeOutputConfig((prev) => ({ ...prev, suffix: e.target.value }))
                 }
                 placeholder="_resized"
-                className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono text-zinc-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono text-[#111113] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
           )}
@@ -512,7 +512,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                   onChange={(e) => onChangeDiskOutputDir(e.target.value)}
                   disabled={diskOverwrite}
                   placeholder="Defaults to <source>/output_cropped_resized"
-                  className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg font-mono text-zinc-950 dark:text-white disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-2.5 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg font-mono text-[#111113] dark:text-white disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
               <label className="flex items-center gap-2 cursor-pointer select-none text-amber-700 dark:text-amber-400">
@@ -530,7 +530,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
       </div>
 
       {/* Section 4: Export Actions */}
-      <div className="pt-5 border-t border-zinc-200 dark:border-zinc-800 space-y-2.5">
+      <div className="pt-5 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5">
         {progressText && (
           <div className="text-xs font-mono text-blue-600 dark:text-blue-400 flex items-center gap-2">
             <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -556,7 +556,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
               type="button"
               disabled={selectedCount === 0 || isProcessing}
               onClick={onBatchExportZip}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-45 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-[#E2E2DF] dark:hover:bg-[#27272F] disabled:opacity-45 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <FileArchive className="w-4 h-4 shrink-0" />
               <span>Download Processed (.ZIP)</span>
@@ -581,7 +581,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
                 type="button"
                 disabled={selectedCount === 0 || isProcessing}
                 onClick={onSaveBrowserFolder}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-45 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-[#E2E2DF] dark:hover:bg-[#27272F] disabled:opacity-45 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
               >
                 <FolderDown className="w-4 h-4 shrink-0" />
                 <span>Save to Output Folder</span>
@@ -592,7 +592,7 @@ export const CropResizeInspector: React.FC<CropResizeInspectorProps> = ({
               type="button"
               disabled={isProcessing}
               onClick={onDownloadActiveSingle}
-              className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-45 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-[#E2E2DF] dark:hover:bg-[#27272F] disabled:opacity-45 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 shrink-0" />
               <span>Download Active Image</span>

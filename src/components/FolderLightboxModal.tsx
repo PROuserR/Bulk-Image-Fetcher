@@ -268,15 +268,15 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 bg-[#07090E]/95 backdrop-blur-md flex flex-col text-[#F3F6FA] select-none"
+          className="fixed inset-0 z-50 bg-[#09090B]/95 backdrop-blur-md flex flex-col text-[#F4F4F6] select-none"
         >
       {/* Top Bar */}
-      <header className="h-14 px-4 sm:px-6 border-b border-white/[0.08] flex items-center justify-between gap-4 shrink-0 bg-[#0A0D14]/90">
+      <header className="h-14 px-4 sm:px-6 border-b border-white/[0.08] flex items-center justify-between gap-4 shrink-0 bg-[#0D0D10]/90 backdrop-blur-md">
         <div className="min-w-0 flex items-center gap-3">
           <h2 className="font-display text-sm sm:text-base font-bold truncate text-white">
             {item.filename}
           </h2>
-          <span className="hidden md:inline text-xs font-mono tabular-nums text-slate-400">
+          <span className="hidden md:inline text-xs font-mono tabular-nums text-zinc-400">
             {item.subfolder} · {item.width}×{item.height} px · {formatMegapixels(item.width, item.height)}
           </span>
         </div>
@@ -450,7 +450,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                   navigateBy(-1);
                 }}
                 aria-label="Previous image"
-                className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[#0E121B]/85 hover:bg-[#171E2E] border border-white/15 text-white flex items-center justify-center backdrop-blur-md transition-colors cursor-pointer"
+                className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[#111114]/85 hover:bg-[#27272F] border border-white/[0.12] text-white flex items-center justify-center backdrop-blur-md transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -463,7 +463,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                   navigateBy(1);
                 }}
                 aria-label="Next image"
-                className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[#0E121B]/85 hover:bg-[#171E2E] border border-white/15 text-white flex items-center justify-center backdrop-blur-md transition-colors cursor-pointer"
+                className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[#111114]/85 hover:bg-[#27272F] border border-white/[0.12] text-white flex items-center justify-center backdrop-blur-md transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
@@ -476,7 +476,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
             onDoubleClick={(e) => e.stopPropagation()}
             className="absolute bottom-4 inset-x-0 flex justify-center px-4 pointer-events-none"
           >
-            <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1 bg-[#0E121B]/92 backdrop-blur-md border border-white/12 rounded-xl px-2 py-1.5 shadow-xl">
+            <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1 bg-[#111114]/92 backdrop-blur-md border border-white/[0.1] rounded-xl px-2 py-1.5 shadow-xl">
               <button
                 type="button"
                 onClick={() =>
@@ -586,47 +586,47 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
               exit={{ opacity: 0, x: 24 }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
               aria-label="Image details inspector"
-              className="w-72 sm:w-80 bg-[#0E121B] border-l border-white/[0.08] p-5 overflow-y-auto space-y-5 shrink-0"
+              className="w-72 sm:w-80 bg-[#111114] border-l border-white/[0.08] p-5 overflow-y-auto space-y-5 shrink-0"
             >
             <div>
-              <div className="text-[11px] font-semibold tracking-wide text-slate-400 mb-3">
+              <div className="text-[11px] font-semibold tracking-wide text-zinc-400 mb-3">
                 File Details
               </div>
               <dl className="space-y-2.5 text-xs">
                 <div className="flex justify-between gap-3 py-1.5 border-b border-white/[0.06]">
-                  <dt className="text-slate-400">Dimensions</dt>
+                  <dt className="text-zinc-400">Dimensions</dt>
                   <dd className="font-mono tabular-nums text-white font-semibold">
                     {item.width} × {item.height} px
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3 py-1.5 border-b border-white/[0.06]">
-                  <dt className="text-slate-400">Megapixels</dt>
+                  <dt className="text-zinc-400">Megapixels</dt>
                   <dd className="font-mono tabular-nums text-white font-semibold">
                     {formatMegapixels(item.width, item.height)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3 py-1.5 border-b border-white/[0.06]">
-                  <dt className="text-slate-400">Format</dt>
+                  <dt className="text-zinc-400">Format</dt>
                   <dd className="font-mono text-white font-semibold">{item.format}</dd>
                 </div>
                 <div className="flex justify-between gap-3 py-1.5 border-b border-white/[0.06]">
-                  <dt className="text-slate-400">File Size</dt>
+                  <dt className="text-zinc-400">File Size</dt>
                   <dd className="font-mono tabular-nums text-white font-semibold">
                     {item.sizeBytes > 0 ? formatBytesCompact(item.sizeBytes) : 'Sample asset'}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3 py-1.5 border-b border-white/[0.06]">
-                  <dt className="text-slate-400">Modified</dt>
+                  <dt className="text-zinc-400">Modified</dt>
                   <dd className="font-mono tabular-nums text-white">
                     {formatGalleryDate(item.lastModified)}
                   </dd>
                 </div>
                 {faceScan && !faceScan.error && (
                   <div className="flex justify-between gap-3 py-1.5 border-b border-white/[0.06]">
-                    <dt className="text-slate-400">AI Subject</dt>
+                    <dt className="text-zinc-400">AI Subject</dt>
                     <dd
                       className={`font-semibold text-right ${
-                        faceScan.hasHumanFace ? 'text-emerald-400' : 'text-slate-300'
+                        faceScan.hasHumanFace ? 'text-emerald-400' : 'text-zinc-300'
                       }`}
                     >
                       {faceScan.hasHumanFace
@@ -638,11 +638,11 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                   </div>
                 )}
                 <div className="py-1.5">
-                  <dt className="text-slate-400 mb-1 flex items-center gap-1.5">
+                  <dt className="text-zinc-400 mb-1 flex items-center gap-1.5">
                     <FolderOpen className="w-3.5 h-3.5" />
                     <span>Relative Path</span>
                   </dt>
-                  <dd className="font-mono text-[11px] text-slate-200 bg-[#090C12] border border-white/[0.08] rounded-lg px-2.5 py-2 break-all">
+                  <dd className="font-mono text-[11px] text-zinc-200 bg-[#09090B] border border-white/[0.08] rounded-lg px-2.5 py-2 break-all">
                     {item.relativePath}
                   </dd>
                 </div>
@@ -752,7 +752,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
 
       {/* Bottom Thumbnail Filmstrip */}
       {items.length > 1 && (
-        <div className="h-20 px-4 border-t border-white/[0.08] bg-[#0A0D14]/95 flex items-center gap-2 overflow-x-auto shrink-0">
+        <div className="h-20 px-4 border-t border-white/[0.08] bg-[#0D0D10]/95 backdrop-blur-md flex items-center gap-2 overflow-x-auto shrink-0">
           {items.map((thumb) => {
             const active = thumb.id === item.id;
             return (

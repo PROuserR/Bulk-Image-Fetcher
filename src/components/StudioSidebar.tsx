@@ -16,9 +16,9 @@ import {
   ImagePlus,
   BookOpen,
   Command,
-  Image,
 } from 'lucide-react';
 import { WorkspaceTabId } from './Header';
+import { FrameVaultLogo } from './FrameVaultLogo';
 
 /** Navigation descriptor for each studio rail entry and Cmd/Ctrl+K command item. */
 export interface StudioNavEntry {
@@ -123,59 +123,49 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   return (
     <aside
       aria-label="FrameVault Studios"
-      className="hidden md:flex md:w-[240px] lg:w-[260px] shrink-0 flex-col bg-white/95 dark:bg-[#0B0D12]/95 backdrop-blur-md border-r border-[#DCE1EB] dark:border-white/[0.08] sticky top-0 h-screen select-none transition-colors"
+      className="hidden md:flex md:w-[232px] lg:w-[248px] shrink-0 flex-col bg-[#F6F6F4]/95 dark:bg-[#0B0B0E]/95 backdrop-blur-xl border-r border-[#E2E2DF] dark:border-white/[0.07] sticky top-0 h-screen select-none transition-colors"
     >
-      {/* Top Brand Wordmark */}
-      <div className="h-14 px-4.5 flex items-center justify-between gap-2 border-b border-[#DCE1EB] dark:border-white/[0.08]">
+      {/* Top Brand Lockup — crisp 1-line wordmark */}
+      <div className="h-14 px-4 flex items-center justify-between gap-2 border-b border-[#E2E2DF] dark:border-white/[0.07]">
         <button
           type="button"
           onClick={() => onSelectTab('scraper')}
-          className="flex items-center gap-2.5 text-[#0F141F] dark:text-[#F3F6FA] hover:opacity-85 transition-opacity cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md min-w-0"
+          className="flex items-center gap-2.5 text-[#111113] dark:text-[#F4F4F6] hover:opacity-85 transition-opacity cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6CFF] rounded-md min-w-0"
           aria-label="FrameVault Home"
         >
-          <span className="w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-black/15 dark:border-white/15 bg-[#0B0D12]">
-            <Image
-              className="w-full h-full object-cover"
-            />
-          </span>
-          <span className="flex flex-col text-left leading-none min-w-0">
-            <span className="font-display font-bold text-[15px] leading-[1.1] tracking-tight whitespace-nowrap">
-              FrameVault
-            </span>
-            <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 whitespace-nowrap">
-              Calibrated Studio
-            </span>
+          <FrameVaultLogo className="w-7 h-7" />
+          <span className="font-display font-bold text-[15px] tracking-tight whitespace-nowrap">
+            FrameVault
           </span>
         </button>
 
         {extractedCount > 0 && (
-          <span className="text-[11px] font-mono tabular-nums text-blue-600 dark:text-blue-400 font-semibold shrink-0">
+          <span className="text-[11px] font-mono tabular-nums text-[#2F6BFF] dark:text-[#668FFF] font-semibold shrink-0">
             {extractedCount} img
           </span>
         )}
       </div>
 
-      {/* Quick Command Palette Trigger */}
-      <div className="px-3.5 pt-3.5 pb-2">
+      {/* Spotlight Command Trigger */}
+      <div className="px-3 pt-3.5 pb-1.5">
         <motion.button
           type="button"
           onClick={onOpenCommandPalette}
-          whileHover={{ scale: 1.01 }}
-          whileTap={{ scale: 0.98 }}
-          transition={{ duration: 0.12 }}
-          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#F4F6F9] dark:bg-white/[0.04] border border-[#DCE1EB] dark:border-white/[0.08] text-xs text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/20 transition-colors cursor-pointer"
+          whileTap={{ scale: 0.985 }}
+          transition={{ duration: 0.1 }}
+          className="w-full h-9 flex items-center justify-between gap-2 px-3 rounded-xl bg-white dark:bg-[#141418] border border-[#E2E2DF] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] text-xs text-[#64646D] dark:text-[#989AA6] hover:border-[#C8C8C4] dark:hover:border-white/20 hover:text-[#111113] dark:hover:text-white transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-2 truncate">
-            <Command className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <Command className="w-3.5 h-3.5 opacity-75 shrink-0" />
             <span className="truncate font-medium">Quick jump...</span>
           </span>
-          <kbd className="font-mono text-[10px] text-slate-400 dark:text-slate-500 shrink-0">
+          <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#EEEEEC] dark:bg-white/[0.06] text-[#64646D] dark:text-[#8E909C] shrink-0">
             ⌘K
           </kbd>
         </motion.button>
       </div>
 
-      {/* Grouped Navigation Rail */}
+      {/* Grouped Calm Navigation Rail */}
       <nav
         role="tablist"
         aria-label="Primary Workspace Studios"
@@ -185,7 +175,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           const items = STUDIO_NAV_ITEMS.filter((it) => it.group === group);
           return (
             <div key={group} className="space-y-1">
-              <div className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-slate-400 dark:text-slate-500">
+              <div className="px-2.5 pb-1 text-[11px] font-medium text-[#7A7A84] dark:text-[#6C6E79]">
                 {group}
               </div>
 
@@ -200,45 +190,45 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                     id={`tab-rail-${item.id}`}
                     aria-selected={isActive}
                     aria-controls={`tabpanel-${item.id}`}
+                    title={item.subtitle}
                     onClick={() => onSelectTab(item.id)}
                     onMouseEnter={() => onPrefetchTab?.(item.id)}
                     onFocus={() => onPrefetchTab?.(item.id)}
                     whileTap={{ scale: 0.985 }}
                     transition={{ duration: 0.1 }}
-                    className={`relative w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    className={`group relative w-full h-9 flex items-center justify-between gap-2.5 px-2.5 rounded-lg text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6CFF] ${
                       isActive
-                        ? 'text-[#0F141F] dark:text-white'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-[#F4F6F9]/75 dark:hover:bg-white/[0.04] hover:text-[#0F141F] dark:hover:text-slate-100'
+                        ? 'text-[#111113] dark:text-white'
+                        : 'text-[#52525B] dark:text-[#989AA6] hover:bg-[#EEEEEC]/75 dark:hover:bg-white/[0.04] hover:text-[#111113] dark:hover:text-[#F4F4F6]'
                     }`}
                   >
                     {isActive && (
                       <motion.span
                         layoutId="studio-rail-active-bg"
                         transition={{ type: 'spring', stiffness: 460, damping: 36, mass: 0.85 }}
-                        className="absolute inset-0 rounded-xl bg-[#F4F6F9] dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.12] pointer-events-none"
+                        className="absolute inset-0 rounded-lg bg-white dark:bg-[#17171C] border border-[#E2E2DF] dark:border-white/[0.1] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] pointer-events-none"
                       />
                     )}
                     <div className="relative z-10 flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors duration-150 ${
+                      <Icon
+                        className={`w-4 h-4 shrink-0 transition-colors duration-150 ${
                           isActive
-                            ? 'bg-blue-600 text-white shadow-xs'
-                            : 'bg-[#EEF1F6] dark:bg-white/[0.06] text-slate-600 dark:text-slate-400'
+                            ? 'text-[#2F6BFF] dark:text-[#5B85FF]'
+                            : 'text-[#71717A] dark:text-[#7E808D] group-hover:text-[#111113] dark:group-hover:text-slate-200'
                         }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
+                      />
+                      <span className="text-[13px] font-semibold leading-tight truncate whitespace-nowrap">
+                        {item.label}
                       </span>
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-semibold leading-tight truncate whitespace-nowrap">
-                          {item.label}
-                        </div>
-                        <div className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
-                          {item.subtitle}
-                        </div>
-                      </div>
                     </div>
 
-                    <span className="relative z-10 text-[10px] font-mono text-slate-400 dark:text-slate-600 shrink-0 hidden lg:inline">
+                    <span
+                      className={`relative z-10 text-[10px] font-mono tabular-nums shrink-0 hidden lg:inline transition-opacity ${
+                        isActive
+                          ? 'text-[#2F6BFF] dark:text-[#668FFF] opacity-90'
+                          : 'text-[#8E909C] dark:text-[#565863] opacity-60 group-hover:opacity-100'
+                      }`}
+                    >
                       {item.shortcut}
                     </span>
                   </motion.button>
@@ -249,9 +239,9 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
         })}
       </nav>
 
-      {/* Clean Studio Info Footer */}
-      <div className="px-4 py-3 border-t border-[#DCE1EB] dark:border-white/[0.08] text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
-        <span>FrameVault Studio</span>
+      {/* Minimal Footer Summary */}
+      <div className="px-4 py-3 border-t border-[#E2E2DF] dark:border-white/[0.07] text-[11px] text-[#64646D] dark:text-[#7A7C88] flex items-center justify-between">
+        <span>Obsidian Atelier</span>
         <span className="font-mono tabular-nums">{STUDIO_NAV_ITEMS.length} studios</span>
       </div>
     </aside>

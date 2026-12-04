@@ -389,9 +389,9 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
       data-testid="checksum-verifier-modal"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-6"
     >
-      <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.1] rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="fv-glass border border-[#E2E2DF] dark:border-white/[0.1] rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <header className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#DCE1EB] dark:border-white/[0.08]">
+        <header className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#E2E2DF] dark:border-white/[0.08]">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -399,11 +399,11 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
             <div className="min-w-0">
               <h2
                 id="checksum-verifier-title"
-                className="font-display text-base sm:text-lg font-bold text-[#0F141F] dark:text-white truncate"
+                className="font-display text-base sm:text-lg font-bold text-[#111113] dark:text-[#F4F4F6] truncate"
               >
                 Download Checksum &amp; Completeness Verifier
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                 SHA-256 integrity manifest &amp; missing-image detector for {pageTitle || 'gallery'}
               </p>
             </div>
@@ -413,14 +413,14 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close checksum verifier"
-            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="p-2 rounded-lg text-zinc-500 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-white hover:bg-[#EEEEEC] dark:hover:bg-[#18181D] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </header>
 
         {/* Sub-navigation tabs */}
-        <div className="px-5 pt-3 border-b border-[#DCE1EB] dark:border-white/[0.08] flex items-center justify-between gap-3 flex-wrap">
+        <div className="px-5 pt-3 border-b border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-1" role="tablist">
             <button
               type="button"
@@ -428,10 +428,10 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
               aria-selected={activeTab === 'manifest'}
               data-testid="checksum-tab-manifest"
               onClick={() => setActiveTab('manifest')}
-              className={`px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+              className={`px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'manifest'
                   ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  : 'border-transparent text-zinc-500 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-white'
               }`}
             >
               SHA-256 Manifest ({effectiveExpectedEntries.length})
@@ -442,10 +442,10 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
               aria-selected={activeTab === 'verify'}
               data-testid="checksum-tab-verify"
               onClick={() => setActiveTab('verify')}
-              className={`px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+              className={`px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'verify'
                   ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  : 'border-transparent text-zinc-500 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-white'
               }`}
             >
               Verify Local Files
@@ -457,7 +457,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
             </button>
           </div>
 
-          <div className="pb-2 flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+          <div className="pb-2 flex items-center gap-2 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
             {isComputingManifest ? (
               <span className="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-semibold">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -476,15 +476,15 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {/* Archive digest banner if opened after .ZIP download */}
           {archiveMeta?.archiveSha256 && (
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B0D14] border border-[#DCE1EB] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-3.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-[#0F141F] dark:text-white">
+                <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
                   <span>Archive SHA-256 ({archiveMeta.filename})</span>
                   <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
                     {archiveMeta.validImages}/{archiveMeta.totalImages} images packed · SHA256SUMS.txt embedded
                   </span>
                 </div>
-                <div className="font-mono text-[11px] text-slate-600 dark:text-slate-300 break-all">
+                <div className="font-mono text-[11px] text-zinc-600 dark:text-zinc-300 break-all">
                   {archiveMeta.archiveSha256}
                 </div>
               </div>
@@ -494,7 +494,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                   onClick={() =>
                     handleCopyText('archive-sha', archiveMeta.archiveSha256!, 'archive SHA-256')
                   }
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#141925] border border-[#DCE1EB] dark:border-white/[0.1] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-[#EEEEEC] dark:hover:bg-[#27272F] cursor-pointer"
                 >
                   {copiedId === 'archive-sha' ? (
                     <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -541,7 +541,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                         'SHA-256 list'
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 text-xs font-semibold text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-[#E2E2DF] dark:hover:bg-[#27272F] disabled:opacity-40 text-xs font-semibold text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer"
                   >
                     {copiedId === 'all-manifest' ? (
                       <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -556,7 +556,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                       type="button"
                       disabled={isComputingManifest}
                       onClick={() => void computeAllImageChecksums(images)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-[#E2E2DF] dark:hover:bg-[#27272F] disabled:opacity-40 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
                     >
                       <RefreshCw
                         className={`w-3.5 h-3.5 ${isComputingManifest ? 'animate-spin' : ''}`}
@@ -588,10 +588,10 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
               )}
 
               {/* Checksum rows */}
-              <div className="border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl overflow-hidden">
-                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-white/[0.06]">
+              <div className="border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl overflow-hidden bg-white dark:bg-[#111114]">
+                <div className="max-h-80 overflow-y-auto divide-y divide-[#E2E2DF]/60 dark:divide-white/[0.06]">
                   {effectiveExpectedEntries.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                    <div className="p-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
                       {isComputingManifest
                         ? 'Computing SHA-256 checksums for gallery images...'
                         : 'No checksum entries computed yet.'}
@@ -600,14 +600,14 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                     effectiveExpectedEntries.map((entry, idx) => (
                       <div
                         key={`${entry.relativePath}-${idx}`}
-                        className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+                        className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-[#F6F6F4] dark:hover:bg-white/[0.02]"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="font-mono font-semibold text-[#0F141F] dark:text-slate-100 truncate">
+                          <div className="font-mono font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
                             {entry.relativePath || entry.filename}
                           </div>
                           <div
-                            className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate"
+                            className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 truncate"
                             title={entry.sha256}
                           >
                             {entry.sha256}
@@ -615,7 +615,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                         </div>
                         <div className="flex items-center gap-2.5 shrink-0">
                           {entry.bytes > 0 && (
-                            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                            <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
                               {formatBytes(entry.bytes)}
                             </span>
                           )}
@@ -625,7 +625,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                               handleCopyText(`row-${idx}`, entry.sha256, entry.filename)
                             }
                             aria-label={`Copy SHA-256 for ${entry.filename}`}
-                            className="p-1.5 rounded-md text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
+                            className="p-1.5 rounded-md text-zinc-400 hover:text-[#111113] dark:hover:text-white hover:bg-[#EEEEEC] dark:hover:bg-white/[0.06] cursor-pointer"
                           >
                             {copiedId === `row-${idx}` ? (
                               <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -644,11 +644,11 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
             <div className="space-y-4">
               {/* Step 1: Pick local files/folder + optional .sha256 file */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-4 rounded-xl border border-[#DCE1EB] dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#0B0D14] space-y-2.5">
-                  <div className="text-xs font-semibold text-[#0F141F] dark:text-white">
+                <div className="p-4 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] space-y-2.5">
+                  <div className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
                     1. Select Downloaded Images or Folder
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                     Files are hashed locally in your browser via SHA-256 to verify none are missing or truncated.
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
@@ -686,7 +686,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                       type="button"
                       disabled={isHashingLocal}
                       onClick={() => localFilesInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#141925] border border-[#DCE1EB] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-[#EEEEEC] dark:hover:bg-[#27272F] text-xs font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer"
                     >
                       <FileCheck2 className="w-3.5 h-3.5" />
                       <span>Choose Files</span>
@@ -701,17 +701,17 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                     </div>
                   )}
                   {!isHashingLocal && localFiles.length > 0 && (
-                    <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                    <div className="text-[11px] font-mono text-zinc-600 dark:text-zinc-300">
                       Hashed {localFiles.length} local file{localFiles.length === 1 ? '' : 's'}
                     </div>
                   )}
                 </div>
 
-                <div className="p-4 rounded-xl border border-[#DCE1EB] dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#0B0D14] space-y-2.5">
-                  <div className="text-xs font-semibold text-[#0F141F] dark:text-white">
+                <div className="p-4 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] space-y-2.5">
+                  <div className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
                     2. Expected Checksum Baseline
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                     {uploadedManifestName
                       ? `Using uploaded manifest: ${uploadedManifestName} (${uploadedManifestEntries?.length ?? 0} entries)`
                       : `Using current gallery manifest (${effectiveExpectedEntries.length} expected images).`}
@@ -730,7 +730,7 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                     <button
                       type="button"
                       onClick={() => manifestUploadInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#141925] border border-[#DCE1EB] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-[#EEEEEC] dark:hover:bg-[#27272F] text-xs font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer"
                     >
                       <FileUp className="w-3.5 h-3.5" />
                       <span>Load .sha256 File</span>
@@ -824,18 +824,18 @@ export const ChecksumVerifierModal: React.FC<ChecksumVerifierModalProps> = ({
                   </div>
 
                   {/* Per-file status table */}
-                  <div className="border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl overflow-hidden">
-                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-white/[0.06]">
+                  <div className="border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl overflow-hidden bg-white dark:bg-[#111114]">
+                    <div className="max-h-72 overflow-y-auto divide-y divide-[#E2E2DF]/60 dark:divide-white/[0.06]">
                       {verificationReport.items.map((item, idx) => (
                         <div
                           key={`${item.expected.relativePath}-${idx}`}
                           className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="font-mono font-semibold text-[#0F141F] dark:text-slate-100 truncate">
+                            <div className="font-mono font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
                               {item.expected.relativePath || item.expected.filename}
                             </div>
-                            <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            <div className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                               Expected: {formatShortSha256(item.expected.sha256)}
                               {item.actual && item.status === 'mismatched'
                                 ? ` · Actual: ${formatShortSha256(item.actual.sha256)}`

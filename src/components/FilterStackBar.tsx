@@ -65,13 +65,13 @@ export const FilterChipsRow: React.FC<FilterChipsRowProps> = ({
   const iconCls = compact ? 'w-3 h-3' : 'w-3.5 h-3.5';
 
   const inactiveCls =
-    'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white';
+    'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-300 border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-[#E2E2DF] dark:hover:bg-[#27272F] hover:text-[#111113] dark:hover:text-white';
   const aiInactiveCls =
     'bg-blue-50/80 dark:bg-blue-950/35 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800/80 hover:bg-blue-100/90 dark:hover:bg-blue-900/50';
   const primaryActiveCls =
     'bg-blue-600 text-white border border-blue-600 shadow-xs';
   const secondaryActiveCls =
-    'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border border-zinc-900 dark:border-zinc-100';
+    'bg-[#111113] dark:bg-[#F4F4F6] text-white dark:text-[#111113] border border-[#111113] dark:border-[#F4F4F6]';
 
   const isScanningFaces = Boolean(faceScanStatus?.isScanning);
   const faceScannedCount = facets.faceScanned ?? 0;

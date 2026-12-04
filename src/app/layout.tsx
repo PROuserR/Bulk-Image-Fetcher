@@ -75,7 +75,7 @@ export default function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className="studio-canvas-bg text-[#0F141F] dark:text-[#F3F6FA] font-sans antialiased min-h-screen selection:bg-blue-600/20 selection:text-blue-700 dark:selection:text-blue-300"
+        className="studio-canvas-bg text-[#111113] dark:text-[#F4F4F6] font-sans antialiased min-h-screen selection:bg-[#2F6BFF]/20 selection:text-[#2F6BFF] dark:selection:text-blue-300"
       >
         {children}
       </body>

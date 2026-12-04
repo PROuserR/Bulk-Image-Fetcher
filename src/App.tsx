@@ -2020,7 +2020,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex text-[#0F141F] dark:text-[#F3F6FA] font-sans transition-colors duration-200">
+      <div className="min-h-screen flex text-[#111113] dark:text-[#F4F4F6] font-sans transition-colors duration-200">
         {/* Left Studio Navigation Rail (Desktop/Tablet) */}
         <StudioSidebar
           activeTab={activeTab}
@@ -2142,12 +2142,12 @@ export default function App() {
                       {Array.from({ length: 8 }).map((_, idx) => (
                         <div
                           key={idx}
-                          className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl overflow-hidden animate-pulse"
+                          className="fv-surface rounded-xl overflow-hidden animate-pulse"
                         >
-                          <div className="aspect-[4/3] bg-[#EEF1F6] dark:bg-slate-800/60" />
+                          <div className="aspect-[4/3] bg-[#EEEEEC] dark:bg-[#18181D]" />
                           <div className="p-3.5 space-y-2.5">
-                            <div className="h-3.5 w-3/4 bg-[#EEF1F6] dark:bg-slate-800 rounded" />
-                            <div className="h-3 w-1/2 bg-[#F4F6F9] dark:bg-slate-800/70 rounded" />
+                            <div className="h-3.5 w-3/4 bg-[#EEEEEC] dark:bg-[#18181D] rounded" />
+                            <div className="h-3 w-1/2 bg-[#F6F6F4] dark:bg-[#141418] rounded" />
                           </div>
                         </div>
                       ))}
@@ -2528,10 +2528,10 @@ export default function App() {
             onNotify={showToast}
           />
 
-          <footer className="mt-auto border-t border-[#DCE1EB] dark:border-white/[0.08] py-4 px-4 sm:px-6 lg:px-8 bg-white/95 dark:bg-[#0B0D12]/95 transition-colors">
-            <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <footer className="mt-auto border-t border-[#E2E2DF] dark:border-white/[0.07] py-4 px-4 sm:px-6 lg:px-8 bg-[#F6F6F4]/80 dark:bg-[#09090B]/80 backdrop-blur-md transition-colors">
+            <div className="max-w-[1440px] mx-auto sm:pr-16 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#64646D] dark:text-[#8E909C]">
               <div className="flex items-center gap-2">
-                <span className="font-display font-semibold text-[#0F141F] dark:text-[#F3F6FA]">
+                <span className="font-display font-semibold text-[#111113] dark:text-[#F4F4F6]">
                   FrameVault
                 </span>
                 <span aria-hidden="true">·</span>

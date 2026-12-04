@@ -973,12 +973,12 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
             ingestFileList(e.dataTransfer.files, 'Dropped Files', false);
           }
         }}
-        className={`bg-white dark:bg-[#111318] border rounded-2xl ${
+        className={`fv-surface border rounded-2xl ${
           embedded ? 'p-4' : 'p-6 sm:p-8'
         } transition-colors ${
           isDraggingFiles
             ? 'border-blue-600 ring-2 ring-blue-600/20'
-            : 'border-zinc-200 dark:border-zinc-800'
+            : 'border-[#E2E2DF] dark:border-white/[0.08]'
         }`}
       >
         <div
@@ -988,7 +988,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
         >
           {!embedded ? (
             <div className="max-w-2xl">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-zinc-50 tracking-tight leading-[1.15] [text-wrap:balance]">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight leading-[1.15] [text-wrap:balance]">
                 Crop &amp; resize images across an entire directory.
               </h1>
               <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mt-2">
@@ -1004,7 +1004,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
           <div
             role="tablist"
             aria-label="Directory Intake Mode"
-            className="grid grid-cols-2 sm:inline-flex items-center p-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-xl shrink-0"
+            className="grid grid-cols-2 sm:inline-flex items-center p-1 bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl shrink-0"
           >
             <button
               type="button"
@@ -1019,7 +1019,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
               }}
               className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 intakeMode === 'browser'
-                  ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-200'
               }`}
             >
@@ -1039,7 +1039,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
               }}
               className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 intakeMode === 'disk'
-                  ? 'bg-white dark:bg-[#1A1D26] text-zinc-950 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-200'
               }`}
             >
@@ -1051,7 +1051,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
 
         {/* Mode A: Local Folder / Files Picker */}
         {intakeMode === 'browser' && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-zinc-100 dark:border-zinc-800/80">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[#E2E2DF]/70 dark:border-white/[0.06]">
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
@@ -1059,7 +1059,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                 disabled={isLoadingFiles}
                 className={`flex items-center gap-2 px-4 py-2.5 disabled:opacity-50 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   embedded
-                    ? 'bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200'
+                    ? 'bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6]'
                     : 'bg-blue-600 hover:bg-blue-700 text-white'
                 }`}
               >
@@ -1071,7 +1071,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isLoadingFiles}
-                className="flex items-center gap-2 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ImagePlus className="w-4 h-4 shrink-0 text-zinc-500" />
                 <span>{items.length > 0 ? 'Add Images' : 'Select Files'}</span>
@@ -1082,7 +1082,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                   type="button"
                   onClick={handleLoadSampleFolder}
                   disabled={isLoadingFiles}
-                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500/60 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500/60 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                   <span>Load Sample Folder</span>
@@ -1107,7 +1107,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
         {intakeMode === 'disk' && (
           <form
             onSubmit={handleScanDiskDirectory}
-            className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3"
+            className="pt-4 border-t border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-3"
           >
             <div className="flex flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
@@ -1119,7 +1119,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                   value={diskPathInput}
                   onChange={(e) => setDiskPathInput(e.target.value)}
                   placeholder="/path/to/your/image-directory or ./assets/photos"
-                  className="w-full pl-10 pr-4 py-2.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-xl font-mono text-xs sm:text-sm text-zinc-950 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full pl-10 pr-4 py-2.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl font-mono text-xs sm:text-sm text-[#111113] dark:text-[#F4F4F6] placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
 
@@ -1183,10 +1183,10 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
       )}
 
       {diskSummary && (
-        <div className="px-4 py-3 bg-zinc-50 dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-mono text-zinc-700 dark:text-zinc-300 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 py-3 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl text-xs font-mono text-zinc-700 dark:text-zinc-300 flex flex-wrap items-center justify-between gap-2">
           <span>
             Processed {diskSummary.count} file{diskSummary.count === 1 ? '' : 's'} into{' '}
-            <strong className="text-zinc-950 dark:text-white">{diskSummary.outputDir}</strong>
+            <strong className="text-[#111113] dark:text-[#F4F4F6]">{diskSummary.outputDir}</strong>
           </span>
           {diskSummary.errors > 0 && (
             <span className="text-rose-600 dark:text-rose-400">
@@ -1199,10 +1199,10 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
       {/* Empty State before images are loaded */}
       {!isLoadingFiles && items.length === 0 && (
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-          <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between gap-3">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between gap-3">
             <div>
               <div className="text-xs font-mono text-zinc-400 dark:text-zinc-500">01.</div>
-              <h3 className="font-display text-base font-bold text-zinc-950 dark:text-white mt-1.5">
+              <h3 className="font-display text-base font-bold text-[#111113] dark:text-[#F4F4F6] mt-1.5">
                 Interactive Frame Cropper
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
@@ -1218,10 +1218,10 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
             </button>
           </div>
 
-          <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between gap-3">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between gap-3">
             <div>
               <div className="text-xs font-mono text-zinc-400 dark:text-zinc-500">02.</div>
-              <h3 className="font-display text-base font-bold text-zinc-950 dark:text-white mt-1.5">
+              <h3 className="font-display text-base font-bold text-[#111113] dark:text-[#F4F4F6] mt-1.5">
                 Batch Resize &amp; Format Conversion
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
@@ -1237,10 +1237,10 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
             </button>
           </div>
 
-          <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between gap-3">
+          <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between gap-3">
             <div>
               <div className="text-xs font-mono text-zinc-400 dark:text-zinc-500">03.</div>
-              <h3 className="font-display text-base font-bold text-zinc-950 dark:text-white mt-1.5">
+              <h3 className="font-display text-base font-bold text-[#111113] dark:text-[#F4F4F6] mt-1.5">
                 Subfolder-Safe Output
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
@@ -1263,11 +1263,11 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: Visual Crop Canvas + Directory Queue */}
           <div className="lg:col-span-8 space-y-5">
-            <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
               {/* Stage Top Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold text-zinc-950 dark:text-white truncate">
+                  <div className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
                     {activeItem.relativePath}
                   </div>
                   <div className="flex items-center gap-2 text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 mt-0.5">
@@ -1296,7 +1296,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                       activeItem.cropEnabled
                         ? 'bg-blue-600 text-white border-blue-600'
-                        : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800 hover:border-blue-500'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-200 border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500'
                     }`}
                   >
                     <Crop className="w-3.5 h-3.5" />
@@ -1308,7 +1308,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                       <button
                         type="button"
                         onClick={handleCenterCrop}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <Maximize className="w-3.5 h-3.5" />
                         <span>Center</span>
@@ -1316,7 +1316,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                       <button
                         type="button"
                         onClick={handleResetCrop}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Reset</span>
@@ -1328,7 +1328,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                     <button
                       type="button"
                       onClick={handleApplyCropToAllSelected}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-[#111113] dark:text-[#F4F4F6] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                       title="Propagate current crop proportions to all selected images in directory"
                     >
                       <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -1360,7 +1360,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
             </div>
 
             {/* Directory Contact-Sheet Filmstrip */}
-            <div className="bg-white dark:bg-[#111318] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <button
@@ -1368,7 +1368,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                     onClick={() =>
                       setItems((prev) => prev.map((it) => ({ ...it, selected: !isAllSelected })))
                     }
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap cursor-pointer"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs font-medium text-[#111113] dark:text-[#F4F4F6] hover:bg-zinc-200/70 dark:hover:bg-[#27272F] transition-colors whitespace-nowrap cursor-pointer"
                   >
                     {isAllSelected ? (
                       <CheckSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -1379,7 +1379,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                   </button>
 
                   <span className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                    <strong className="text-zinc-900 dark:text-white">{selectedItems.length}</strong> /{' '}
+                    <strong className="text-[#111113] dark:text-[#F4F4F6]">{selectedItems.length}</strong> /{' '}
                     {items.length} selected
                   </span>
 
@@ -1407,7 +1407,7 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter folder path..."
-                    className="w-full pl-8 pr-3 py-1.5 bg-zinc-50 dark:bg-[#0B0C10] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-950 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full pl-8 pr-3 py-1.5 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-lg text-xs text-[#111113] dark:text-[#F4F4F6] placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
               </div>
@@ -1422,10 +1422,10 @@ export const CropResizeStudio: React.FC<CropResizeStudioProps> = ({
                       className={`group relative rounded-xl border overflow-hidden cursor-pointer transition-all ${
                         isActive
                           ? 'border-blue-600 ring-2 ring-blue-600/20 bg-blue-50/30 dark:bg-blue-950/10'
-                          : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-[#0B0C10] hover:border-zinc-400 dark:hover:border-zinc-600'
+                          : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] hover:border-zinc-400 dark:hover:border-white/20'
                       }`}
                     >
-                      <div className="relative aspect-[4/3] bg-zinc-100 dark:bg-zinc-950 overflow-hidden">
+                      <div className="relative aspect-[4/3] bg-[#EEEEEC] dark:bg-[#09090B] overflow-hidden">
                         <img
                           src={item.previewUrl}
                           alt={item.filename}

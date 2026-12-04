@@ -257,7 +257,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center pt-[12vh] px-4"
+          className="fixed inset-0 z-50 bg-black/45 dark:bg-black/65 backdrop-blur-sm flex items-start justify-center pt-[12vh] px-4"
           onClick={onClose}
         >
           <motion.div
@@ -267,108 +267,113 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={{ duration: 0.17, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.1] rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-xl fv-glass rounded-2xl overflow-hidden"
           >
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#DCE1EB] dark:border-white/[0.08]">
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSelectedIdx(0);
-            }}
-            placeholder="Jump to a processing studio, run a sample, or switch theme..."
-            className="flex-1 bg-transparent text-sm text-[#0F141F] dark:text-white placeholder-slate-400 focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close command palette"
-            className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="max-h-[380px] overflow-y-auto p-2 space-y-1">
-          {filtered.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-              No matching studios or actions.
+            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#E2E2DF] dark:border-white/[0.08]">
+              <Search className="w-4 h-4 text-[#8E909C] shrink-0" />
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSelectedIdx(0);
+                }}
+                placeholder="Jump to a processing studio, run a sample, or switch theme..."
+                className="flex-1 bg-transparent text-sm text-[#111113] dark:text-white placeholder-[#8E909C] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close command palette"
+                className="p-1 rounded-md text-[#8E909C] hover:text-[#111113] dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-          ) : (
-            filtered.map((item, idx) => {
-              const Icon = item.icon;
-              const isSelected = idx === selectedIdx;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onMouseEnter={() => setSelectedIdx(idx)}
-                  onClick={item.run}
-                  className={`relative w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'text-white'
-                      : 'text-[#0F141F] dark:text-slate-100 hover:bg-[#F4F6F9] dark:hover:bg-white/[0.05]'
-                  }`}
-                >
-                  {isSelected && (
-                    <motion.span
-                      layoutId="cmd-palette-active-row"
-                      transition={{ type: 'spring', stiffness: 520, damping: 38 }}
-                      className="absolute inset-0 rounded-xl bg-blue-600 pointer-events-none"
-                    />
-                  )}
-                  <div className="relative z-10 flex items-center gap-3 min-w-0">
-                    <span
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                        isSelected
-                          ? 'bg-white/20 text-white'
-                          : 'bg-[#EEF1F6] dark:bg-white/[0.06] text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">{item.label}</div>
-                      <div
-                        className={`text-[11px] truncate ${
-                          isSelected ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
-                        }`}
-                      >
-                        {item.detail}
-                      </div>
-                    </div>
-                  </div>
 
-                  <div className="relative z-10 flex items-center gap-2 shrink-0">
-                    <span
-                      className={`text-[10px] font-medium ${
-                        isSelected ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'
+            <div className="max-h-[380px] overflow-y-auto p-2 space-y-1">
+              {filtered.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#64646D] dark:text-[#8E909C]">
+                  No matching studios or actions.
+                </div>
+              ) : (
+                filtered.map((item, idx) => {
+                  const Icon = item.icon;
+                  const isSelected = idx === selectedIdx;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onMouseEnter={() => setSelectedIdx(idx)}
+                      onClick={item.run}
+                      className={`relative w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'text-white'
+                          : 'text-[#111113] dark:text-[#F4F4F6] hover:bg-[#EEEEEC]/70 dark:hover:bg-white/[0.05]'
                       }`}
                     >
-                      {item.category}
-                    </span>
-                    {item.shortcut ? (
-                      <kbd
-                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                          isSelected
-                            ? 'bg-white/20 text-white'
-                            : 'bg-[#EEF1F6] dark:bg-white/[0.06] text-slate-500'
-                        }`}
-                      >
-                        {item.shortcut}
-                      </kbd>
-                    ) : (
-                      <ArrowRight className="w-3.5 h-3.5 opacity-60" />
-                    )}
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
+                      {isSelected && (
+                        <motion.span
+                          layoutId="cmd-palette-active-row"
+                          transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                          className="absolute inset-0 rounded-xl bg-[#2F6BFF] dark:bg-[#3B6CFF] pointer-events-none"
+                        />
+                      )}
+                      <div className="relative z-10 flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                            isSelected
+                              ? 'bg-white/20 text-white'
+                              : 'bg-[#EEEEEC] dark:bg-white/[0.06] text-[#52525B] dark:text-slate-300'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold truncate">{item.label}</div>
+                          <div
+                            className={`text-[11px] truncate ${
+                              isSelected ? 'text-blue-100' : 'text-[#64646D] dark:text-[#8E909C]'
+                            }`}
+                          >
+                            {item.detail}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="relative z-10 flex items-center gap-2 shrink-0">
+                        <span
+                          className={`text-[10px] font-medium ${
+                            isSelected ? 'text-blue-100' : 'text-[#8E909C] dark:text-[#6C6E79]'
+                          }`}
+                        >
+                          {item.category}
+                        </span>
+                        {item.shortcut ? (
+                          <kbd
+                            className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                              isSelected
+                                ? 'bg-white/20 text-white'
+                                : 'bg-[#EEEEEC] dark:bg-white/[0.06] text-[#64646D] dark:text-[#8E909C]'
+                            }`}
+                          >
+                            {item.shortcut}
+                          </kbd>
+                        ) : (
+                          <ArrowRight className="w-3.5 h-3.5 opacity-60" />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="px-4 py-2 border-t border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4]/70 dark:bg-[#0D0D10]/70 flex items-center justify-between text-[11px] font-mono text-[#64646D] dark:text-[#8E909C]">
+              <span>↑↓ Navigate · ↵ Launch · Esc Close</span>
+              <span className="tabular-nums">{filtered.length} commands</span>
+            </div>
           </motion.div>
         </motion.div>
       )}

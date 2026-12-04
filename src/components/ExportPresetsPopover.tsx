@@ -243,7 +243,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
         className={`w-8 sm:w-auto h-8 sm:h-9 sm:px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           isOpen || activePreset
             ? 'border-blue-600/40 bg-blue-600/10 text-blue-700 dark:text-blue-300'
-            : 'border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#131823] text-slate-700 dark:text-slate-200 hover:bg-[#E7EBF2] dark:hover:bg-white/[0.08]'
+            : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-200 hover:bg-[#E2E2DF] dark:hover:bg-[#27272F]'
         }`}
       >
         <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
@@ -264,13 +264,13 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
             exit={{ opacity: 0, y: -6, scale: 0.96 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
             style={{ transformOrigin: 'top right' }}
-            className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-14 sm:top-11 z-50 sm:w-[460px] max-h-[84vh] overflow-y-auto bg-white dark:bg-[#111318] border border-[#DCE1EB] dark:border-white/[0.12] rounded-2xl shadow-2xl p-4 space-y-4"
+            className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-14 sm:top-11 z-50 sm:w-[460px] max-h-[84vh] overflow-y-auto fv-glass border border-[#E2E2DF] dark:border-white/[0.1] rounded-2xl shadow-2xl p-4 space-y-4"
           >
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DCE1EB] dark:border-white/[0.08]">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E2E2DF] dark:border-white/[0.08]">
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span className="font-display text-sm font-bold text-[#0F141F] dark:text-white">
+              <span className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                 Batch Export Presets
               </span>
             </div>
@@ -279,7 +279,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                 <button
                   type="button"
                   onClick={handleStartNew}
-                  className="h-7 px-2.5 rounded-lg bg-[#0F141F] dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                  className="h-7 px-2.5 rounded-lg bg-[#111113] dark:bg-blue-600 hover:bg-zinc-800 dark:hover:bg-blue-500 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>New Preset</span>
@@ -289,7 +289,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Close Batch Export Presets"
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#0F141F] dark:hover:text-white hover:bg-[#F4F6F9] dark:hover:bg-white/[0.06] cursor-pointer"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-[#111113] dark:hover:text-white hover:bg-[#EEEEEC] dark:hover:bg-white/[0.06] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -301,7 +301,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
               <div>
                 <label
                   htmlFor="export-preset-name"
-                  className="block font-semibold text-[#0F141F] dark:text-slate-200 mb-1"
+                  className="block font-semibold text-[#111113] dark:text-zinc-200 mb-1"
                 >
                   Preset Name
                 </label>
@@ -311,7 +311,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                   value={draft.name}
                   onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
                   placeholder="e.g. Client Proof WebP 2K"
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
 
@@ -319,7 +319,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
               <div>
                 <label
                   htmlFor="export-preset-format"
-                  className="block font-semibold text-[#0F141F] dark:text-slate-200 mb-1"
+                  className="block font-semibold text-[#111113] dark:text-zinc-200 mb-1"
                 >
                   Image Format
                 </label>
@@ -332,7 +332,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                       outputFormat: e.target.value as OutputFormat,
                     }))
                   }
-                  className="w-full h-8 px-2 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full h-8 px-2 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   <option value="keep">Keep Original</option>
                   <option value="webp">WebP</option>
@@ -344,10 +344,10 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
               {draft.outputFormat !== 'png' && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-semibold text-[#0F141F] dark:text-slate-200">
+                    <span className="font-semibold text-[#111113] dark:text-zinc-200">
                       Encoding Quality
                     </span>
-                    <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    <span className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                       {draft.quality}%
                     </span>
                   </div>
@@ -366,8 +366,8 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
               )}
 
               {/* Resize Dimensions */}
-              <div className="space-y-2 p-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.08]">
-                <div className="font-semibold text-[#0F141F] dark:text-slate-200">
+              <div className="space-y-2 p-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]">
+                <div className="font-semibold text-[#111113] dark:text-zinc-200">
                   Resize Dimensions
                 </div>
                 <div className="grid grid-cols-4 gap-1">
@@ -385,8 +385,8 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                       onClick={() => setDraft((p) => ({ ...p, resizeMode: m.id }))}
                       className={`py-1 px-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                         draft.resizeMode === m.id
-                          ? 'bg-white dark:bg-[#1A202E] text-[#0F141F] dark:text-white shadow-xs'
-                          : 'text-slate-500 dark:text-slate-400 hover:text-[#0F141F] dark:hover:text-white'
+                          ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-white shadow-xs'
+                          : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                       }`}
                     >
                       {m.label}
@@ -398,7 +398,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="export-preset-max-edge"
-                      className="text-[11px] text-slate-600 dark:text-slate-400"
+                      className="text-[11px] text-zinc-600 dark:text-zinc-400"
                     >
                       Longest Side (px)
                     </label>
@@ -414,7 +414,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                           maxEdge: Math.max(32, Number(e.target.value) || 32),
                         }))
                       }
-                      className="w-24 h-7 px-2 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-right text-[#0F141F] dark:text-white"
+                      className="w-24 h-7 px-2 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-right text-[#111113] dark:text-[#F4F4F6]"
                     />
                   </div>
                 )}
@@ -425,7 +425,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                       <div>
                         <label
                           htmlFor="export-preset-width"
-                          className="block text-[11px] text-slate-500 dark:text-slate-400 mb-0.5"
+                          className="block text-[11px] text-zinc-500 dark:text-zinc-400 mb-0.5"
                         >
                           Width (px)
                         </label>
@@ -441,13 +441,13 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                               width: Math.max(1, Number(e.target.value) || 1),
                             }))
                           }
-                          className="w-full h-7 px-2 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[#0F141F] dark:text-white"
+                          className="w-full h-7 px-2 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[#111113] dark:text-[#F4F4F6]"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor="export-preset-height"
-                          className="block text-[11px] text-slate-500 dark:text-slate-400 mb-0.5"
+                          className="block text-[11px] text-zinc-500 dark:text-zinc-400 mb-0.5"
                         >
                           Height (px)
                         </label>
@@ -463,19 +463,19 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                               height: Math.max(1, Number(e.target.value) || 1),
                             }))
                           }
-                          className="w-full h-7 px-2 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[#0F141F] dark:text-white"
+                          className="w-full h-7 px-2 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[#111113] dark:text-[#F4F4F6]"
                         />
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <label className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={draft.lockAspect}
                           onChange={(e) =>
                             setDraft((p) => ({ ...p, lockAspect: e.target.checked }))
                           }
-                          className="rounded border-slate-300 dark:border-slate-700 text-blue-600"
+                          className="rounded border-zinc-300 dark:border-zinc-700 text-blue-600"
                         />
                         <span>Lock aspect ratio</span>
                       </label>
@@ -486,7 +486,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                           onChange={(e) =>
                             setDraft((p) => ({ ...p, fit: e.target.value as ResizeFit }))
                           }
-                          className="h-6 px-1.5 rounded bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] text-[#0F141F] dark:text-white"
+                          className="h-6 px-1.5 rounded bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-[#111113] dark:text-[#F4F4F6]"
                         >
                           <option value="cover">Cover</option>
                           <option value="contain">Contain</option>
@@ -501,7 +501,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="export-preset-percent"
-                      className="text-[11px] text-slate-600 dark:text-slate-400"
+                      className="text-[11px] text-zinc-600 dark:text-zinc-400"
                     >
                       Scale Percentage
                     </label>
@@ -517,7 +517,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                           percent: Math.max(10, Math.min(400, Number(e.target.value) || 100)),
                         }))
                       }
-                      className="w-24 h-7 px-2 rounded-lg bg-white dark:bg-[#131823] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-right text-[#0F141F] dark:text-white"
+                      className="w-24 h-7 px-2 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-right text-[#111113] dark:text-[#F4F4F6]"
                     />
                   </div>
                 )}
@@ -527,7 +527,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
               <div className="space-y-1.5">
                 <label
                   htmlFor="export-preset-naming"
-                  className="block font-semibold text-[#0F141F] dark:text-slate-200"
+                  className="block font-semibold text-[#111113] dark:text-zinc-200"
                 >
                   Naming Template
                 </label>
@@ -539,7 +539,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                     setDraft((p) => ({ ...p, namingTemplate: e.target.value }))
                   }
                   placeholder="{index3}_{name}_{w}x{h}"
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#F4F6F9] dark:bg-[#0B0D13] border border-[#DCE1EB] dark:border-white/[0.1] font-mono text-[11px] text-[#0F141F] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[11px] text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
                 <div className="flex flex-wrap gap-1">
                   {NAMING_TEMPLATE_TOKENS.map((t) => (
@@ -548,24 +548,24 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                       type="button"
                       title={t.description}
                       onClick={() => appendToken(t.token)}
-                      className="px-1.5 py-0.5 rounded border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-white/[0.04] hover:border-blue-500/40 font-mono text-[10px] text-slate-600 dark:text-slate-300 cursor-pointer"
+                      className="px-1.5 py-0.5 rounded border border-[#E2E2DF] dark:border-white/[0.08] bg-[#EEEEEC] dark:bg-white/[0.04] hover:border-blue-500/40 font-mono text-[10px] text-zinc-600 dark:text-zinc-300 cursor-pointer"
                     >
                       +{t.label}
                     </button>
                   ))}
                 </div>
-                <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 truncate">
                   Preview: <span className="text-blue-600 dark:text-blue-400">{draftPreview}</span>
                 </div>
 
-                <label className="flex items-center gap-2 pt-0.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2 pt-0.5 text-[11px] text-zinc-600 dark:text-zinc-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draft.preserveSubfolders}
                     onChange={(e) =>
                       setDraft((p) => ({ ...p, preserveSubfolders: e.target.checked }))
                     }
-                    className="rounded border-slate-300 dark:border-slate-700 text-blue-600"
+                    className="rounded border-zinc-300 dark:border-zinc-700 text-blue-600"
                   />
                   <span>Preserve folder hierarchy inside exports</span>
                 </label>
@@ -584,7 +584,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                     setIsEditing(false);
                     setFormError(null);
                   }}
-                  className="h-8 px-3 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] text-slate-600 dark:text-slate-300 font-semibold hover:bg-[#F4F6F9] dark:hover:bg-white/[0.06] cursor-pointer"
+                  className="h-8 px-3 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] text-zinc-600 dark:text-zinc-300 font-semibold hover:bg-[#EEEEEC] dark:hover:bg-white/[0.06] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -607,13 +607,13 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                     className={`p-3 rounded-xl border transition-colors ${
                       isActive
                         ? 'border-blue-500/50 bg-blue-600/[0.06]'
-                        : 'border-[#DCE1EB] dark:border-white/[0.08] bg-[#F4F6F9]/70 dark:bg-[#0B0D13]/70'
+                        : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4]/80 dark:bg-[#09090B]/70'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-display text-xs font-bold text-[#0F141F] dark:text-white truncate">
+                          <span className="font-display text-xs font-bold text-[#111113] dark:text-[#F4F4F6] truncate">
                             {preset.name}
                           </span>
                           {isActive && (
@@ -622,10 +622,10 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400 mt-0.5">
+                        <div className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400 mt-0.5">
                           {formatPresetSummary(preset)}
                         </div>
-                        <div className="text-[10px] font-mono text-slate-500 dark:text-slate-500 mt-0.5 truncate">
+                        <div className="text-[10px] font-mono text-zinc-500 dark:text-zinc-500 mt-0.5 truncate">
                           {sampleOut}
                         </div>
                       </div>
@@ -637,7 +637,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                           className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
                             isActive
                               ? 'bg-blue-600 text-white'
-                              : 'bg-white dark:bg-[#171C28] border border-[#DCE1EB] dark:border-white/[0.1] text-[#0F141F] dark:text-slate-200 hover:border-blue-500/40'
+                              : 'bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-[#111113] dark:text-zinc-200 hover:border-blue-500/40'
                           }`}
                         >
                           {isActive && <Check className="w-3 h-3" />}
@@ -647,7 +647,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                           type="button"
                           onClick={() => handleEditPreset(preset)}
                           aria-label={`Edit preset ${preset.name}`}
-                          className="w-7 h-7 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#171C28] flex items-center justify-center text-slate-500 hover:text-[#0F141F] dark:hover:text-white cursor-pointer"
+                          className="w-7 h-7 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] flex items-center justify-center text-zinc-500 hover:text-[#111113] dark:hover:text-white cursor-pointer"
                         >
                           <Pencil className="w-3 h-3" />
                         </button>
@@ -656,7 +656,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                             type="button"
                             onClick={() => handleDelete(preset)}
                             aria-label={`Delete preset ${preset.name}`}
-                            className="w-7 h-7 rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#171C28] flex items-center justify-center text-slate-500 hover:text-red-500 cursor-pointer"
+                            className="w-7 h-7 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] flex items-center justify-center text-zinc-500 hover:text-red-500 cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -667,7 +667,7 @@ export const ExportPresetsPopover: React.FC<ExportPresetsPopoverProps> = ({
                 );
               })}
 
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pt-1">
                 Active presets automatically sync image format, resize dimensions, and naming templates across studios.
               </p>
             </div>

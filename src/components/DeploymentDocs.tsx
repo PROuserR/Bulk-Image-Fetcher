@@ -254,17 +254,17 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
 
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl p-6 sm:p-8 transition-colors">
+      <div className="fv-surface rounded-xl p-6 sm:p-8 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-6">
           <div className="max-w-3xl">
             <div className="flex items-center gap-2 text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1.5">
               <Server className="w-3.5 h-3.5" />
               <span>Consumer REST API, OpenAPI 3.1 &amp; Codebase Deployment</span>
             </div>
-            <h2 className="text-2xl font-display font-bold text-[#0F141F] dark:text-slate-50 tracking-tight">
+            <h2 className="text-2xl font-display font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight">
               FrameVault API &amp; Self-Hosting
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-2 leading-relaxed">
               Consume extraction, AI human-face isolation, stateless <code className="font-mono text-xs">/api/process</code> image grading, and <code className="font-mono text-xs">.zip</code> packaging programmatically via REST, or download the complete Next.js 16 source tree.
             </p>
           </div>
@@ -274,7 +274,7 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
               href="/api/openapi.json"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-[#F4F6F9] dark:bg-[#171C28] text-slate-800 dark:text-slate-100 hover:border-blue-500/60 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-[#EEEEEC] dark:bg-[#18181D] text-zinc-800 dark:text-zinc-100 hover:border-blue-500/60 transition-colors"
             >
               <FileJson className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>OpenAPI 3.1 JSON</span>
@@ -291,14 +291,14 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
         </div>
 
         {/* Live Consumer API Sandbox */}
-        <div className="mb-8 p-4 sm:p-5 rounded-xl bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.08] space-y-4">
+        <div className="mb-8 p-4 sm:p-5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-[#0F141F] dark:text-slate-50 flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F6] flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Interactive Consumer API Sandbox</span>
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                 Verify live JSON responses from <code className="font-mono">GET /api/health</code> and <code className="font-mono">POST /api/process</code> directly against this server.
               </p>
             </div>
@@ -308,7 +308,7 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
                 aria-label="Color preset for API process test"
                 value={selectedPreset}
                 onChange={(e) => setSelectedPreset(e.target.value as ColorPresetId)}
-                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#141720] text-slate-800 dark:text-slate-100"
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] text-zinc-800 dark:text-zinc-100"
               >
                 {COLOR_PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -321,7 +321,7 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
                 aria-label="Output format for API process test"
                 value={selectedFormat}
                 onChange={(e) => setSelectedFormat(e.target.value as 'webp' | 'png' | 'jpeg')}
-                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#141720] text-slate-800 dark:text-slate-100"
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] text-zinc-800 dark:text-zinc-100"
               >
                 <option value="webp">Format: WebP</option>
                 <option value="png">Format: PNG</option>
@@ -332,7 +332,7 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
                 type="button"
                 onClick={handleTestHealth}
                 disabled={isTestingHealth}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] bg-white dark:bg-[#141720] text-slate-800 dark:text-slate-100 hover:border-blue-500/60 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] text-zinc-800 dark:text-zinc-100 hover:border-blue-500/60 disabled:opacity-50 cursor-pointer"
               >
                 {isTestingHealth ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 text-emerald-600" />}
                 <span>Test /api/health</span>
@@ -351,10 +351,10 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
           </div>
 
           {apiTestResult && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-3 border-t border-[#DCE1EB] dark:border-white/[0.08]">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-3 border-t border-[#E2E2DF] dark:border-white/[0.08]">
               <div className={apiTestResult.outputDataUri ? 'lg:col-span-9 space-y-2' : 'lg:col-span-12 space-y-2'}>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                  <span className="font-mono font-semibold text-[#111113] dark:text-zinc-100">
                     {apiTestResult.endpoint} → HTTP {apiTestResult.status}
                   </span>
                   <span className={apiTestResult.error ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-emerald-600 dark:text-emerald-400 font-medium'}>
@@ -362,22 +362,22 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
                   </span>
                 </div>
                 {apiTestResult.jsonPreview && (
-                  <pre className="bg-[#090C12] border border-slate-800 text-slate-200 p-3 rounded-lg font-mono text-[11px] max-h-52 overflow-auto">
+                  <pre className="bg-[#09090B] border border-white/[0.08] text-zinc-200 p-3 rounded-lg font-mono text-[11px] max-h-52 overflow-auto">
                     {apiTestResult.jsonPreview}
                   </pre>
                 )}
               </div>
 
               {apiTestResult.outputDataUri && (
-                <div className="lg:col-span-3 flex flex-col items-center justify-center p-3 rounded-lg bg-white dark:bg-[#141720] border border-[#DCE1EB] dark:border-white/[0.08]">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
+                <div className="lg:col-span-3 flex flex-col items-center justify-center p-3 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]">
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2">
                     Processed Output Preview
                   </span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={apiTestResult.outputDataUri}
                     alt="API process sample output"
-                    className="w-24 h-24 rounded-md object-contain border border-slate-200 dark:border-slate-700"
+                    className="w-24 h-24 rounded-md object-contain border border-[#E2E2DF] dark:border-white/[0.08]"
                   />
                 </div>
               )}
@@ -388,10 +388,10 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
         {/* REST API Consumer Snippets */}
         <div className="pt-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <h3 className="text-base font-display font-bold text-[#0F141F] dark:text-slate-50">
+            <h3 className="text-base font-display font-bold text-[#111113] dark:text-[#F4F4F6]">
               REST API Consumer Integration
             </h3>
-            <div className="inline-flex rounded-lg border border-[#DCE1EB] dark:border-white/[0.1] p-0.5 bg-[#F4F6F9] dark:bg-[#090C12]">
+            <div className="inline-flex rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] p-0.5 bg-[#EEEEEC] dark:bg-[#09090B]">
               {(['curl', 'typescript', 'python'] as SnippetLang[]).map((lang) => (
                 <button
                   key={lang}
@@ -457,8 +457,8 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
                     {copiedId === item.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
-                <p className="text-slate-600 dark:text-slate-400">{item.desc}</p>
-                <pre className="bg-[#090C12] border border-slate-800 text-slate-200 p-3 rounded-lg font-mono text-[11px] overflow-x-auto">
+                <p className="text-zinc-600 dark:text-zinc-400">{item.desc}</p>
+                <pre className="bg-[#09090B] border border-white/[0.08] text-zinc-200 p-3 rounded-lg font-mono text-[11px] overflow-x-auto">
                   {item.code}
                 </pre>
               </div>
@@ -467,7 +467,7 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
         </div>
 
         {/* Local Development & Production Steps */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8 pt-6 border-t border-[#DCE1EB] dark:border-white/[0.08]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8 pt-6 border-t border-[#E2E2DF] dark:border-white/[0.08]">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50 flex items-center gap-2">
@@ -492,7 +492,7 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
               Install npm packages, optionally bootstrap the offline Python AI worker, and start Next.js 16 on port 3000:
             </p>
-            <div className="bg-[#0B0C10] border border-zinc-800 text-zinc-100 p-3.5 rounded-lg font-mono text-xs leading-relaxed overflow-x-auto">
+            <div className="bg-[#09090B] border border-white/[0.08] text-zinc-100 p-3.5 rounded-lg font-mono text-xs leading-relaxed overflow-x-auto">
               <code>
                 npm install<br />
                 python3 -m venv .venv &amp;&amp; .venv/bin/pip install -r python/requirements.txt<br />
@@ -526,7 +526,7 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
               Run all unit tests, verify TypeScript types, build Next.js production bundles, and launch the server:
             </p>
-            <div className="bg-[#0B0C10] border border-zinc-800 text-zinc-100 p-3.5 rounded-lg font-mono text-xs leading-relaxed overflow-x-auto">
+            <div className="bg-[#09090B] border border-white/[0.08] text-zinc-100 p-3.5 rounded-lg font-mono text-xs leading-relaxed overflow-x-auto">
               <code>
                 npm test &amp;&amp; npm run lint<br />
                 npm run build<br />

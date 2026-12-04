@@ -419,20 +419,20 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
               handleFileSelection(e.dataTransfer.files);
             }
           }}
-          className={`bg-white dark:bg-[#0E121B] border-2 border-dashed rounded-2xl p-8 sm:p-12 transition-colors ${
+          className={`bg-white dark:bg-[#111114] border-2 border-dashed rounded-2xl p-8 sm:p-12 transition-colors ${
             isDraggingOver
               ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/20'
-              : 'border-[#DCE1EB] dark:border-white/[0.1]'
+              : 'border-[#E2E2DF] dark:border-white/[0.1]'
           }`}
         >
           <div className="max-w-xl mx-auto text-center flex flex-col items-center">
             <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 flex items-center justify-center mb-4">
               <Video className="w-6 h-6 text-blue-600 dark:text-blue-400" />
             </div>
-            <h2 className="font-display text-base sm:text-lg font-bold text-[#0F141F] dark:text-[#F3F6FA]">
+            <h2 className="font-display text-base sm:text-lg font-bold text-[#111113] dark:text-[#F4F4F6]">
               Drop a video clip to extract &amp; convert to GIF
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
               Trim exact start and end timestamps, preview the loop live, tune frame rate and
               speed, and encode crisp 256-color GIF89a files right in your browser.
             </p>
@@ -456,7 +456,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                 type="button"
                 disabled={isLoadingVideo}
                 onClick={handleLoadSampleVideo}
-                className="flex items-center gap-2 px-4 py-2.5 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-blue-500 text-[#0F141F] dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-[#111113] dark:text-zinc-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
               >
                 <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Try Sample Video Clip</span>
@@ -471,20 +471,20 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                 Direct video URL
               </label>
               <div className="relative flex-1">
-                <Link2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Link2 className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="video-url-input"
                   type="url"
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
                   placeholder="Or paste a direct MP4 / WebM video URL..."
-                  className="w-full pl-9 pr-3 py-2 bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl text-xs text-[#0F141F] dark:text-[#F3F6FA] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full pl-9 pr-3 py-2 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl text-xs text-[#111113] dark:text-[#F4F4F6] placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
               <button
                 type="submit"
                 disabled={isLoadingVideo || !urlInput.trim()}
-                className="px-4 py-2 bg-[#0F141F] dark:bg-white text-white dark:text-[#0F141F] hover:opacity-90 disabled:opacity-40 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
+                className="px-4 py-2 bg-[#111113] dark:bg-[#F4F4F6] text-white dark:text-[#111113] hover:opacity-90 disabled:opacity-40 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
               >
                 Load URL
               </button>
@@ -498,15 +498,15 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left: Interactive Video Clip Preview & Precision Trim Timeline */}
-          <section className="lg:col-span-8 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
+          <section className="lg:col-span-8 fv-surface rounded-2xl p-4 sm:p-5 space-y-4">
             {/* Header Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                <div className="text-[11px] font-mono text-zinc-400 dark:text-zinc-500">
                   Source Video · {videoSource.width}×{videoSource.height} px ·{' '}
                   {formatVideoTimestamp(videoSource.durationSec)} total
                 </div>
-                <h2 className="font-display text-sm sm:text-base font-bold text-[#0F141F] dark:text-[#F3F6FA] truncate">
+                <h2 className="font-display text-sm sm:text-base font-bold text-[#111113] dark:text-[#F4F4F6] truncate">
                   {videoSource.name}
                 </h2>
               </div>
@@ -516,7 +516,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                   type="button"
                   disabled={isExtracting}
                   onClick={() => videoFileInputRef.current?.click()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 text-[#0F141F] dark:text-slate-200 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-zinc-200 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40"
                 >
                   <Upload className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                   <span>Replace Video</span>
@@ -535,7 +535,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
             </div>
 
             {/* Video Stage */}
-            <div className="bg-[#EEF1F6] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.08] rounded-xl p-3 sm:p-4 flex items-center justify-center min-h-[260px] sm:min-h-[340px]">
+            <div className="bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl p-3 sm:p-4 flex items-center justify-center min-h-[260px] sm:min-h-[340px]">
               <video
                 ref={videoRef}
                 src={videoSource.url}
@@ -559,7 +559,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                   onClick={() => seekPreviewTo(startSec)}
                   title="Jump to clip start"
                   aria-label="Jump to clip start"
-                  className="p-2 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 text-[#0F141F] dark:text-slate-200 cursor-pointer"
+                  className="p-2 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 text-[#111113] dark:text-zinc-200 cursor-pointer"
                 >
                   <SkipBack className="w-3.5 h-3.5" />
                 </button>
@@ -568,7 +568,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                   type="button"
                   onClick={() => setIsPlayingClip((p) => !p)}
                   aria-label={isPlayingClip ? 'Pause clip preview' : 'Play clip preview'}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F141F] dark:bg-white text-white dark:text-[#0F141F] text-xs font-semibold whitespace-nowrap cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111113] dark:bg-[#F4F4F6] text-white dark:text-[#111113] text-xs font-semibold whitespace-nowrap cursor-pointer"
                 >
                   {isPlayingClip ? (
                     <>
@@ -588,7 +588,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                   onClick={() => seekPreviewTo(endSec)}
                   title="Jump to clip end"
                   aria-label="Jump to clip end"
-                  className="p-2 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 text-[#0F141F] dark:text-slate-200 cursor-pointer"
+                  className="p-2 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 text-[#111113] dark:text-zinc-200 cursor-pointer"
                 >
                   <SkipForward className="w-3.5 h-3.5" />
                 </button>
@@ -598,33 +598,33 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                 <button
                   type="button"
                   onClick={() => applyRange(currentTimeSec, endSec, 'start')}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-blue-500 text-xs font-semibold text-[#0F141F] dark:text-slate-200 whitespace-nowrap cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-xs font-semibold text-[#111113] dark:text-zinc-200 whitespace-nowrap cursor-pointer"
                 >
                   Set Start Here
                 </button>
                 <button
                   type="button"
                   onClick={() => applyRange(startSec, currentTimeSec, 'end')}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-blue-500 text-xs font-semibold text-[#0F141F] dark:text-slate-200 whitespace-nowrap cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 text-xs font-semibold text-[#111113] dark:text-zinc-200 whitespace-nowrap cursor-pointer"
                 >
                   Set End Here
                 </button>
               </div>
 
-              <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+              <div className="text-xs font-mono tabular-nums text-zinc-600 dark:text-zinc-300">
                 Playhead {formatVideoTimestamp(currentTimeSec)} /{' '}
                 {formatVideoTimestamp(videoSource.durationSec)}
               </div>
             </div>
 
             {/* Visual Clip Window Bar */}
-            <div className="space-y-3 pt-2 border-t border-[#DCE1EB] dark:border-white/[0.08]">
+            <div className="space-y-3 pt-2 border-t border-[#E2E2DF] dark:border-white/[0.08]">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#0F141F] dark:text-[#F3F6FA] flex items-center gap-1.5">
+                <span className="font-semibold text-[#111113] dark:text-[#F4F4F6] flex items-center gap-1.5">
                   <Scissors className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                   <span>Clip Trim Range</span>
                 </span>
-                <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                <span className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                   {formatVideoTimestamp(startSec)} – {formatVideoTimestamp(endSec)} (
                   {(endSec - startSec).toFixed(1)}s)
                 </span>
@@ -635,7 +635,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                 onClick={handleTimelineTrackClick}
                 role="presentation"
                 title="Click anywhere on timeline to scrub playhead"
-                className="relative h-8 rounded-lg bg-[#EEF1F6] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.08] overflow-hidden cursor-pointer select-none"
+                className="relative h-8 rounded-lg bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] overflow-hidden cursor-pointer select-none"
               >
                 {/* Active Selected Clip Region */}
                 <div
@@ -649,7 +649,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                 {/* Playhead Needle */}
                 <div
                   style={{ left: `${playheadPct}%` }}
-                  className="absolute inset-y-0 w-0.5 bg-[#0F141F] dark:bg-white shadow-xs pointer-events-none"
+                  className="absolute inset-y-0 w-0.5 bg-[#111113] dark:bg-white shadow-xs pointer-events-none"
                 />
               </div>
 
@@ -659,7 +659,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="clip-start-time-input"
-                      className="text-xs font-medium text-slate-600 dark:text-slate-300"
+                      className="text-xs font-medium text-zinc-600 dark:text-zinc-300"
                     >
                       Start Time
                     </label>
@@ -672,7 +672,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') commitStartDraft();
                       }}
-                      className="w-20 px-2 py-1 text-right bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.08] rounded-md text-xs font-mono tabular-nums text-[#0F141F] dark:text-[#F3F6FA]"
+                      className="w-20 px-2 py-1 text-right bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-md text-xs font-mono tabular-nums text-[#111113] dark:text-[#F4F4F6]"
                     />
                   </div>
                   <input
@@ -695,7 +695,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="clip-end-time-input"
-                      className="text-xs font-medium text-slate-600 dark:text-slate-300"
+                      className="text-xs font-medium text-zinc-600 dark:text-zinc-300"
                     >
                       End Time
                     </label>
@@ -708,7 +708,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') commitEndDraft();
                       }}
-                      className="w-20 px-2 py-1 text-right bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.08] rounded-md text-xs font-mono tabular-nums text-[#0F141F] dark:text-[#F3F6FA]"
+                      className="w-20 px-2 py-1 text-right bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-md text-xs font-mono tabular-nums text-[#111113] dark:text-[#F4F4F6]"
                     />
                   </div>
                   <input
@@ -730,7 +730,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
 
               {/* Quick Clip Duration Presets */}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">
+                <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mr-1">
                   Quick Length:
                 </span>
                 {[1, 2, 3, 5, 10].map((sec) => {
@@ -745,7 +745,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                       className={`px-2.5 py-1 rounded-md text-xs font-mono tabular-nums font-semibold border transition-colors cursor-pointer ${
                         active
                           ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-[#F4F6F9] dark:bg-white/[0.05] border-[#DCE1EB] dark:border-white/[0.08] text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                          : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300'
                       }`}
                     >
                       {sec}s
@@ -755,7 +755,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                 <button
                   type="button"
                   onClick={() => applyRange(0, Math.min(30, videoSource.durationSec), 'start')}
-                  className="px-2.5 py-1 rounded-md text-xs font-semibold border bg-[#F4F6F9] dark:bg-white/[0.05] border-[#DCE1EB] dark:border-white/[0.08] text-slate-700 dark:text-slate-300 hover:border-slate-300 transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-md text-xs font-semibold border bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 transition-colors cursor-pointer"
                 >
                   {videoSource.durationSec <= 30 ? 'Full Video' : 'First 30s'}
                 </button>
@@ -764,12 +764,12 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
           </section>
 
           {/* Right: Clip Extraction & Instant Conversion Controls */}
-          <aside className="lg:col-span-4 bg-white dark:bg-[#0E121B] border border-[#DCE1EB] dark:border-white/[0.08] rounded-2xl p-5 space-y-5 lg:sticky lg:top-20">
-            <div className="pb-3 border-b border-[#DCE1EB] dark:border-white/[0.08]">
-              <h3 className="font-display text-sm font-bold text-[#0F141F] dark:text-[#F3F6FA]">
+          <aside className="lg:col-span-4 fv-surface rounded-2xl p-5 space-y-5 lg:sticky lg:top-20">
+            <div className="pb-3 border-b border-[#E2E2DF] dark:border-white/[0.08]">
+              <h3 className="font-display text-sm font-bold text-[#111113] dark:text-[#F4F4F6]">
                 Clip Extraction &amp; Output
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                 Choose capture rate and speed, then edit frames or convert directly.
               </p>
             </div>
@@ -777,10 +777,10 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
             {/* Capture Frame Rate */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#0F141F] dark:text-slate-200">
+                <span className="font-semibold text-[#111113] dark:text-zinc-200">
                   Capture Frame Rate
                 </span>
-                <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                <span className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                   {extractFps} fps
                 </span>
               </div>
@@ -794,7 +794,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                     className={`py-1.5 px-2 rounded-lg text-xs font-mono tabular-nums font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
                       extractFps === fpsVal
                         ? 'bg-blue-600 text-white border-blue-600'
-                        : 'bg-[#F4F6F9] dark:bg-white/[0.05] border-[#DCE1EB] dark:border-white/[0.08] text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300'
                     }`}
                   >
                     {fpsVal} fps
@@ -806,10 +806,10 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
             {/* Playback Speed Multiplier */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#0F141F] dark:text-slate-200">
+                <span className="font-semibold text-[#111113] dark:text-zinc-200">
                   GIF Playback Speed
                 </span>
-                <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                <span className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                   {speedMultiplier}×
                 </span>
               </div>
@@ -822,8 +822,8 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                     onClick={() => setSpeedMultiplier(spd)}
                     className={`py-1.5 px-2 rounded-lg text-xs font-mono tabular-nums font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
                       speedMultiplier === spd
-                        ? 'bg-[#0F141F] dark:bg-white text-white dark:text-[#0F141F] border-[#0F141F] dark:border-white'
-                        : 'bg-[#F4F6F9] dark:bg-white/[0.05] border-[#DCE1EB] dark:border-white/[0.08] text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                        ? 'bg-[#111113] dark:bg-[#F4F4F6] text-white dark:text-[#111113] border-[#111113] dark:border-[#F4F4F6]'
+                        : 'bg-[#EEEEEC] dark:bg-[#18181D] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300'
                     }`}
                   >
                     {spd}×
@@ -834,15 +834,15 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
 
             {/* Clean Typographic Extraction Plan Summary */}
             {extractionPlan && (
-              <div className="p-3.5 rounded-xl bg-[#F4F6F9] dark:bg-[#090C12] border border-[#DCE1EB] dark:border-white/[0.08] space-y-1">
-                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <div className="p-3.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-1">
+                <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
                   Extraction Estimate
                 </div>
-                <div className="text-xs font-mono tabular-nums text-[#0F141F] dark:text-[#F3F6FA] flex items-center justify-between gap-2">
+                <div className="text-xs font-mono tabular-nums text-[#111113] dark:text-[#F4F4F6] flex items-center justify-between gap-2">
                   <span>Clip {extractionPlan.clipDurationSec.toFixed(1)}s</span>
                   <span>{extractionPlan.frameCount} frames</span>
                 </div>
-                <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                <div className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                   Output {(extractionPlan.estimatedOutputDurationMs / 1000).toFixed(1)}s @{' '}
                   {extractionPlan.outputGifFps} fps
                 </div>
@@ -886,7 +886,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
             )}
 
             {/* Primary Actions */}
-            <div className="pt-2 border-t border-[#DCE1EB] dark:border-white/[0.08] space-y-2.5">
+            <div className="pt-2 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5">
               <button
                 type="button"
                 disabled={isExtracting || isBusyExternal}
@@ -905,7 +905,7 @@ export const VideoClipExtractorPanel: React.FC<VideoClipExtractorPanelProps> = (
                 type="button"
                 disabled={isExtracting || isBusyExternal}
                 onClick={() => runExtraction(false)}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[#F4F6F9] dark:bg-white/[0.06] border border-[#DCE1EB] dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 disabled:opacity-50 text-[#0F141F] dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 disabled:opacity-50 text-[#111113] dark:text-zinc-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Extract Frames to Timeline</span>
