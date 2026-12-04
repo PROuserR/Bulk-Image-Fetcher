@@ -63,6 +63,10 @@ test('loopback and private hostname detection resolves auto transport accurately
   assert.equal(isPrivateOrLinkLocalHostname('192.168.1.42'), true);
   assert.equal(isPrivateOrLinkLocalHostname('10.0.0.15'), true);
   assert.equal(isPrivateOrLinkLocalHostname('172.16.0.8'), true);
+  assert.equal(isPrivateOrLinkLocalHostname('fc00::1'), true);
+  assert.equal(isPrivateOrLinkLocalHostname('fd12:3456::1'), true);
+  assert.equal(isPrivateOrLinkLocalHostname('fc2.com'), false);
+  assert.equal(isPrivateOrLinkLocalHostname('fdn.picazor.com'), false);
   assert.equal(isPrivateOrLinkLocalHostname('llm.mydomain.com'), false);
 
   assert.equal(

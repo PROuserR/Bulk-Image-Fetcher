@@ -26,6 +26,22 @@ test('normalizeGalleryFetchUrl handles ImageFap URL shapes and adds view=2', () 
     normalizeGalleryFetchUrl('preset:imagefap_gallery'),
     'preset:imagefap_gallery'
   );
+  assert.equal(
+    normalizeGalleryFetchUrl('"https://picazor.com/en/katy-jo-raelyn-3/images"\u200B'),
+    'https://picazor.com/en/katy-jo-raelyn-3/images'
+  );
+  assert.equal(
+    normalizeGalleryFetchUrl('view-source:https://picazor.com/en/katy-jo-raelyn-3/472'),
+    'https://picazor.com/en/katy-jo-raelyn-3/472'
+  );
+  assert.equal(
+    normalizeGalleryFetchUrl('gallery url: https://picazor.com/en/katy-jo-raelyn-3/images,'),
+    'https://picazor.com/en/katy-jo-raelyn-3/images'
+  );
+  assert.equal(
+    normalizeGalleryFetchUrl('https//picazor.com/en/katy-jo-raelyn-3/472'),
+    'https://picazor.com/en/katy-jo-raelyn-3/472'
+  );
 });
 
 test('extractImagefapPaginationUrls finds sorted pagination URLs matching current gallery', () => {

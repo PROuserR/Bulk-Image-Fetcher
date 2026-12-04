@@ -226,8 +226,8 @@ export function isPrivateOrLinkLocalHostname(hostname: string): boolean {
     if (a === 0) return true;
   }
 
-  // IPv6 ULA / link-local
-  if (clean.startsWith('fc') || clean.startsWith('fd') || clean.startsWith('fe80:')) {
+  // IPv6 ULA / link-local (must contain ":" so regular domains starting with fc/fd are not blocked)
+  if (/^(?:fc[0-9a-f]{2}|fd[0-9a-f]{2}|fe80):/i.test(clean)) {
     return true;
   }
   if (clean.endsWith('.local') || clean.endsWith('.internal')) {

@@ -69,6 +69,27 @@ export function isSafePublicExternalUrl(rawUrl: string): boolean {
 }
 
 /**
+ * Returns a plain-language reason why an external fetch URL was rejected locally before making network calls.
+ */
+export function explainUnsafeExternalUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return 'Only http:// and https:// webpage URLs are supported.';
+    }
+    if (isPrivateOrLinkLocalHostname(parsed.hostname)) {
+      return 'Local or private network addresses cannot be fetched by the server.';
+    }
+    if (!parsed.hostname || !parsed.hostname.includes('.')) {
+      return 'Please enter a full webpage domain URL (for example https://picazor.com/en/creator/images).';
+    }
+  } catch {
+    return 'Invalid webpage URL format. Paste a clean http:// or https:// URL without extra text.';
+  }
+  return 'Invalid webpage URL.';
+}
+
+/**
  * Detects UK geo-blocking interstitial responses from ImageFap or Picazor.
  */
 export function isGeoBlockedHtml(html: string, responseUrl?: string): boolean {
@@ -123,7 +144,7 @@ export async function fetchHtmlViaNonUkRelay(
     return {
       ok: false,
       status: 400,
-      statusText: 'Invalid or restricted target URL',
+      statusText: explainUnsafeExternalUrl(rawTargetUrl),
       url: rawTargetUrl,
       html: '',
       usedNonUkRelay: true,
@@ -368,6 +389,8 @@ export function isDirectImageOrBatchInput(input: string): boolean {
   const trimmed = input.trim();
   if (!trimmed) return false;
   if (/[\r\n]/.test(trimmed) && /^https?:\/\//im.test(trimmed)) return true;
+  const multiHttpMatches = trimmed.match(/https?:\/\//gi);
+  if (multiHttpMatches && multiHttpMatches.length >= 2) return true;
   const pathOnly = trimmed.split('?')[0].toLowerCase();
   if (/\.(jpg|jpeg|png|webp|avif|gif)$/.test(pathOnly)) return true;
   if (/\/images\/(thumb|mini|frame-thumb)\//i.test(trimmed)) return true;

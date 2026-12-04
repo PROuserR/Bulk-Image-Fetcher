@@ -5,6 +5,7 @@ import {
   buildNonUkHtmlRelayUrl,
   isGeoBlockedHtml,
   isSafePublicExternalUrl,
+  explainUnsafeExternalUrl,
   isDirectImageOrBatchInput,
   resolveImageReferer,
   sanitizeDownloadFilename,
@@ -49,17 +50,24 @@ test('isGeoBlockedHtml detects UK ban markers for ImageFap and Picazor', () => {
 
 test('isSafePublicExternalUrl validates schemes and blocks loopback/private/metadata targets', () => {
   assert.equal(isSafePublicExternalUrl('https://picazor.com/en/katy-jo-raelyn-3/images'), true);
+  assert.equal(isSafePublicExternalUrl('https://fc2.com/gallery'), true);
   assert.equal(isSafePublicExternalUrl('http://127.0.0.1:8080/secret'), false);
   assert.equal(isSafePublicExternalUrl('http://169.254.169.254/latest/meta-data/'), false);
   assert.equal(isSafePublicExternalUrl('ftp://picazor.com/file.jpg'), false);
+  assert.match(explainUnsafeExternalUrl('http://127.0.0.1:8080/secret'), /Local or private/i);
+  assert.match(explainUnsafeExternalUrl('not-a-valid-url'), /Invalid webpage URL/i);
 });
 
-test('isDirectImageOrBatchInput distinguishes image URLs and multi-line batches from webpages', () => {
+test('isDirectImageOrBatchInput distinguishes image URLs and multi-line or single-line URL batches from webpages', () => {
   assert.equal(isDirectImageOrBatchInput('https://example.com/gallery'), false);
   assert.equal(isDirectImageOrBatchInput('https://cdnc.imagefap.com/images/full/118/338/33802089.jpg?secure=abc'), true);
   assert.equal(isDirectImageOrBatchInput('https://cdnc.imagefap.com/images/thumb/118/338/33802089.jpg'), true);
   assert.equal(
     isDirectImageOrBatchInput('https://example.com/1\nhttps://example.com/2'),
+    true
+  );
+  assert.equal(
+    isDirectImageOrBatchInput('https://picazor.com/en/katy-jo-raelyn-3/472 https://picazor.com/en/katy-jo-raelyn-3/473'),
     true
   );
 });

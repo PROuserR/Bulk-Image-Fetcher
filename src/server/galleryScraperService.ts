@@ -18,6 +18,7 @@ import {
   isBotChallengeHtml,
   isDirectImageOrBatchInput,
   isSafePublicExternalUrl,
+  explainUnsafeExternalUrl,
   fetchHtmlViaNonUkRelay,
   type HtmlFetchResult,
 } from './fetchHelpers';
@@ -159,7 +160,7 @@ export async function fetchHtmlWithFallback(
         return {
           ok: false,
           status: 400,
-          statusText: 'Invalid or restricted target URL',
+          statusText: explainUnsafeExternalUrl(rawTargetUrl),
           url: rawTargetUrl,
           html: '',
         };
@@ -176,7 +177,7 @@ export async function fetchHtmlWithFallback(
         return {
           ok: false,
           status: 400,
-          statusText: 'Invalid or restricted relay URL',
+          statusText: 'Invalid or private Relay Worker URL.',
           url: rawTargetUrl,
           html: '',
         };
@@ -535,7 +536,10 @@ async function executeScrapeSingleGallery(
           return {
             ok: false,
             status: fetchResult.status || 502,
-            error: `Remote webpage returned HTTP status ${fetchResult.status} ${fetchResult.statusText}`,
+            error:
+              fetchResult.status === 400 && fetchResult.statusText
+                ? fetchResult.statusText
+                : `Remote webpage returned HTTP status ${fetchResult.status} ${fetchResult.statusText}`,
           };
         }
       } else {

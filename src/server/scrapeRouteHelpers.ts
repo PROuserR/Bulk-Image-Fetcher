@@ -104,11 +104,30 @@ export function isImagefapGalleryUrl(rawUrl: string): boolean {
  * - Appends view=2 on ImageFap gallery URLs (/pictures/..., /gallery.php?gid=...) unless view= is set
  */
 export function normalizeGalleryFetchUrl(rawUrl: string): string {
-  const trimmed = (rawUrl || '').trim();
-  if (!trimmed) return trimmed;
-  if (/^(preset|mock):/i.test(trimmed)) return trimmed;
+  const cleanedInvisible = (rawUrl || '')
+    .replace(/[\u200B-\u200D\uFEFF\r\n]+/g, '')
+    .trim();
+  if (!cleanedInvisible) return cleanedInvisible;
+  if (/^(preset|mock):/i.test(cleanedInvisible)) return cleanedInvisible;
 
-  let withProtocol = trimmed;
+  // Strip surrounding matching quotes, backticks, or angle brackets and view-source: prefixes
+  let candidate = cleanedInvisible
+    .replace(/^[<"'`]+|[>"'`]+$/g, '')
+    .replace(/^view-source:\s*/i, '')
+    .trim();
+
+  // Fix accidental missing colon typos like "https//picazor.com" -> "https://picazor.com"
+  candidate = candidate.replace(/^(https?)\/\//i, '$1://');
+
+  // If pasted with surrounding label/text (e.g. "gallery url: https://picazor.com/..."), extract the URL token
+  if (!/^https?:\/\//i.test(candidate)) {
+    const embeddedHttp = candidate.match(/https?:\/\/[^\s"'<>]+/i);
+    if (embeddedHttp) {
+      candidate = embeddedHttp[0].replace(/[),.;]+$/, '');
+    }
+  }
+
+  let withProtocol = candidate;
   if (!/^https?:\/\//i.test(withProtocol)) {
     withProtocol = `https://${withProtocol.replace(/^\/+/, '')}`;
   }
