@@ -73,6 +73,7 @@ export interface ReferenceImageSlot {
 
 export interface ImageGenRequestParams {
   mode: ImageGenGenerationMode;
+  img2imgSubMode?: 'standard' | 'inpaint' | 'outpaint';
   prompt: string;
   negativePrompt: string;
   width: number;
@@ -84,6 +85,13 @@ export interface ImageGenRequestParams {
   batchCount: number;
   denoisingStrength: number;
   initImageDataUrl?: string;
+  maskDataUrl?: string;
+  inpaintMaskBlur?: number;
+  inpaintingFill?: 0 | 1 | 2 | 3;
+  inpaintFullRes?: boolean;
+  inpaintFullResPadding?: number;
+  inpaintInvertMask?: boolean;
+  outpaintPadding?: { top: number; bottom: number; left: number; right: number };
   extraReferences?: ReferenceImageSlot[];
   aspectRatio?: GeminiAspectRatio;
   imageSize?: GeminiImageSize;
@@ -754,6 +762,22 @@ export function buildA1111Payload(
       0.01,
       Math.min(1, Number(params.denoisingStrength ?? 0.65))
     );
+    if (params.maskDataUrl) {
+      base.mask = params.maskDataUrl;
+      base.mask_blur = Math.max(0, Math.min(64, Math.round(params.inpaintMaskBlur ?? 8)));
+      base.inpainting_fill =
+        typeof params.inpaintingFill === 'number'
+          ? params.inpaintingFill
+          : params.img2imgSubMode === 'outpaint'
+            ? 0
+            : 1;
+      base.inpaint_full_res = params.inpaintFullRes ? 1 : 0;
+      base.inpaint_full_res_padding = Math.max(
+        0,
+        Math.min(256, Math.round(params.inpaintFullResPadding ?? 32))
+      );
+      base.inpainting_mask_invert = params.inpaintInvertMask ? 1 : 0;
+    }
   }
 
   return base;
@@ -788,6 +812,9 @@ export function buildOpenAiImagesPayload(
   if (params.mode === 'img2img' && params.initImageDataUrl) {
     payload.image = params.initImageDataUrl;
     payload.strength = Math.max(0.01, Math.min(1, Number(params.denoisingStrength ?? 0.65)));
+    if (params.maskDataUrl) {
+      payload.mask = params.maskDataUrl;
+    }
   }
 
   return payload;
@@ -826,6 +853,13 @@ export function buildCustomRestPayload(
     payload.image = params.initImageDataUrl;
     payload.strength = Math.max(0.01, Math.min(1, Number(params.denoisingStrength ?? 0.65)));
     payload.denoising_strength = payload.strength;
+    if (params.maskDataUrl) {
+      payload.mask = params.maskDataUrl;
+      payload.mask_image = params.maskDataUrl;
+      payload.mask_blur = Math.max(0, Math.min(64, Math.round(params.inpaintMaskBlur ?? 8)));
+      payload.inpaint_mode = params.img2imgSubMode || 'inpaint';
+      payload.invert_mask = Boolean(params.inpaintInvertMask);
+    }
     if (params.extraReferences && params.extraReferences.length > 0) {
       payload.extra_references = params.extraReferences
         .slice(0, MAX_EXTRA_REFERENCE_IMAGES)
@@ -959,6 +993,7 @@ export function buildComfyPromptPayload(options: {
   model: string;
   customWorkflowTemplate?: string;
   uploadedInitFilename?: string;
+  uploadedMaskFilename?: string;
   uploadedExtraFilenames?: string[];
   clientId?: string;
   comfyPipeline?: ComfyPipelinePreset;
@@ -987,6 +1022,7 @@ export function buildComfyPromptPayload(options: {
       model: options.model,
       resolvedSeed,
       uploadedInitFilename: options.uploadedInitFilename,
+      uploadedMaskFilename: options.uploadedMaskFilename,
       uploadedExtraFilenames: options.uploadedExtraFilenames,
       bindOptions: options.comfyAutoBind,
       capabilities: options.comfyCapabilities,
@@ -1022,6 +1058,7 @@ export function buildComfyPromptPayload(options: {
       vaeModel: options.comfyVaeModel,
       capabilities: options.comfyCapabilities,
       uploadedInitFilename: options.uploadedInitFilename,
+      uploadedMaskFilename: options.uploadedMaskFilename,
       uploadedExtraFilenames: options.uploadedExtraFilenames,
     }),
     client_id: clientId,

@@ -43,3 +43,33 @@ test('buildGeminiImageGenerationParts keeps single img2img compact when no extra
   assert.ok('inlineData' in parts[0]);
   assert.deepEqual(parts[1], { text: 'Remove watermark' });
 });
+
+test('buildGeminiImageGenerationParts structures Image 1 + Image 2 Mask for inpainting and outpainting', () => {
+  const inpaintParts = buildGeminiImageGenerationParts({
+    mode: 'img2img',
+    img2imgSubMode: 'inpaint',
+    effectivePrompt: 'Add aviator sunglasses',
+    initImageDataUrl: SAMPLE_PNG_DATA_URL,
+    maskDataUrl: SAMPLE_PNG_DATA_URL,
+    extraReferences: [{ label: 'Accessory', dataUrl: SAMPLE_JPG_DATA_URL }],
+  });
+
+  assert.equal(inpaintParts.length, 7);
+  assert.match((inpaintParts[2] as { text: string }).text, /Binary Inpaint Mask/i);
+  assert.match((inpaintParts[4] as { text: string }).text, /Image 3 \(Accessory Reference\)/i);
+  assert.match((inpaintParts[6] as { text: string }).text, /Edit ONLY the WHITE painted region/i);
+
+  const outpaintParts = buildGeminiImageGenerationParts({
+    mode: 'img2img',
+    img2imgSubMode: 'outpaint',
+    effectivePrompt: 'Continue the misty pine forest',
+    initImageDataUrl: SAMPLE_PNG_DATA_URL,
+    maskDataUrl: SAMPLE_PNG_DATA_URL,
+    outpaintPadding: { left: 128, right: 128 },
+  });
+
+  assert.equal(outpaintParts.length, 5);
+  assert.match((outpaintParts[0] as { text: string }).text, /Expanded Outpaint Canvas/i);
+  assert.match((outpaintParts[2] as { text: string }).text, /Binary Outpaint Mask/i);
+  assert.match((outpaintParts[4] as { text: string }).text, /Outpaint Task:/i);
+});

@@ -77,6 +77,8 @@ import {
 } from '../utils/scraperLogic';
 import { FolderGalleryCard } from './FolderGalleryCard';
 import { FolderLightboxModal } from './FolderLightboxModal';
+import { useExplorerSelection } from '../hooks/useExplorerSelection';
+import { MarqueeSelectionBox } from './MarqueeSelectionBox';
 
 import heroOpticalBenchImg from '../assets/images/hero_optical_bench_1795633734818.jpg';
 import bentoPrismImg from '../assets/images/bento_prism_grading_1795633735516.jpg';
@@ -312,6 +314,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const galleryContainerRef = useRef<HTMLDivElement | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
   const ingestGenerationRef = useRef<number>(0);
   const faceScanAbortRef = useRef<AbortController | null>(null);
@@ -617,18 +620,6 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
     );
   }, []);
 
-  const handleToggleSelect = useCallback((id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  }, []);
-
   const subfolders = useMemo(() => summarizeSubfolders(items), [items]);
   const availableFormats = useMemo(() => extractAvailableFormats(items), [items]);
   const starredCount = useMemo(() => items.filter((i) => i.starred).length, [items]);
@@ -676,6 +667,32 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
     sortField,
     sortDirection,
   ]);
+
+  const orderedVisibleIds = useMemo(
+    () => visibleItems.map((it) => it.id),
+    [visibleItems]
+  );
+
+  const {
+    dragBox,
+    activeModifier,
+    isDraggingMarquee,
+    handleContainerMouseDown,
+    handleContainerClickCapture,
+    handleExplorerItemClick,
+  } = useExplorerSelection({
+    orderedVisibleIds,
+    selectedIds,
+    setSelectedIds,
+    containerRef: galleryContainerRef,
+  });
+
+  const handleToggleSelect = useCallback(
+    (id: string, e?: React.MouseEvent) => {
+      handleExplorerItemClick(id, e || { shiftKey: false, ctrlKey: false, metaKey: false });
+    },
+    [handleExplorerItemClick]
+  );
 
   const renderedCount = useMemo(
     () => computeProgressiveRenderCount(visibleItems.length, visibleLimit, 60),
@@ -1341,10 +1358,25 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                     : `Select Visible (${visibleItems.length})`}
                 </button>
                 {selectedIds.size > 0 && (
-                  <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                    · {selectedIds.size} selected
-                  </span>
+                  <>
+                    <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      · {selectedIds.size} selected
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIds(new Set())}
+                      className="text-rose-600 dark:text-rose-400 hover:underline font-medium cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </>
                 )}
+                <span
+                  title="File Explorer shortcuts: Drag box to select · Shift+Click for range · Ctrl+Click to toggle · Ctrl+A to select matching · Esc to clear"
+                  className="hidden 2xl:inline text-[11px] font-mono text-zinc-400 dark:text-zinc-500 pl-1"
+                >
+                  · Drag box · Shift/Ctrl · Ctrl+A
+                </span>
 
                 {actionTargets.length > 0 && (
                   <div className="inline-flex items-center gap-1 pl-2 border-l border-[#E2E2DF] dark:border-white/[0.1]">
@@ -1458,7 +1490,7 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
             </div>
           </div>
 
-          {/* Empty Filter State */}
+          {/* Empty Filter State / Gallery Marquee Container */}
           {visibleItems.length === 0 ? (
             <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-10 text-center space-y-3">
               <p className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F6]">
@@ -1479,152 +1511,194 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                 Reset Filters
               </button>
             </div>
-          ) : layoutMode === 'grid' ? (
-            /* GRID VIEW */
-            <div
-              data-testid="folder-gallery-grid"
-              className={`grid gap-4 ${getGridColumnClasses(gridZoom)}`}
-            >
-              {renderedItems.map((item, cardIndex) => (
-                <FolderGalleryCard
-                  key={item.id}
-                  item={item}
-                  cardIndex={cardIndex}
-                  variant="grid"
-                  gridFitMode={gridFitMode}
-                  isSelected={selectedIds.has(item.id)}
-                  faceScan={faceScanMap[item.id]}
-                  onOpenLightbox={setLightboxItemId}
-                  onToggleSelect={handleToggleSelect}
-                  onToggleStar={handleToggleStar}
-                />
-              ))}
-            </div>
-          ) : layoutMode === 'masonry' ? (
-            /* MASONRY WATERFALL VIEW */
-            <div
-              data-testid="folder-gallery-masonry"
-              className={`gap-4 space-y-4 ${getMasonryColumnClasses(gridZoom)}`}
-            >
-              {renderedItems.map((item, cardIndex) => (
-                <FolderGalleryCard
-                  key={item.id}
-                  item={item}
-                  cardIndex={cardIndex}
-                  variant="masonry"
-                  gridFitMode={gridFitMode}
-                  isSelected={selectedIds.has(item.id)}
-                  faceScan={faceScanMap[item.id]}
-                  onOpenLightbox={setLightboxItemId}
-                  onToggleSelect={handleToggleSelect}
-                  onToggleStar={handleToggleStar}
-                />
-              ))}
-            </div>
           ) : (
-            /* LIST DETAILS VIEW */
             <div
-              data-testid="folder-gallery-list"
-              className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl overflow-x-auto"
+              ref={galleryContainerRef}
+              data-testid="folder-marquee-zone"
+              onMouseDown={handleContainerMouseDown}
+              onClickCapture={handleContainerClickCapture}
+              className={`p-2 -m-2 rounded-2xl ${isDraggingMarquee ? 'select-none' : ''}`}
             >
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-[#E2E2DF] dark:border-white/[0.08] text-zinc-500 dark:text-zinc-400">
-                    <th className="py-2.5 px-3 font-semibold w-10">Sel</th>
-                    <th className="py-2.5 px-3 font-semibold">Image</th>
-                    <th className="py-2.5 px-3 font-semibold">Folder</th>
-                    <th className="py-2.5 px-3 font-semibold">Dimensions</th>
-                    <th className="py-2.5 px-3 font-semibold">MP</th>
-                    <th className="py-2.5 px-3 font-semibold">Size</th>
-                    <th className="py-2.5 px-3 font-semibold">Modified</th>
-                    <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E2DF]/70 dark:divide-white/[0.06]">
-                  {renderedItems.map((item) => {
-                    const isSelected = selectedIds.has(item.id);
-                    return (
-                      <tr
-                        key={item.id}
-                        className="hover:bg-[#EEEEEC]/75 dark:hover:bg-white/[0.03] transition-colors"
-                      >
-                        <td className="py-2 px-3">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => handleToggleSelect(item.id)}
-                            aria-label={`Select ${item.filename}`}
-                            className="rounded border-zinc-300 accent-blue-600 cursor-pointer"
-                          />
-                        </td>
-                        <td className="py-2 px-3">
-                          <button
-                            type="button"
-                            onClick={() => setLightboxItemId(item.id)}
-                            className="flex items-center gap-2.5 text-left group cursor-pointer"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={item.thumbnailUrl || item.previewUrl}
-                              alt={item.filename}
-                              referrerPolicy="no-referrer"
-                              loading="lazy"
-                              decoding="async"
-                              className="w-9 h-9 rounded-lg object-cover shrink-0 bg-[#EEEEEC] dark:bg-[#09090B]"
-                            />
-                            <span className="font-semibold text-[#111113] dark:text-[#F4F4F6] group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate max-w-[220px]">
-                              {item.filename}
-                            </span>
-                          </button>
-                        </td>
-                        <td className="py-2 px-3 text-slate-600 dark:text-slate-400">
-                          {item.subfolder}
-                        </td>
-                        <td className="py-2 px-3 font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                          {item.width > 0 ? `${item.width}×${item.height}` : '—'}
-                        </td>
-                        <td className="py-2 px-3 font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                          {formatMegapixels(item.width, item.height)}
-                        </td>
-                        <td className="py-2 px-3 font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                          {item.sizeBytes > 0 ? formatBytesCompact(item.sizeBytes) : '—'}
-                        </td>
-                        <td className="py-2 px-3 font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                          {formatGalleryDate(item.lastModified)}
-                        </td>
-                        <td className="py-2 px-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleStar(item.id)}
-                              aria-label={`Star ${item.filename}`}
-                              className={`p-1.5 rounded-lg cursor-pointer ${
-                                item.starred
-                                  ? 'text-amber-500'
-                                  : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                              }`}
-                            >
-                              <Star
-                                className={`w-3.5 h-3.5 ${item.starred ? 'fill-amber-400' : ''}`}
-                              />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setLightboxItemId(item.id)}
-                              aria-label={`View ${item.filename}`}
-                              className="px-2.5 py-1 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] hover:bg-blue-600 hover:text-white transition-colors cursor-pointer"
-                            >
-                              Open
-                            </button>
-                          </div>
-                        </td>
+              {layoutMode === 'grid' ? (
+                /* GRID VIEW */
+                <div
+                  data-testid="folder-gallery-grid"
+                  className={`grid gap-4 ${getGridColumnClasses(gridZoom)}`}
+                >
+                  {renderedItems.map((item, cardIndex) => (
+                    <FolderGalleryCard
+                      key={item.id}
+                      item={item}
+                      cardIndex={cardIndex}
+                      variant="grid"
+                      gridFitMode={gridFitMode}
+                      isSelected={selectedIds.has(item.id)}
+                      faceScan={faceScanMap[item.id]}
+                      onOpenLightbox={setLightboxItemId}
+                      onToggleSelect={handleToggleSelect}
+                      onToggleStar={handleToggleStar}
+                    />
+                  ))}
+                </div>
+              ) : layoutMode === 'masonry' ? (
+                /* MASONRY WATERFALL VIEW */
+                <div
+                  data-testid="folder-gallery-masonry"
+                  className={`gap-4 space-y-4 ${getMasonryColumnClasses(gridZoom)}`}
+                >
+                  {renderedItems.map((item, cardIndex) => (
+                    <FolderGalleryCard
+                      key={item.id}
+                      item={item}
+                      cardIndex={cardIndex}
+                      variant="masonry"
+                      gridFitMode={gridFitMode}
+                      isSelected={selectedIds.has(item.id)}
+                      faceScan={faceScanMap[item.id]}
+                      onOpenLightbox={setLightboxItemId}
+                      onToggleSelect={handleToggleSelect}
+                      onToggleStar={handleToggleStar}
+                    />
+                  ))}
+                </div>
+              ) : (
+                /* LIST DETAILS VIEW */
+                <div
+                  data-testid="folder-gallery-list"
+                  className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl overflow-x-auto"
+                >
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E2E2DF] dark:border-white/[0.08] text-zinc-500 dark:text-zinc-400">
+                        <th className="py-2.5 px-3 font-semibold w-10">Sel</th>
+                        <th className="py-2.5 px-3 font-semibold">Image</th>
+                        <th className="py-2.5 px-3 font-semibold">Folder</th>
+                        <th className="py-2.5 px-3 font-semibold">Dimensions</th>
+                        <th className="py-2.5 px-3 font-semibold">MP</th>
+                        <th className="py-2.5 px-3 font-semibold">Size</th>
+                        <th className="py-2.5 px-3 font-semibold">Modified</th>
+                        <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E2DF]/70 dark:divide-white/[0.06]">
+                      {renderedItems.map((item) => {
+                        const isSelected = selectedIds.has(item.id);
+                        return (
+                          <tr
+                            key={item.id}
+                            data-selectable-id={item.id}
+                            data-selected={isSelected ? 'true' : 'false'}
+                            onClick={(e) => {
+                              if (e.ctrlKey || e.metaKey || e.shiftKey) {
+                                e.preventDefault();
+                                handleToggleSelect(item.id, e);
+                              }
+                            }}
+                            className={`transition-colors ${
+                              isSelected
+                                ? 'bg-blue-50/70 dark:bg-blue-950/25'
+                                : 'hover:bg-[#EEEEEC]/75 dark:hover:bg-white/[0.03]'
+                            }`}
+                          >
+                            <td className="py-2 px-3">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => {}}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleToggleSelect(item.id, e);
+                                }}
+                                aria-label={`Select ${item.filename}`}
+                                className="rounded border-zinc-300 accent-blue-600 cursor-pointer"
+                              />
+                            </td>
+                            <td className="py-2 px-3">
+                              <button
+                                type="button"
+                                data-marquee-surface="true"
+                                onClick={(e) => {
+                                  if (e.ctrlKey || e.metaKey || e.shiftKey) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleToggleSelect(item.id, e);
+                                    return;
+                                  }
+                                  setLightboxItemId(item.id);
+                                }}
+                                className="flex items-center gap-2.5 text-left group cursor-pointer"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={item.thumbnailUrl || item.previewUrl}
+                                  alt={item.filename}
+                                  draggable={false}
+                                  referrerPolicy="no-referrer"
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="w-9 h-9 rounded-lg object-cover shrink-0 bg-[#EEEEEC] dark:bg-[#09090B]"
+                                />
+                                <span className="font-semibold text-[#111113] dark:text-[#F4F4F6] group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate max-w-[220px]">
+                                  {item.filename}
+                                </span>
+                              </button>
+                            </td>
+                            <td className="py-2 px-3 text-slate-600 dark:text-slate-400">
+                              {item.subfolder}
+                            </td>
+                            <td className="py-2 px-3 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                              {item.width > 0 ? `${item.width}×${item.height}` : '—'}
+                            </td>
+                            <td className="py-2 px-3 font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                              {formatMegapixels(item.width, item.height)}
+                            </td>
+                            <td className="py-2 px-3 font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                              {item.sizeBytes > 0 ? formatBytesCompact(item.sizeBytes) : '—'}
+                            </td>
+                            <td className="py-2 px-3 font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                              {formatGalleryDate(item.lastModified)}
+                            </td>
+                            <td className="py-2 px-3 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleStar(item.id)}
+                                  aria-label={`Star ${item.filename}`}
+                                  className={`p-1.5 rounded-lg cursor-pointer ${
+                                    item.starred
+                                      ? 'text-amber-500'
+                                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                                  }`}
+                                >
+                                  <Star
+                                    className={`w-3.5 h-3.5 ${item.starred ? 'fill-amber-400' : ''}`}
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setLightboxItemId(item.id)}
+                                  aria-label={`View ${item.filename}`}
+                                  className="px-2.5 py-1 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] hover:bg-blue-600 hover:text-white transition-colors cursor-pointer"
+                                >
+                                  Open
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
+
+          <MarqueeSelectionBox
+            box={dragBox}
+            selectedCount={selectedIds.size}
+            modifier={activeModifier}
+          />
 
           {/* Progressive batch loader sentinel for large directories */}
           {hasMoreToRender && (

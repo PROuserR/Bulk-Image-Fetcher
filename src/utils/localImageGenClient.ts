@@ -520,9 +520,13 @@ export async function generateImagesWithLocalBackend(
 
     callbacks.onStatus?.(
       isImg2Img
-        ? cleanExtraRefs?.length
-          ? `Blending ${cleanExtraRefs.length + 1} reference images via Online ${modelName}...`
-          : `Editing reference image via Online ${modelName}...`
+        ? params.img2imgSubMode === 'outpaint'
+          ? `Outpainting canvas via Online ${modelName}...`
+          : params.maskDataUrl
+            ? `Inpainting masked area via Online ${modelName}...`
+            : cleanExtraRefs?.length
+              ? `Blending ${cleanExtraRefs.length + 1} reference images via Online ${modelName}...`
+              : `Editing reference image via Online ${modelName}...`
         : `Generating via Online ${modelName}...`
     );
     callbacks.onProgress?.(0.2);
@@ -533,6 +537,7 @@ export async function generateImagesWithLocalBackend(
       body: JSON.stringify({
         model: modelName,
         mode: params.mode,
+        img2imgSubMode: isImg2Img ? params.img2imgSubMode : undefined,
         prompt: promptTrimmed,
         negativePrompt: params.negativePrompt,
         width: clampDimension(params.width),
@@ -541,6 +546,9 @@ export async function generateImagesWithLocalBackend(
         imageSize,
         batchCount: params.batchCount,
         initImageDataUrl: isImg2Img ? params.initImageDataUrl : undefined,
+        ...(isImg2Img && params.maskDataUrl ? { maskDataUrl: params.maskDataUrl } : {}),
+        ...(isImg2Img && params.inpaintInvertMask ? { inpaintInvertMask: true } : {}),
+        ...(isImg2Img && params.outpaintPadding ? { outpaintPadding: params.outpaintPadding } : {}),
         ...(cleanExtraRefs?.length ? { extraReferences: cleanExtraRefs } : {}),
       }),
       signal: callbacks.signal,
@@ -754,6 +762,7 @@ export async function generateImagesWithLocalBackend(
     }
 
     let uploadedInitFilename: string | undefined;
+    let uploadedMaskFilename: string | undefined;
     let uploadedExtraFilenames: string[] | undefined;
     if (effectiveParams.mode === 'img2img' && effectiveParams.initImageDataUrl) {
       const extraRefs = (effectiveParams.extraReferences || [])
@@ -761,9 +770,11 @@ export async function generateImagesWithLocalBackend(
         .slice(0, MAX_EXTRA_REFERENCE_IMAGES);
 
       callbacks.onStatus?.(
-        extraRefs.length > 0
-          ? `Uploading ${extraRefs.length + 1} reference images to ComfyUI...`
-          : 'Uploading reference image to ComfyUI...'
+        effectiveParams.maskDataUrl
+          ? 'Uploading base image and mask to ComfyUI...'
+          : extraRefs.length > 0
+            ? `Uploading ${extraRefs.length + 1} reference images to ComfyUI...`
+            : 'Uploading reference image to ComfyUI...'
       );
       callbacks.onProgress?.(0.1);
 
@@ -774,6 +785,16 @@ export async function generateImagesWithLocalBackend(
         prefix: 'uip-init',
         signal: callbacks.signal,
       });
+
+      if (effectiveParams.maskDataUrl) {
+        uploadedMaskFilename = await uploadComfyReferenceImage({
+          baseUrl,
+          transport,
+          dataUrl: effectiveParams.maskDataUrl,
+          prefix: 'uip-mask',
+          signal: callbacks.signal,
+        });
+      }
 
       if (extraRefs.length > 0) {
         const extraNames: string[] = [];
@@ -804,6 +825,7 @@ export async function generateImagesWithLocalBackend(
         model: settings.model,
         customWorkflowTemplate: settings.comfyWorkflowTemplate,
         uploadedInitFilename,
+        uploadedMaskFilename,
         uploadedExtraFilenames,
         comfyPipeline: settings.comfyPipeline,
         comfyClipModel: settings.comfyClipModel,
@@ -850,6 +872,7 @@ export async function generateImagesWithLocalBackend(
           comfyAutoBind: settings.comfyAutoBind,
           comfyCapabilities: resolvedComfyCapabilities,
           uploadedInitFilename,
+          uploadedMaskFilename,
           uploadedExtraFilenames,
           params: effectiveParams,
         }),

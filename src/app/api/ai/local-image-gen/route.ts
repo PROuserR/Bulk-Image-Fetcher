@@ -350,6 +350,9 @@ export async function POST(req: NextRequest) {
         uploadedInitFilename: body?.uploadedInitFilename
           ? String(body.uploadedInitFilename)
           : undefined,
+        uploadedMaskFilename: body?.uploadedMaskFilename
+          ? String(body.uploadedMaskFilename)
+          : undefined,
         uploadedExtraFilenames: Array.isArray(body?.uploadedExtraFilenames)
           ? body.uploadedExtraFilenames
               .map((entry: unknown) => String(entry || '').trim())

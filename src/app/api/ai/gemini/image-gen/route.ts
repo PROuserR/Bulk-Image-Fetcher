@@ -45,8 +45,24 @@ export async function POST(req: NextRequest) {
       body?.imageSize === '2K' || body?.imageSize === '4K' ? body.imageSize : '1K'
     ) as GeminiImageSize;
     const batchCount = Number(body?.batchCount || 1);
+    const img2imgSubMode =
+      body?.img2imgSubMode === 'inpaint' || body?.img2imgSubMode === 'outpaint'
+        ? body.img2imgSubMode
+        : undefined;
     const initImageDataUrl =
       typeof body?.initImageDataUrl === 'string' ? body.initImageDataUrl : undefined;
+    const maskDataUrl =
+      typeof body?.maskDataUrl === 'string' ? body.maskDataUrl : undefined;
+    const inpaintInvertMask = Boolean(body?.inpaintInvertMask);
+    const outpaintPadding =
+      body?.outpaintPadding && typeof body.outpaintPadding === 'object'
+        ? {
+            top: Number(body.outpaintPadding.top) || 0,
+            bottom: Number(body.outpaintPadding.bottom) || 0,
+            left: Number(body.outpaintPadding.left) || 0,
+            right: Number(body.outpaintPadding.right) || 0,
+          }
+        : undefined;
     const extraReferences = Array.isArray(body?.extraReferences)
       ? body.extraReferences
           .filter(
@@ -63,12 +79,16 @@ export async function POST(req: NextRequest) {
     const result = await generateImagesWithGeminiOnline({
       model,
       mode,
+      img2imgSubMode,
       prompt,
       negativePrompt,
       aspectRatio,
       imageSize,
       batchCount,
       initImageDataUrl,
+      maskDataUrl,
+      inpaintInvertMask,
+      outpaintPadding,
       extraReferences,
     });
 

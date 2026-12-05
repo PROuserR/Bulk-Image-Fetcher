@@ -11,6 +11,7 @@ import {
   AlertCircle,
   ArrowRightLeft,
   Bookmark,
+  Brush,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -19,6 +20,7 @@ import {
   Code2,
   Dices,
   Download,
+  Expand,
   FileArchive,
   FileJson,
   Film,
@@ -37,6 +39,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   SplitSquareHorizontal,
+  Square,
   Layers,
   Trash2,
   Undo2,
@@ -150,6 +153,27 @@ import {
   runBatchImageProcessing,
   summarizeBatchQueue,
 } from '../utils/batchImageGenLogic';
+import {
+  InpaintOutpaintCanvas,
+  type InpaintOutpaintCanvasHandle,
+} from './InpaintOutpaintCanvas';
+import {
+  clampMaskBlur,
+  clampOutpaintPad,
+  computeOutpaintPresetPadding,
+  DEFAULT_INPAINT_SETTINGS,
+  DEFAULT_OUTPAINT_SETTINGS,
+  INPAINT_FILL_MODE_OPTIONS,
+  OUTPAINT_PRESET_BUTTONS,
+  type Img2ImgEditSubMode,
+  type InpaintFillMode,
+  type InpaintSettings,
+  type InpaintTool,
+  type MaskCoverageStats,
+  type OutpaintEdgeFill,
+  type OutpaintGeometry,
+  type OutpaintSettings,
+} from '../utils/inpaintOutpaintLogic';
 
 interface ImageGenStudioProps {
   seededInitImage?: ScrapedImage | null;
@@ -296,6 +320,28 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [initImageDataUrl, setInitImageDataUrl] = useState<string>('');
   const [extraReferences, setExtraReferences] = useState<ReferenceImageSlot[]>([]);
   const [img2imgInputMode, setImg2imgInputMode] = useState<'single' | 'batch'>('single');
+  const [img2imgSubMode, setImg2imgSubMode] = useState<Img2ImgEditSubMode>('standard');
+  const [inpaintTool, setInpaintTool] = useState<InpaintTool>('brush');
+  const [inpaintBrushSize, setInpaintBrushSize] = useState<number>(42);
+  const [inpaintSettings, setInpaintSettings] = useState<InpaintSettings>(() => ({
+    ...DEFAULT_INPAINT_SETTINGS,
+  }));
+  const [inpaintMaskDataUrl, setInpaintMaskDataUrl] = useState<string>('');
+  const [inpaintMaskStats, setInpaintMaskStats] = useState<MaskCoverageStats | null>(null);
+  const [sourceNaturalSize, setSourceNaturalSize] = useState<{ width: number; height: number }>({
+    width: 1024,
+    height: 1024,
+  });
+  const [outpaintSettings, setOutpaintSettings] = useState<OutpaintSettings>(() => ({
+    padding: { ...DEFAULT_OUTPAINT_SETTINGS.padding },
+    feather: DEFAULT_OUTPAINT_SETTINGS.feather,
+    edgeFill: DEFAULT_OUTPAINT_SETTINGS.edgeFill,
+  }));
+  const [outpaintCompositeDataUrl, setOutpaintCompositeDataUrl] = useState<string>('');
+  const [outpaintMaskDataUrl, setOutpaintMaskDataUrl] = useState<string>('');
+  const [outpaintGeo, setOutpaintGeo] = useState<OutpaintGeometry | null>(null);
+  const [stageViewMode, setStageViewMode] = useState<'editor' | 'output'>('editor');
+
   const [batchQueue, setBatchQueue] = useState<BatchQueueItem[]>([]);
   const [batchMatchAspect, setBatchMatchAspect] = useState<boolean>(true);
   const [isRunningBatch, setIsRunningBatch] = useState<boolean>(false);
@@ -345,6 +391,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const batchFilesInputRef = useRef<HTMLInputElement | null>(null);
   const batchFolderInputRef = useRef<HTMLInputElement | null>(null);
   const workflowFileInputRef = useRef<HTMLInputElement | null>(null);
+  const inpaintCanvasRef = useRef<InpaintOutpaintCanvasHandle | null>(null);
 
   const activeArtifact =
     history.find((item) => item.id === selectedArtifactId) ?? history[0] ?? null;
@@ -1143,6 +1190,20 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       setGenError('Upload, drop, or Ctrl+V paste a reference image for Image-to-Image.');
       return;
     }
+    if (mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'inpaint') {
+      if (!inpaintMaskDataUrl) {
+        setGenError('Paint with Brush or draw a Box / Rect on the image canvas to create an Inpaint mask.');
+        setStageViewMode('editor');
+        return;
+      }
+    }
+    if (mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'outpaint') {
+      if (!outpaintGeo?.hasExpansion || !outpaintCompositeDataUrl || !outpaintMaskDataUrl) {
+        setGenError('Expand at least one edge (Top, Bottom, Left, or Right) or click an Outpaint preset first.');
+        setStageViewMode('editor');
+        return;
+      }
+    }
 
     setGenError(null);
     setIsGenerating(true);
@@ -1155,23 +1216,61 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     const effectivePrompt = compiledPrompt || prompt.trim();
     const effectiveNegative = compiledNegativePrompt || negativePrompt.trim();
 
+    const isSingleInpaint =
+      mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'inpaint';
+    const isSingleOutpaint =
+      mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'outpaint';
+
+    const effectiveWidth =
+      isSingleOutpaint && outpaintGeo ? clampDimension(outpaintGeo.targetWidth) : clampDimension(width);
+    const effectiveHeight =
+      isSingleOutpaint && outpaintGeo ? clampDimension(outpaintGeo.targetHeight) : clampDimension(height);
+    const effectiveInitUrl = isSingleOutpaint
+      ? outpaintCompositeDataUrl
+      : mode === 'img2img'
+        ? initImageDataUrl
+        : undefined;
+    const effectiveMaskUrl = isSingleOutpaint
+      ? outpaintMaskDataUrl
+      : isSingleInpaint
+        ? inpaintMaskDataUrl
+        : undefined;
+
     const reqParams: ImageGenRequestParams = {
       mode,
+      img2imgSubMode: mode === 'img2img' && img2imgInputMode === 'single' ? img2imgSubMode : 'standard',
       prompt: effectivePrompt,
       negativePrompt: effectiveNegative,
-      width: clampDimension(width),
-      height: clampDimension(height),
+      width: effectiveWidth,
+      height: effectiveHeight,
       steps,
       cfgScale,
       sampler,
       seed,
       batchCount,
       denoisingStrength,
-      initImageDataUrl: mode === 'img2img' ? initImageDataUrl : undefined,
+      initImageDataUrl: effectiveInitUrl,
+      ...(effectiveMaskUrl ? { maskDataUrl: effectiveMaskUrl } : {}),
+      ...(isSingleInpaint
+        ? {
+            inpaintMaskBlur: inpaintSettings.maskBlur,
+            inpaintingFill: inpaintSettings.inpaintingFill,
+            inpaintFullRes: inpaintSettings.inpaintFullRes,
+            inpaintFullResPadding: inpaintSettings.inpaintFullResPadding,
+            inpaintInvertMask: inpaintSettings.invertMask,
+          }
+        : {}),
+      ...(isSingleOutpaint && outpaintGeo
+        ? {
+            inpaintMaskBlur: outpaintSettings.feather,
+            inpaintingFill: 0 as const,
+            outpaintPadding: outpaintGeo.padding,
+          }
+        : {}),
       extraReferences:
         mode === 'img2img' && extraReferences.length > 0 ? extraReferences : undefined,
       aspectRatio: isOnlineBackend
-        ? mapDimensionsToGeminiAspectRatio(width, height)
+        ? mapDimensionsToGeminiAspectRatio(effectiveWidth, effectiveHeight)
         : undefined,
       imageSize: isOnlineBackend ? settings.geminiImageSize || '1K' : undefined,
     };
@@ -1193,6 +1292,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
       setHistory((prev) => [...decoratedResults, ...prev]);
       setSelectedArtifactId(decoratedResults[0].id);
+      if (isSingleInpaint || isSingleOutpaint) {
+        setStageViewMode('output');
+      }
       setGenStatus('');
       setGenProgress(1);
       onNotify?.(
@@ -2479,82 +2581,419 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               />
 
               {img2imgInputMode === 'single' ? (
-                initImageDataUrl ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={initImageDataUrl}
-                        alt="Image to image reference"
-                        className="w-16 h-16 rounded-lg object-cover border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#09090B] shrink-0"
-                      />
-                      {isOnlineBackend ||
-                      (settings.backend === 'comfyui' && resolvedComfyPipeline === 'qwen-image') ? (
-                        <div className="flex-1 min-w-0 text-[11px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                          {matchedInputLabel && (
-                            <div className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 truncate mb-0.5">
-                              Matched {matchedInputLabel}
+                <div className="space-y-3">
+                  {/* Single Img2Img Edit Operation Switch: Standard vs Inpaint vs Outpaint */}
+                  <div
+                    role="tablist"
+                    aria-label="Img2Img Operation"
+                    className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
+                  >
+                    {(
+                      [
+                        { id: 'standard', label: 'Standard' },
+                        { id: 'inpaint', label: 'Inpaint Mask', icon: Brush },
+                        { id: 'outpaint', label: 'Outpaint', icon: Expand },
+                      ] as Array<{
+                        id: Img2ImgEditSubMode;
+                        label: string;
+                        icon?: React.ComponentType<{ className?: string }>;
+                      }>
+                    ).map((tab) => {
+                      const active = img2imgSubMode === tab.id;
+                      const Icon = tab.icon;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          data-testid={`img2img-submode-${tab.id}`}
+                          aria-selected={active}
+                          onClick={() => {
+                            setImg2imgSubMode(tab.id);
+                            setGenError(null);
+                            if (tab.id !== 'standard') {
+                              setStageViewMode('editor');
+                            }
+                          }}
+                          className={`px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                            active
+                              ? 'bg-[#111113] text-white dark:bg-blue-600'
+                              : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                          }`}
+                        >
+                          {Icon && <Icon className="w-3 h-3 shrink-0" />}
+                          <span>{tab.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {initImageDataUrl ? (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={initImageDataUrl}
+                          alt="Image to image reference"
+                          className="w-16 h-16 rounded-lg object-cover border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#09090B] shrink-0"
+                        />
+                        {isOnlineBackend ||
+                        (settings.backend === 'comfyui' && resolvedComfyPipeline === 'qwen-image') ? (
+                          <div className="flex-1 min-w-0 text-[11px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                            {matchedInputLabel && (
+                              <div className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 truncate mb-0.5">
+                                Matched {matchedInputLabel}
+                              </div>
+                            )}
+                            {img2imgSubMode === 'inpaint'
+                              ? 'Use the Inpaint Mask canvas on the right with Brush or Box / Rect, then describe the edit below.'
+                              : img2imgSubMode === 'outpaint'
+                                ? 'Set Top/Bottom/Left/Right padding below or drag the edge handles on the Outpaint stage.'
+                                : settings.backend === 'comfyui'
+                                  ? 'Reference attached. Qwen Edit auto-encodes the input image with your prompt below.'
+                                  : 'Reference image attached. Describe the edits, lighting, or style changes in your prompt below.'}
+                          </div>
+                        ) : (
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-zinc-600 dark:text-zinc-300 font-medium">
+                                Denoising Strength
+                              </span>
+                              <span className="font-mono tabular-nums font-semibold text-[#111113] dark:text-[#F4F4F6]">
+                                {denoisingStrength.toFixed(2)}
+                              </span>
                             </div>
-                          )}
-                          {settings.backend === 'comfyui'
-                            ? 'Reference attached. Qwen Edit auto-encodes the input image with your prompt below.'
-                            : 'Reference image attached. Describe the edits, lighting, or style changes in your prompt below.'}
-                        </div>
-                      ) : (
-                        <div className="flex-1 min-w-0 space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="text-zinc-600 dark:text-zinc-300 font-medium">
-                              Denoising Strength
+                            <input
+                              type="range"
+                              min={0.05}
+                              max={1}
+                              step={0.05}
+                              value={denoisingStrength}
+                              onChange={(e) => setDenoisingStrength(Number(e.target.value))}
+                              aria-label="Denoising Strength"
+                              className="w-full accent-blue-600 cursor-pointer"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Inpaint Tool & Diffusion Controls */}
+                      {img2imgSubMode === 'inpaint' && (
+                        <div
+                          data-testid="inpaint-left-controls"
+                          className="p-2.5 rounded-xl bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-[#111113] dark:text-zinc-200">
+                              Masking Tools
                             </span>
-                            <span className="font-mono tabular-nums font-semibold text-[#111113] dark:text-[#F4F4F6]">
-                              {denoisingStrength.toFixed(2)}
+                            <span className="font-mono text-[10px] tabular-nums text-blue-600 dark:text-blue-400">
+                              {inpaintMaskStats && inpaintMaskStats.maskedPixelCount > 0
+                                ? `${inpaintMaskStats.coveragePercent.toFixed(1)}% masked`
+                                : 'No mask yet'}
                             </span>
                           </div>
-                          <input
-                            type="range"
-                            min={0.05}
-                            max={1}
-                            step={0.05}
-                            value={denoisingStrength}
-                            onChange={(e) => setDenoisingStrength(Number(e.target.value))}
-                            aria-label="Denoising Strength"
-                            className="w-full accent-blue-600 cursor-pointer"
-                          />
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInpaintTool('brush');
+                                setStageViewMode('editor');
+                              }}
+                              className={`h-7 px-2 rounded-md border text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                                inpaintTool === 'brush'
+                                  ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300'
+                                  : 'border-[#E2E2DF] dark:border-white/[0.1] text-zinc-600 dark:text-zinc-300'
+                              }`}
+                            >
+                              <Brush className="w-3 h-3" />
+                              <span>Brush</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInpaintTool('rect');
+                                setStageViewMode('editor');
+                              }}
+                              className={`h-7 px-2 rounded-md border text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                                inpaintTool === 'rect'
+                                  ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300'
+                                  : 'border-[#E2E2DF] dark:border-white/[0.1] text-zinc-600 dark:text-zinc-300'
+                              }`}
+                            >
+                              <Square className="w-3 h-3" />
+                              <span>Box / Rect</span>
+                            </button>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-zinc-500 dark:text-zinc-400">Brush Size</span>
+                              <span className="font-mono tabular-nums font-semibold text-[#111113] dark:text-[#F4F4F6]">
+                                {inpaintBrushSize}px
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={6}
+                              max={200}
+                              step={2}
+                              value={inpaintBrushSize}
+                              onChange={(e) => setInpaintBrushSize(Number(e.target.value))}
+                              aria-label="Inpaint brush diameter"
+                              className="w-full accent-blue-600 cursor-pointer"
+                            />
+                          </div>
+
+                          {!isOnlineBackend && (
+                            <div className="space-y-2 pt-1.5 border-t border-[#E2E2DF] dark:border-white/[0.06]">
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between text-[11px]">
+                                  <span className="text-zinc-500 dark:text-zinc-400">
+                                    Mask Blur (px)
+                                  </span>
+                                  <span className="font-mono tabular-nums font-semibold text-[#111113] dark:text-[#F4F4F6]">
+                                    {inpaintSettings.maskBlur}
+                                  </span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={0}
+                                  max={64}
+                                  step={1}
+                                  value={inpaintSettings.maskBlur}
+                                  onChange={(e) =>
+                                    setInpaintSettings((prev) => ({
+                                      ...prev,
+                                      maskBlur: clampMaskBlur(Number(e.target.value)),
+                                    }))
+                                  }
+                                  aria-label="Inpaint mask blur"
+                                  className="w-full accent-blue-600 cursor-pointer"
+                                />
+                              </div>
+
+                              {settings.backend === 'a1111' && (
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div>
+                                    <label
+                                      htmlFor="inpaint-fill-mode"
+                                      className="block text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 mb-0.5"
+                                    >
+                                      Masked Content
+                                    </label>
+                                    <select
+                                      id="inpaint-fill-mode"
+                                      value={inpaintSettings.inpaintingFill}
+                                      onChange={(e) =>
+                                        setInpaintSettings((prev) => ({
+                                          ...prev,
+                                          inpaintingFill: Number(e.target.value) as InpaintFillMode,
+                                        }))
+                                      }
+                                      className="w-full h-7 px-1.5 rounded bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-[11px] text-[#111113] dark:text-[#F4F4F6]"
+                                    >
+                                      {INPAINT_FILL_MODE_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                          {opt.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+
+                                  <div>
+                                    <span className="block text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 mb-0.5">
+                                      Inpaint Area
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setInpaintSettings((prev) => ({
+                                          ...prev,
+                                          inpaintFullRes: !prev.inpaintFullRes,
+                                        }))
+                                      }
+                                      className={`w-full h-7 px-2 rounded border text-[11px] font-medium cursor-pointer ${
+                                        inpaintSettings.inpaintFullRes
+                                          ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300'
+                                          : 'border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-700 dark:text-zinc-300'
+                                      }`}
+                                    >
+                                      {inpaintSettings.inpaintFullRes ? 'Only Masked' : 'Whole Picture'}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Outpaint Expansion Controls */}
+                      {img2imgSubMode === 'outpaint' && (
+                        <div
+                          data-testid="outpaint-left-controls"
+                          className="p-2.5 rounded-xl bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-[#111113] dark:text-zinc-200">
+                              Expand Canvas Margins
+                            </span>
+                            {outpaintGeo && (
+                              <span className="font-mono text-[10px] tabular-nums text-blue-600 dark:text-blue-400">
+                                {outpaintGeo.targetWidth}×{outpaintGeo.targetHeight}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-1">
+                            {OUTPAINT_PRESET_BUTTONS.map((preset) => (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                data-testid={`outpaint-preset-${preset.id}`}
+                                onClick={() => {
+                                  const pad = computeOutpaintPresetPadding(
+                                    sourceNaturalSize.width,
+                                    sourceNaturalSize.height,
+                                    preset.id
+                                  );
+                                  setOutpaintSettings((prev) => ({ ...prev, padding: pad }));
+                                  setStageViewMode('editor');
+                                }}
+                                className="px-1.5 py-1 rounded-md border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] hover:border-blue-500/40 text-[10px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap cursor-pointer"
+                              >
+                                {preset.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            {(
+                              [
+                                { key: 'top', label: 'Top (px)' },
+                                { key: 'bottom', label: 'Bottom (px)' },
+                                { key: 'left', label: 'Left (px)' },
+                                { key: 'right', label: 'Right (px)' },
+                              ] as Array<{ key: keyof OutpaintSettings['padding']; label: string }>
+                            ).map((edge) => (
+                              <div key={edge.key}>
+                                <label
+                                  htmlFor={`outpaint-pad-${edge.key}`}
+                                  className="block text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 mb-0.5"
+                                >
+                                  {edge.label}
+                                </label>
+                                <input
+                                  id={`outpaint-pad-${edge.key}`}
+                                  type="number"
+                                  min={0}
+                                  max={1536}
+                                  step={16}
+                                  value={outpaintSettings.padding[edge.key]}
+                                  onChange={(e) => {
+                                    const val = clampOutpaintPad(Number(e.target.value));
+                                    setOutpaintSettings((prev) => ({
+                                      ...prev,
+                                      padding: {
+                                        ...prev.padding,
+                                        [edge.key]: val,
+                                      },
+                                    }));
+                                  }}
+                                  className="w-full h-7 px-2 rounded bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6]"
+                                />
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#E2E2DF] dark:border-white/[0.06]">
+                            <div>
+                              <div className="flex items-center justify-between text-[10px] mb-0.5">
+                                <span className="font-semibold text-zinc-500 dark:text-zinc-400">
+                                  Seam Feather
+                                </span>
+                                <span className="font-mono tabular-nums text-[#111113] dark:text-zinc-200">
+                                  {outpaintSettings.feather}px
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min={0}
+                                max={48}
+                                step={2}
+                                value={outpaintSettings.feather}
+                                onChange={(e) =>
+                                  setOutpaintSettings((prev) => ({
+                                    ...prev,
+                                    feather: Number(e.target.value),
+                                  }))
+                                }
+                                aria-label="Outpaint seam feather"
+                                className="w-full accent-blue-600 cursor-pointer"
+                              />
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor="outpaint-edge-fill"
+                                className="block text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 mb-0.5"
+                              >
+                                Border Context
+                              </label>
+                              <select
+                                id="outpaint-edge-fill"
+                                value={outpaintSettings.edgeFill}
+                                onChange={(e) =>
+                                  setOutpaintSettings((prev) => ({
+                                    ...prev,
+                                    edgeFill: e.target.value as OutpaintEdgeFill,
+                                  }))
+                                }
+                                className="w-full h-7 px-1.5 rounded bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-[11px] text-[#111113] dark:text-[#F4F4F6]"
+                              >
+                                <option value="edge-blur">Edge Blur</option>
+                                <option value="neutral-dark">Dark Canvas</option>
+                                <option value="neutral-light">Light Canvas</option>
+                              </select>
+                            </div>
+                          </div>
                         </div>
                       )}
                     </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragOverImg2Img(true);
-                    }}
-                    onDragLeave={() => setIsDragOverImg2Img(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setIsDragOverImg2Img(false);
-                      const dropped = e.dataTransfer.files;
-                      if (dropped && dropped.length > 1) {
-                        void readBatchImageFiles(dropped);
-                      } else if (dropped?.[0]) {
-                        readInitImageFile(dropped[0]);
-                      }
-                    }}
-                    className={`w-full py-4 px-3 rounded-lg border border-dashed flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer ${
-                      isDragOverImg2Img
-                        ? 'border-blue-600 bg-blue-600/8 text-blue-600 dark:text-blue-400'
-                        : 'border-slate-300 dark:border-white/[0.14] text-zinc-500 dark:text-zinc-400 hover:border-slate-400 dark:hover:border-white/25'
-                    }`}
-                  >
-                    <Upload className="w-4 h-4" />
-                    <span className="text-xs font-medium">
-                      Drop, upload, or press Ctrl+V to paste image
-                    </span>
-                  </button>
-                )
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDragOverImg2Img(true);
+                      }}
+                      onDragLeave={() => setIsDragOverImg2Img(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setIsDragOverImg2Img(false);
+                        const dropped = e.dataTransfer.files;
+                        if (dropped && dropped.length > 1) {
+                          void readBatchImageFiles(dropped);
+                        } else if (dropped?.[0]) {
+                          readInitImageFile(dropped[0]);
+                        }
+                      }}
+                      className={`w-full py-4 px-3 rounded-lg border border-dashed flex flex-col items-center justify-center gap-1 text-center transition-colors cursor-pointer ${
+                        isDragOverImg2Img
+                          ? 'border-blue-600 bg-blue-600/8 text-blue-600 dark:text-blue-400'
+                          : 'border-slate-300 dark:border-white/[0.14] text-zinc-500 dark:text-zinc-400 hover:border-slate-400 dark:hover:border-white/25'
+                      }`}
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span className="text-xs font-medium">
+                        Drop, upload, or press Ctrl+V to paste image
+                      </span>
+                    </button>
+                  )}
+                </div>
               ) : (
                 /* Batch Queue Multi-Image Input Panel */
                 <div
@@ -3834,7 +4273,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 <Sparkles className="w-4 h-4" />
                 <span>
                   {mode === 'img2img'
-                    ? 'Transform Image'
+                    ? img2imgSubMode === 'inpaint'
+                      ? 'Inpaint Masked Area'
+                      : img2imgSubMode === 'outpaint'
+                        ? 'Outpaint Canvas'
+                        : 'Transform Image'
                     : batchCount > 1
                       ? `Generate ${batchCount} Images`
                       : 'Generate Image'}
@@ -3846,7 +4289,91 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
         {/* Right Canvas & Session History */}
         <div className="lg:col-span-7 xl:col-span-8 space-y-5 min-w-0">
+          {/* Interactive Inpaint / Outpaint Stage Switcher when editing Single Image */}
+          {mode === 'img2img' &&
+            img2imgInputMode === 'single' &&
+            initImageDataUrl &&
+            img2imgSubMode !== 'standard' && (
+              <>
+                {history.length > 0 && (
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      role="tablist"
+                      aria-label="Studio Stage View"
+                      className="inline-flex p-1 rounded-xl fv-surface border border-[#E2E2DF] dark:border-white/[0.08] gap-1"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={stageViewMode === 'editor'}
+                        onClick={() => setStageViewMode('editor')}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          stageViewMode === 'editor'
+                            ? 'bg-[#111113] text-white dark:bg-blue-600'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                        }`}
+                      >
+                        {img2imgSubMode === 'inpaint'
+                          ? 'Inpaint Mask Editor'
+                          : 'Outpaint Frame Editor'}
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={stageViewMode === 'output'}
+                        onClick={() => setStageViewMode('output')}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          stageViewMode === 'output'
+                            ? 'bg-[#111113] text-white dark:bg-blue-600'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                        }`}
+                      >
+                        Generated Result ({history.length})
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {(stageViewMode === 'editor' || !activeArtifact) && (
+                  <InpaintOutpaintCanvas
+                    ref={inpaintCanvasRef}
+                    sourceDataUrl={initImageDataUrl}
+                    subMode={img2imgSubMode}
+                    tool={inpaintTool}
+                    onToolChange={setInpaintTool}
+                    brushSize={inpaintBrushSize}
+                    onBrushSizeChange={setInpaintBrushSize}
+                    invertMask={inpaintSettings.invertMask}
+                    onInvertMaskChange={(invert) =>
+                      setInpaintSettings((prev) => ({ ...prev, invertMask: invert }))
+                    }
+                    outpaintSettings={outpaintSettings}
+                    onOutpaintPaddingChange={(nextPad) =>
+                      setOutpaintSettings((prev) => ({ ...prev, padding: nextPad }))
+                    }
+                    onNaturalSizeDetected={(sz) => setSourceNaturalSize(sz)}
+                    onInpaintMaskChange={(maskUrl, stats) => {
+                      setInpaintMaskDataUrl(maskUrl);
+                      setInpaintMaskStats(stats);
+                    }}
+                    onOutpaintCompositeChange={(compositeUrl, maskUrl, geo) => {
+                      setOutpaintCompositeDataUrl(compositeUrl);
+                      setOutpaintMaskDataUrl(maskUrl);
+                      setOutpaintGeo(geo);
+                    }}
+                  />
+                )}
+              </>
+            )}
+
           {/* Active Canvas Output Stage */}
+          {!(
+            mode === 'img2img' &&
+            img2imgInputMode === 'single' &&
+            initImageDataUrl &&
+            img2imgSubMode !== 'standard' &&
+            (stageViewMode === 'editor' || !activeArtifact)
+          ) && (
           <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl overflow-hidden">
             {activeArtifact ? (
               <div>
@@ -4078,6 +4605,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* Session Render History Filmstrip */}
           {history.length > 0 && (

@@ -787,6 +787,7 @@ export function buildSmartComfyGraph(options: {
   vaeModel?: string;
   capabilities?: Partial<ComfyServerCapabilities> | null;
   uploadedInitFilename?: string;
+  uploadedMaskFilename?: string;
   uploadedExtraFilenames?: string[];
 }): Record<string, unknown> {
   const {
@@ -798,6 +799,7 @@ export function buildSmartComfyGraph(options: {
     vaeModel,
     capabilities,
     uploadedInitFilename,
+    uploadedMaskFilename,
     uploadedExtraFilenames,
   } = options;
 
@@ -998,6 +1000,38 @@ export function buildSmartComfyGraph(options: {
         };
       }
 
+      const hasMask = Boolean(uploadedMaskFilename);
+      if (hasMask && uploadedMaskFilename) {
+        graph['15'] = {
+          class_type: 'LoadImage',
+          inputs: {
+            image: uploadedMaskFilename,
+          },
+        };
+        graph['16'] = {
+          class_type: 'ImageToMask',
+          inputs: {
+            image: ['15', 0],
+            channel: 'red',
+          },
+        };
+        if (params.inpaintInvertMask) {
+          graph['17'] = {
+            class_type: 'InvertMask',
+            inputs: {
+              mask: ['16', 0],
+            },
+          };
+        }
+        graph['18'] = {
+          class_type: 'SetLatentNoiseMask',
+          inputs: {
+            samples: ['6', 0],
+            mask: params.inpaintInvertMask ? ['17', 0] : ['16', 0],
+          },
+        };
+      }
+
       graph['10'] = {
         class_type: 'KSampler',
         inputs: {
@@ -1006,11 +1040,11 @@ export function buildSmartComfyGraph(options: {
           cfg,
           sampler_name: samplerName,
           scheduler: schedulerName,
-          denoise: qwenEditClass ? 1.0 : denoise,
+          denoise: hasMask ? Math.max(0.25, Math.min(1, denoise || 0.85)) : qwenEditClass ? 1.0 : denoise,
           model: modelSourceRef,
           positive: positiveRef,
           negative: ['8', 0],
-          latent_image: ['6', 0],
+          latent_image: hasMask ? ['18', 0] : ['6', 0],
         },
       };
     } else {
@@ -1174,6 +1208,31 @@ export function buildSmartComfyGraph(options: {
       };
     }
 
+    const hasMask = isImg2Img && Boolean(uploadedMaskFilename);
+    if (hasMask && uploadedMaskFilename) {
+      graph['12'] = {
+        class_type: 'LoadImage',
+        inputs: { image: uploadedMaskFilename },
+      };
+      graph['13'] = {
+        class_type: 'ImageToMask',
+        inputs: { image: ['12', 0], channel: 'red' },
+      };
+      if (params.inpaintInvertMask) {
+        graph['14'] = {
+          class_type: 'InvertMask',
+          inputs: { mask: ['13', 0] },
+        };
+      }
+      graph['15'] = {
+        class_type: 'SetLatentNoiseMask',
+        inputs: {
+          samples: ['8', 0],
+          mask: params.inpaintInvertMask ? ['14', 0] : ['13', 0],
+        },
+      };
+    }
+
     graph['9'] = {
       class_type: 'KSampler',
       inputs: {
@@ -1186,7 +1245,7 @@ export function buildSmartComfyGraph(options: {
         model: ['1', 0],
         positive: useGuidance ? ['6', 0] : ['4', 0],
         negative: ['5', 0],
-        latent_image: ['8', 0],
+        latent_image: hasMask ? ['15', 0] : ['8', 0],
       },
     };
     graph['10'] = {
@@ -1212,6 +1271,8 @@ export function buildSmartComfyGraph(options: {
   const ckptScheduler =
     resolveValidComfyOption('normal', capabilities?.schedulers, [(s) => s === 'normal']) ||
     'normal';
+
+  const hasMask = isImg2Img && Boolean(uploadedMaskFilename);
 
   return {
     '1': buildComfyModelLoaderNode(
@@ -1257,6 +1318,38 @@ export function buildSmartComfyGraph(options: {
               vae: ['1', 2],
             },
           },
+          ...(hasMask && uploadedMaskFilename
+            ? {
+                '9': {
+                  class_type: 'LoadImage',
+                  inputs: {
+                    image: uploadedMaskFilename,
+                  },
+                },
+                '10': {
+                  class_type: 'ImageToMask',
+                  inputs: {
+                    image: ['9', 0],
+                    channel: 'red',
+                  },
+                },
+                ...(params.inpaintInvertMask
+                  ? {
+                      '11': {
+                        class_type: 'InvertMask',
+                        inputs: { mask: ['10', 0] },
+                      },
+                    }
+                  : {}),
+                '12': {
+                  class_type: 'SetLatentNoiseMask',
+                  inputs: {
+                    samples: ['5', 0],
+                    mask: params.inpaintInvertMask ? ['11', 0] : ['10', 0],
+                  },
+                },
+              }
+            : {}),
         }
       : {}),
     '6': {
@@ -1271,7 +1364,7 @@ export function buildSmartComfyGraph(options: {
         model: ['1', 0],
         positive: ['2', 0],
         negative: ['3', 0],
-        latent_image: isImg2Img ? ['5', 0] : ['4', 0],
+        latent_image: hasMask ? ['12', 0] : isImg2Img ? ['5', 0] : ['4', 0],
       },
     },
     '7': {
@@ -1613,6 +1706,7 @@ export function injectUiControlsIntoComfyGraph(options: {
   model: string;
   resolvedSeed: number;
   uploadedInitFilename?: string;
+  uploadedMaskFilename?: string;
   uploadedExtraFilenames?: string[];
   bindOptions?: Partial<ComfyAutoBindOptions>;
   capabilities?: Partial<ComfyServerCapabilities> | null;
@@ -1670,6 +1764,7 @@ export function injectUiControlsIntoComfyGraph(options: {
     model: options.model.trim(),
     denoise,
     init_image: options.uploadedInitFilename || '',
+    mask_image: options.uploadedMaskFilename || '',
     ref_image_2: extraFiles[0] || '',
     ref_image_3: extraFiles[1] || '',
     ref_image_4: extraFiles[2] || '',
@@ -1704,10 +1799,19 @@ export function injectUiControlsIntoComfyGraph(options: {
       analysis.loadImageNodes.forEach((ref, idx) => {
         const node = hydrated[ref.nodeId];
         if (node?.inputs && 'image' in node.inputs) {
-          node.inputs.image =
-            extraFiles.length > 0 && analysis.loadImageNodes.length > 1
-              ? imageSequence[idx] || options.uploadedInitFilename
-              : options.uploadedInitFilename;
+          if (ref.classType === 'LoadImageMask' && options.uploadedMaskFilename) {
+            node.inputs.image = options.uploadedMaskFilename;
+          } else if (
+            options.uploadedMaskFilename &&
+            /mask/i.test(ref.title || '')
+          ) {
+            node.inputs.image = options.uploadedMaskFilename;
+          } else {
+            node.inputs.image =
+              extraFiles.length > 0 && analysis.loadImageNodes.length > 1
+                ? imageSequence[idx] || options.uploadedInitFilename
+                : options.uploadedInitFilename;
+          }
         }
       });
 

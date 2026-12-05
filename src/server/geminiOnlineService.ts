@@ -24,6 +24,12 @@ import {
   MAX_EXTRA_REFERENCE_IMAGES,
   ONLINE_GEMINI_IMAGE_MODELS,
 } from '../utils/localImageGenConfig';
+import {
+  buildInpaintPromptInstruction,
+  buildOutpaintPromptInstruction,
+  type Img2ImgEditSubMode,
+  type OutpaintPadding,
+} from '../utils/inpaintOutpaintLogic';
 import { normalizeIncomingDataUrl } from './gemmaChatService';
 
 export class GeminiOnlineError extends Error {
@@ -366,14 +372,20 @@ export async function captionSingleImageWithGeminiOnline(params: {
 
 export function buildGeminiImageGenerationParts(params: {
   mode: 'txt2img' | 'img2img';
+  img2imgSubMode?: Img2ImgEditSubMode;
   effectivePrompt: string;
   initImageDataUrl?: string;
+  maskDataUrl?: string;
+  inpaintInvertMask?: boolean;
+  outpaintPadding?: Partial<OutpaintPadding>;
   extraReferences?: Array<{ label?: string; dataUrl: string }>;
 }): GeminiContentPart[] {
   const parts: GeminiContentPart[] = [];
   const cleanExtra = (params.extraReferences || [])
     .filter((ref) => ref && typeof ref.dataUrl === 'string' && ref.dataUrl.trim())
     .slice(0, MAX_EXTRA_REFERENCE_IMAGES);
+
+  let finalPrompt = params.effectivePrompt;
 
   if (params.mode === 'img2img') {
     if (!params.initImageDataUrl) {
@@ -387,7 +399,47 @@ export function buildGeminiImageGenerationParts(params: {
       throw new GeminiOnlineError('Invalid reference image format.', 400);
     }
 
-    if (cleanExtra.length > 0) {
+    const maskPart = params.maskDataUrl ? parseDataUrlToInlinePart(params.maskDataUrl) : null;
+
+    if (maskPart) {
+      const isOutpaint = params.img2imgSubMode === 'outpaint';
+      parts.push({
+        text: isOutpaint
+          ? 'Image 1 (Expanded Outpaint Canvas with original photo inside the center region):'
+          : 'Image 1 (Primary Subject / Base Photo):',
+      });
+      parts.push(initPart);
+      parts.push({
+        text: isOutpaint
+          ? 'Image 2 (Binary Outpaint Mask — WHITE borders mark regions to extend/generate; BLACK area is original content to preserve unchanged):'
+          : 'Image 2 (Binary Inpaint Mask — WHITE marks pixels to edit/replace; BLACK marks pixels to preserve strictly unchanged):',
+      });
+      parts.push(maskPart);
+
+      cleanExtra.forEach((ref, idx) => {
+        const inlinePart = parseDataUrlToInlinePart(ref.dataUrl);
+        if (!inlinePart) {
+          throw new GeminiOnlineError(
+            `Invalid format on additional reference Image ${idx + 3}.`,
+            400
+          );
+        }
+        const roleLabel = (ref.label || '').trim() || `Reference ${idx + 3}`;
+        parts.push({ text: `Image ${idx + 3} (${roleLabel} Reference):` });
+        parts.push(inlinePart);
+      });
+
+      finalPrompt = isOutpaint
+        ? buildOutpaintPromptInstruction({
+            userPrompt: params.effectivePrompt,
+            padding: params.outpaintPadding,
+          })
+        : buildInpaintPromptInstruction({
+            userPrompt: params.effectivePrompt,
+            invertMask: params.inpaintInvertMask,
+            extraRefCount: cleanExtra.length,
+          });
+    } else if (cleanExtra.length > 0) {
       parts.push({ text: 'Image 1 (Primary Subject / Base Photo):' });
       parts.push(initPart);
       cleanExtra.forEach((ref, idx) => {
@@ -416,19 +468,23 @@ export function buildGeminiImageGenerationParts(params: {
     });
   }
 
-  parts.push({ text: params.effectivePrompt });
+  parts.push({ text: finalPrompt });
   return parts;
 }
 
 export async function generateImagesWithGeminiOnline(params: {
   model?: string;
   mode: 'txt2img' | 'img2img';
+  img2imgSubMode?: Img2ImgEditSubMode;
   prompt: string;
   negativePrompt?: string;
   aspectRatio?: GeminiAspectRatio;
   imageSize?: GeminiImageSize;
   batchCount?: number;
   initImageDataUrl?: string;
+  maskDataUrl?: string;
+  inpaintInvertMask?: boolean;
+  outpaintPadding?: Partial<OutpaintPadding>;
   extraReferences?: Array<{ label?: string; dataUrl: string }>;
 }): Promise<{
   images: Array<{ dataUrl: string; text?: string }>;
@@ -465,8 +521,12 @@ export async function generateImagesWithGeminiOnline(params: {
 
   const parts = buildGeminiImageGenerationParts({
     mode: params.mode,
+    img2imgSubMode: params.img2imgSubMode,
     effectivePrompt,
     initImageDataUrl: params.initImageDataUrl,
+    maskDataUrl: params.maskDataUrl,
+    inpaintInvertMask: params.inpaintInvertMask,
+    outpaintPadding: params.outpaintPadding,
     extraReferences: params.extraReferences,
   });
 

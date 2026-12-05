@@ -1,0 +1,369 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  MarqueeModifier,
+  SelectionRect,
+  applyExplorerClickSelection,
+  applyMarqueeSelection,
+  applySelectAllMatching,
+  computeAutoScrollDelta,
+  hasExceededDragThreshold,
+  normalizeDragBox,
+  rectsIntersect,
+  resolveMarqueeModifier,
+} from '../utils/marqueeSelectionLogic';
+
+interface UseExplorerSelectionOptions {
+  orderedVisibleIds: readonly string[];
+  selectedIds: Set<string>;
+  setSelectedIds: React.Dispatch<React.SetStateAction<Set<string>>>;
+  containerRef: React.RefObject<HTMLElement | null>;
+  isActive?: boolean;
+  clearOnEmptyClick?: boolean;
+}
+
+interface ActiveMarqueeSession {
+  startDocX: number;
+  startDocY: number;
+  currentClientX: number;
+  currentClientY: number;
+  startedDragging: boolean;
+  baselineIds: Set<string>;
+  modifier: MarqueeModifier;
+  targetWasInteractiveOrCard: boolean;
+}
+
+export function useExplorerSelection({
+  orderedVisibleIds,
+  selectedIds,
+  setSelectedIds,
+  containerRef,
+  isActive = true,
+  clearOnEmptyClick = true,
+}: UseExplorerSelectionOptions) {
+  const anchorIdRef = useRef<string | null>(null);
+  const suppressNextClickRef = useRef<boolean>(false);
+  const selectedIdsRef = useRef<Set<string>>(selectedIds);
+  const visibleIdsRef = useRef<readonly string[]>(orderedVisibleIds);
+  const sessionRef = useRef<ActiveMarqueeSession | null>(null);
+  const rafScrollRef = useRef<number | null>(null);
+
+  const [dragBox, setDragBox] = useState<SelectionRect | null>(null);
+  const [activeModifier, setActiveModifier] = useState<MarqueeModifier>('replace');
+  const [isDraggingMarquee, setIsDraggingMarquee] = useState<boolean>(false);
+
+  useEffect(() => {
+    selectedIdsRef.current = selectedIds;
+  }, [selectedIds]);
+
+  useEffect(() => {
+    visibleIdsRef.current = orderedVisibleIds;
+  }, [orderedVisibleIds]);
+
+  // Keep anchor valid if items get cleared or source changes
+  useEffect(() => {
+    if (anchorIdRef.current && !orderedVisibleIds.includes(anchorIdRef.current)) {
+      anchorIdRef.current = null;
+    }
+  }, [orderedVisibleIds]);
+
+  const stopAutoScroll = useCallback(() => {
+    if (rafScrollRef.current !== null) {
+      cancelAnimationFrame(rafScrollRef.current);
+      rafScrollRef.current = null;
+    }
+  }, []);
+
+  const evaluateMarqueeAtPointer = useCallback(
+    (clientX: number, clientY: number) => {
+      const session = sessionRef.current;
+      const container = containerRef.current;
+      if (!session || !container) return;
+
+      session.currentClientX = clientX;
+      session.currentClientY = clientY;
+
+      const curDocX = clientX + window.scrollX;
+      const curDocY = clientY + window.scrollY;
+      const dx = curDocX - session.startDocX;
+      const dy = curDocY - session.startDocY;
+
+      if (!session.startedDragging) {
+        if (!hasExceededDragThreshold(dx, dy, 6)) return;
+        session.startedDragging = true;
+        suppressNextClickRef.current = true;
+        setIsDraggingMarquee(true);
+        window.getSelection()?.removeAllRanges();
+      }
+
+      const docRect = normalizeDragBox(
+        session.startDocX,
+        session.startDocY,
+        curDocX,
+        curDocY
+      );
+      const viewportRect = normalizeDragBox(
+        docRect.left - window.scrollX,
+        docRect.top - window.scrollY,
+        docRect.right - window.scrollX,
+        docRect.bottom - window.scrollY
+      );
+
+      // Hit-test all selectable cards inside this gallery container
+      const hitIds: string[] = [];
+      const cardNodes = container.querySelectorAll<HTMLElement>('[data-selectable-id]');
+      cardNodes.forEach((node) => {
+        const id = node.getAttribute('data-selectable-id');
+        if (!id) return;
+        const r = node.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return;
+        if (
+          rectsIntersect(viewportRect, {
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+            width: r.width,
+            height: r.height,
+          })
+        ) {
+          hitIds.push(id);
+        }
+      });
+
+      const nextSelected = applyMarqueeSelection(
+        session.baselineIds,
+        hitIds,
+        session.modifier
+      );
+      setSelectedIds(nextSelected);
+
+      // Clamp rendered rectangle smoothly to viewport bounds
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const vh = document.documentElement.clientHeight || window.innerHeight;
+      const clampedLeft = Math.max(0, viewportRect.left);
+      const clampedTop = Math.max(0, viewportRect.top);
+      const clampedRight = Math.min(vw, viewportRect.right);
+      const clampedBottom = Math.min(vh, viewportRect.bottom);
+      setDragBox({
+        left: clampedLeft,
+        top: clampedTop,
+        right: clampedRight,
+        bottom: clampedBottom,
+        width: Math.max(0, clampedRight - clampedLeft),
+        height: Math.max(0, clampedBottom - clampedTop),
+      });
+    },
+    [containerRef, setSelectedIds]
+  );
+
+  const finishMarqueeSession = useCallback(
+    (cancelled = false) => {
+      stopAutoScroll();
+      const session = sessionRef.current;
+      sessionRef.current = null;
+      setDragBox(null);
+      setIsDraggingMarquee(false);
+
+      if (!session) return;
+
+      if (cancelled) {
+        setSelectedIds(new Set(session.baselineIds));
+        suppressNextClickRef.current = false;
+        return;
+      }
+
+      if (session.startedDragging) {
+        // Defer reset so synthetic click event emitted immediately after mouseup gets captured
+        window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 80);
+      } else if (
+        clearOnEmptyClick &&
+        !session.targetWasInteractiveOrCard &&
+        session.modifier === 'replace' &&
+        selectedIdsRef.current.size > 0
+      ) {
+        setSelectedIds(new Set());
+        anchorIdRef.current = null;
+      }
+    },
+    [clearOnEmptyClick, setSelectedIds, stopAutoScroll]
+  );
+
+  const handleContainerMouseDown = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      if (e.button !== 0 || !isActive) return;
+      const container = containerRef.current;
+      if (!container) return;
+
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+
+      // Never start marquee drag on action buttons, checkboxes, links, or form controls,
+      // except thumbnail wrappers explicitly opted in via data-marquee-surface="true".
+      const interactive = target.closest(
+        'button, a, input, select, textarea, label, [role="menu"], [role="menuitem"], [data-no-marquee="true"]'
+      );
+      if (interactive && interactive.getAttribute('data-marquee-surface') !== 'true') {
+        return;
+      }
+
+      const insideCard = Boolean(target.closest('[data-selectable-id]'));
+      const modifier = resolveMarqueeModifier({
+        shiftKey: e.shiftKey,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+      });
+
+      sessionRef.current = {
+        startDocX: e.clientX + window.scrollX,
+        startDocY: e.clientY + window.scrollY,
+        currentClientX: e.clientX,
+        currentClientY: e.clientY,
+        startedDragging: false,
+        baselineIds: new Set(selectedIdsRef.current),
+        modifier,
+        targetWasInteractiveOrCard: insideCard,
+      };
+      setActiveModifier(modifier);
+
+      const startAutoScrollTick = () => {
+        const s = sessionRef.current;
+        if (!s) return;
+        if (s.startedDragging) {
+          const deltaY = computeAutoScrollDelta(s.currentClientY, window.innerHeight);
+          if (deltaY !== 0) {
+            window.scrollBy(0, deltaY);
+            evaluateMarqueeAtPointer(s.currentClientX, s.currentClientY);
+          }
+        }
+        rafScrollRef.current = requestAnimationFrame(startAutoScrollTick);
+      };
+
+      const onWindowMouseMove = (moveEvent: MouseEvent) => {
+        if (!sessionRef.current) return;
+        const nextModifier = resolveMarqueeModifier({
+          shiftKey: moveEvent.shiftKey,
+          ctrlKey: moveEvent.ctrlKey,
+          metaKey: moveEvent.metaKey,
+        });
+        if (nextModifier !== sessionRef.current.modifier) {
+          sessionRef.current.modifier = nextModifier;
+          setActiveModifier(nextModifier);
+        }
+        evaluateMarqueeAtPointer(moveEvent.clientX, moveEvent.clientY);
+        if (sessionRef.current.startedDragging && rafScrollRef.current === null) {
+          rafScrollRef.current = requestAnimationFrame(startAutoScrollTick);
+        }
+      };
+
+      const onWindowMouseUp = () => {
+        cleanupListeners();
+        finishMarqueeSession(false);
+      };
+
+      const onWindowBlur = () => {
+        cleanupListeners();
+        finishMarqueeSession(true);
+      };
+
+      const cleanupListeners = () => {
+        window.removeEventListener('mousemove', onWindowMouseMove);
+        window.removeEventListener('mouseup', onWindowMouseUp);
+        window.removeEventListener('blur', onWindowBlur);
+      };
+
+      window.addEventListener('mousemove', onWindowMouseMove);
+      window.addEventListener('mouseup', onWindowMouseUp);
+      window.addEventListener('blur', onWindowBlur);
+    },
+    [containerRef, evaluateMarqueeAtPointer, finishMarqueeSession, isActive]
+  );
+
+  const handleContainerClickCapture = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    if (suppressNextClickRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressNextClickRef.current = false;
+    }
+  }, []);
+
+  const handleExplorerItemClick = useCallback(
+    (
+      clickedId: string,
+      e: Pick<MouseEvent | React.MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>
+    ) => {
+      const result = applyExplorerClickSelection({
+        orderedVisibleIds: visibleIdsRef.current,
+        currentSelectedIds: selectedIdsRef.current,
+        clickedId,
+        anchorId: anchorIdRef.current,
+        shiftKey: Boolean(e.shiftKey),
+        ctrlOrMetaKey: Boolean(e.ctrlKey || e.metaKey),
+      });
+      anchorIdRef.current = result.nextAnchorId;
+      setSelectedIds(result.nextSelectedIds);
+    },
+    [setSelectedIds]
+  );
+
+  // File Explorer keyboard shortcuts: Ctrl/Cmd+A (select matching), Ctrl+Shift+A (add matching), Escape (clear)
+  useEffect(() => {
+    if (!isActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const container = containerRef.current;
+      if (!container || container.offsetParent === null) return;
+
+      // Never intercept when typing in inputs or when a modal/dialog is open
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isEditable) return;
+
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) {
+        return;
+      }
+
+      const keyLower = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && keyLower === 'a') {
+        const visibleIds = visibleIdsRef.current;
+        if (visibleIds.length === 0) return;
+        e.preventDefault();
+        setSelectedIds((prev) =>
+          applySelectAllMatching(prev, visibleIds, e.shiftKey ? 'add' : 'replace')
+        );
+        anchorIdRef.current = visibleIds[0] ?? null;
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (sessionRef.current?.startedDragging) {
+          e.preventDefault();
+          finishMarqueeSession(true);
+        } else if (selectedIdsRef.current.size > 0) {
+          e.preventDefault();
+          setSelectedIds(new Set());
+          anchorIdRef.current = null;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [containerRef, finishMarqueeSession, isActive, setSelectedIds]);
+
+  return {
+    dragBox,
+    activeModifier,
+    isDraggingMarquee,
+    handleContainerMouseDown,
+    handleContainerClickCapture,
+    handleExplorerItemClick,
+  };
+}

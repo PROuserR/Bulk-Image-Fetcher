@@ -24,7 +24,7 @@ interface FolderGalleryCardProps {
   isSelected: boolean;
   faceScan?: FaceScanResult;
   onOpenLightbox: (id: string) => void;
-  onToggleSelect: (id: string) => void;
+  onToggleSelect: (id: string, e?: React.MouseEvent) => void;
   onToggleStar: (id: string) => void;
 }
 
@@ -57,7 +57,16 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
           ease: [0.16, 1, 0.3, 1],
         }}
         whileHover={{ y: -2 }}
-        className={`${isMasonry ? 'break-inside-avoid ' : ''}group fv-surface rounded-xl overflow-hidden transition-colors duration-150 ${
+        data-selectable-id={item.id}
+        data-selected={isSelected ? 'true' : 'false'}
+        onClick={(e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            onToggleSelect(item.id, e);
+          }
+        }}
+        className={`${isMasonry ? 'break-inside-avoid ' : ''}group fv-surface rounded-xl overflow-hidden transition-colors duration-150 select-none ${
           isSelected
             ? 'border-blue-600 ring-2 ring-blue-600/25'
             : 'hover:border-zinc-300 dark:hover:border-white/[0.16]'
@@ -69,7 +78,16 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
         >
           <button
             type="button"
-            onClick={() => onOpenLightbox(item.id)}
+            data-marquee-surface="true"
+            onClick={(e) => {
+              if (e.ctrlKey || e.metaKey || e.shiftKey) {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleSelect(item.id, e);
+                return;
+              }
+              onOpenLightbox(item.id);
+            }}
             aria-label={`Open ${item.filename} in viewer`}
             className="w-full h-full block cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
@@ -77,6 +95,7 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
             <img
               src={displaySrc}
               alt={item.filename}
+              draggable={false}
               referrerPolicy="no-referrer"
               loading={cardIndex < 12 ? 'eager' : 'lazy'}
               decoding="async"
@@ -113,7 +132,7 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onToggleSelect(item.id);
+              onToggleSelect(item.id, e);
             }}
             aria-label={`Select ${item.filename}`}
             aria-pressed={isSelected}

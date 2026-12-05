@@ -68,6 +68,8 @@ import {
 import type { ArchiveDownloadProgress } from '../utils/archiveDownloader';
 import { FullImageLinksModal } from './FullImageLinksModal';
 import { FilterChipsRow, BooleanFilterKey, FaceScanStatusSummary } from './FilterStackBar';
+import { useExplorerSelection } from '../hooks/useExplorerSelection';
+import { MarqueeSelectionBox } from './MarqueeSelectionBox';
 
 interface GalleryViewProps {
   images: ScrapedImage[];
@@ -115,6 +117,7 @@ interface GalleryCardProps {
   previewInfo?: PreviewStateInfo;
   faceScan?: FaceScanResult;
   onToggleSelect: (id: string, e: React.MouseEvent) => void;
+  onCardClick: (img: ScrapedImage, e: React.MouseEvent) => void;
   onSelectImage: (img: ScrapedImage) => void;
   onPreviewUpdate: (id: string, info: PreviewStateInfo) => void;
 }
@@ -128,6 +131,7 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
   previewInfo,
   faceScan,
   onToggleSelect,
+  onCardClick,
   onSelectImage,
   onPreviewUpdate,
 }) => {
@@ -198,8 +202,10 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
         ease: [0.16, 1, 0.3, 1],
       }}
       whileHover={{ y: -2 }}
-      onClick={() => onSelectImage(img)}
-      className={`group fv-surface border rounded-xl overflow-hidden transition-colors duration-150 flex flex-col cursor-pointer ${
+      data-selectable-id={img.id}
+      data-selected={isSelected ? 'true' : 'false'}
+      onClick={(e) => onCardClick(img, e)}
+      className={`group fv-surface border rounded-xl overflow-hidden transition-colors duration-150 flex flex-col cursor-pointer select-none ${
         isSelected
           ? 'border-blue-600 ring-2 ring-blue-600/20 shadow-sm'
           : 'border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-400 dark:hover:border-white/20'
@@ -221,6 +227,7 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
             data-full-url={img.fullUrl}
             src={activeSrc}
             alt={img.altText}
+            draggable={false}
             loading={cardIndex < 12 ? 'eager' : 'lazy'}
             decoding="async"
             fetchPriority={cardIndex < 8 ? 'high' : 'auto'}
@@ -479,6 +486,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   const [openMenu, setOpenMenu] = useState<'select' | 'studio' | null>(null);
   const selectMenuRef = useRef<HTMLDivElement>(null);
   const studioMenuRef = useRef<HTMLDivElement>(null);
+  const gridContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setCanPickFolder('showDirectoryPicker' in window && window.self === window.top);
@@ -653,50 +661,6 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   const isAllMastersSelected =
     filteredMasters.length > 0 && filteredMasters.every((img) => selectedIds.has(img.id));
 
-  const toggleSelect = useCallback((id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  }, []);
-
-  const handleSelectFullMasters = () => {
-    const next = new Set(selectedIds);
-    if (isAllMastersSelected) {
-      filteredMasters.forEach((img) => next.delete(img.id));
-    } else {
-      filteredMasters.forEach((img) => next.add(img.id));
-    }
-    setSelectedIds(next);
-  };
-
-  const handleSelectAll = () => {
-    if (selectedInViewCount === filteredImages.length && filteredImages.length > 0) {
-      const next = new Set(selectedIds);
-      filteredImages.forEach((img) => next.delete(img.id));
-      setSelectedIds(next);
-    } else {
-      const next = new Set(selectedIds);
-      filteredImages.forEach((img) => next.add(img.id));
-      setSelectedIds(next);
-    }
-  };
-
-  const handleInvertSelection = () => {
-    const next = new Set(selectedIds);
-    filteredImages.forEach((img) => {
-      if (next.has(img.id)) next.delete(img.id);
-      else next.add(img.id);
-    });
-    setSelectedIds(next);
-  };
-
   const handleBatchDownload = () => {
     const selected = images.filter((img) => selectedIds.has(img.id));
     if (selected.length > 0) {
@@ -757,6 +721,78 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
       if (allChecked) next.delete(item.id);
       else next.add(item.id);
     }
+    setSelectedIds(next);
+  };
+
+  const orderedVisibleIds = useMemo(() => {
+    if (groupedGallerySections) {
+      return groupedGallerySections.flatMap((section) => section.items.map((it) => it.id));
+    }
+    return filteredImages.map((img) => img.id);
+  }, [groupedGallerySections, filteredImages]);
+
+  const {
+    dragBox,
+    activeModifier,
+    isDraggingMarquee,
+    handleContainerMouseDown,
+    handleContainerClickCapture,
+    handleExplorerItemClick,
+  } = useExplorerSelection({
+    orderedVisibleIds,
+    selectedIds,
+    setSelectedIds,
+    containerRef: gridContainerRef,
+  });
+
+  const toggleSelect = useCallback(
+    (id: string, e: React.MouseEvent) => {
+      e.stopPropagation();
+      handleExplorerItemClick(id, e);
+    },
+    [handleExplorerItemClick]
+  );
+
+  const handleCardClick = useCallback(
+    (img: ScrapedImage, e: React.MouseEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        e.preventDefault();
+        handleExplorerItemClick(img.id, e);
+        return;
+      }
+      onSelectImage(img);
+    },
+    [handleExplorerItemClick, onSelectImage]
+  );
+
+  const handleSelectFullMasters = () => {
+    const next = new Set(selectedIds);
+    if (isAllMastersSelected) {
+      filteredMasters.forEach((img) => next.delete(img.id));
+    } else {
+      filteredMasters.forEach((img) => next.add(img.id));
+    }
+    setSelectedIds(next);
+  };
+
+  const handleSelectAll = () => {
+    if (selectedInViewCount === filteredImages.length && filteredImages.length > 0) {
+      const next = new Set(selectedIds);
+      filteredImages.forEach((img) => next.delete(img.id));
+      setSelectedIds(next);
+    } else {
+      const next = new Set(selectedIds);
+      filteredImages.forEach((img) => next.add(img.id));
+      setSelectedIds(next);
+    }
+  };
+
+  const handleInvertSelection = () => {
+    const next = new Set(selectedIds);
+    filteredImages.forEach((img) => {
+      if (next.has(img.id)) next.delete(img.id);
+      else next.add(img.id);
+    });
     setSelectedIds(next);
   };
 
@@ -1116,11 +1152,20 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     <span>Clear Selection</span>
                   </button>
                 )}
+
+                <div className="mt-1 pt-1.5 px-3 pb-1 border-t border-zinc-100 dark:border-white/[0.06] text-[10px] font-mono text-zinc-500 dark:text-zinc-400 space-y-0.5">
+                  <div>Drag box · Marquee select</div>
+                  <div>Shift+Click · Range · Ctrl+Click · Toggle</div>
+                  <div>Ctrl+A · Select matching · Esc · Clear</div>
+                </div>
               </div>
             )}
           </div>
 
-          <span className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 pl-2 border-l border-zinc-200 dark:border-zinc-800 flex items-center gap-1">
+          <span
+            title="File Explorer shortcuts: Drag box to select · Shift+Click for range · Ctrl+Click to toggle · Ctrl+A to select matching · Esc to clear"
+            className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 pl-2 border-l border-zinc-200 dark:border-zinc-800 flex items-center gap-1"
+          >
             <span className="font-semibold text-zinc-900 dark:text-white">{selectedIds.size}</span>
             <span>selected</span>
             {selectedMastersCount > 0 && (
@@ -1128,6 +1173,9 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                 · {selectedMastersCount} master{selectedMastersCount !== 1 ? 's' : ''}
               </span>
             )}
+            <span className="hidden 2xl:inline text-[11px] text-zinc-400 dark:text-zinc-500 ml-1.5">
+              · Drag box · Shift/Ctrl · Ctrl+A
+            </span>
           </span>
         </div>
 
@@ -1370,114 +1418,130 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
       </section>
 
       {/* Contact-Sheet Grid (Grouped by Child Gallery or Flat) */}
-      {filteredImages.length === 0 ? (
-        <div className="text-center py-16 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-8">
-          <ImageIcon className="w-10 h-10 mx-auto text-zinc-400 mb-3" />
-          <h3 className="text-base font-semibold text-[#111113] dark:text-[#F4F4F6]">
-            No images match your stacked filters
-          </h3>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-            {activeFilterCount} filter{activeFilterCount !== 1 ? 's' : ''} active. Remove one or reset the filter stack.
-          </p>
-          {activeFilterCount > 0 && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Filter Stack</span>
-            </button>
-          )}
-        </div>
-      ) : groupedGallerySections ? (
-        <div className="space-y-8">
-          {groupedGallerySections.map((section, sIdx) => {
-            const allGroupSelected = section.items.every((i) => selectedIds.has(i.id));
-            return (
-              <section key={section.id} className="space-y-3.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#E2E2DF] dark:border-white/[0.08]">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono text-xs tabular-nums text-zinc-400 shrink-0">
-                        {String(sIdx + 1).padStart(2, '0')}.
-                      </span>
-                      <h3 className="font-display text-base sm:text-lg font-bold text-[#111113] dark:text-[#F4F4F6] truncate">
-                        {section.title}
-                      </h3>
-                      <span className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 shrink-0">
-                        · {section.items.length} photos
-                      </span>
+      <div
+        ref={gridContainerRef}
+        data-testid="gallery-marquee-zone"
+        onMouseDown={handleContainerMouseDown}
+        onClickCapture={handleContainerClickCapture}
+        className={`p-2 -m-2 rounded-2xl ${isDraggingMarquee ? 'select-none' : ''}`}
+      >
+        {filteredImages.length === 0 ? (
+          <div className="text-center py-16 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-8">
+            <ImageIcon className="w-10 h-10 mx-auto text-zinc-400 mb-3" />
+            <h3 className="text-base font-semibold text-[#111113] dark:text-[#F4F4F6]">
+              No images match your stacked filters
+            </h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+              {activeFilterCount} filter{activeFilterCount !== 1 ? 's' : ''} active. Remove one or reset the filter stack.
+            </p>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Filter Stack</span>
+              </button>
+            )}
+          </div>
+        ) : groupedGallerySections ? (
+          <div className="space-y-8">
+            {groupedGallerySections.map((section, sIdx) => {
+              const allGroupSelected = section.items.every((i) => selectedIds.has(i.id));
+              return (
+                <section key={section.id} className="space-y-3.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#E2E2DF] dark:border-white/[0.08]">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-xs tabular-nums text-zinc-400 shrink-0">
+                          {String(sIdx + 1).padStart(2, '0')}.
+                        </span>
+                        <h3 className="font-display text-base sm:text-lg font-bold text-[#111113] dark:text-[#F4F4F6] truncate">
+                          {section.title}
+                        </h3>
+                        <span className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 shrink-0">
+                          · {section.items.length} photos
+                        </span>
+                      </div>
+                      <a
+                        href={section.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 truncate max-w-md mt-0.5"
+                      >
+                        <span className="truncate">{section.url}</span>
+                        <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                      </a>
                     </div>
-                    <a
-                      href={section.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 truncate max-w-md mt-0.5"
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSelectGalleryGroup(section.items)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 rounded-lg text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer tabular-nums"
                     >
-                      <span className="truncate">{section.url}</span>
-                      <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                    </a>
+                      {allGroupSelected ? (
+                        <CheckSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      ) : (
+                        <Square className="w-3.5 h-3.5 text-zinc-400" />
+                      )}
+                      <span>
+                        {allGroupSelected
+                          ? `Deselect Gallery (${section.items.length})`
+                          : `Select Gallery (${section.items.length})`}
+                      </span>
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleToggleSelectGalleryGroup(section.items)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500 rounded-lg text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer tabular-nums"
-                  >
-                    {allGroupSelected ? (
-                      <CheckSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    ) : (
-                      <Square className="w-3.5 h-3.5 text-zinc-400" />
-                    )}
-                    <span>
-                      {allGroupSelected
-                        ? `Deselect Gallery (${section.items.length})`
-                        : `Select Gallery (${section.items.length})`}
-                    </span>
-                  </button>
-                </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+                    {section.items.map((img, itemIdx) => (
+                      <GalleryCard
+                        key={img.id}
+                        img={img}
+                        cardIndex={sIdx === 0 ? itemIdx : 12 + itemIdx}
+                        sourceUrl={img.galleryUrl || sourceUrl}
+                        aspectMode={aspectMode}
+                        isSelected={selectedIds.has(img.id)}
+                        previewInfo={previewMap[img.id]}
+                        faceScan={faceScanMap?.[img.id]}
+                        onToggleSelect={toggleSelect}
+                        onCardClick={handleCardClick}
+                        onSelectImage={onSelectImage}
+                        onPreviewUpdate={handlePreviewUpdate}
+                      />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+            {filteredImages.map((img, idx) => (
+              <GalleryCard
+                key={img.id}
+                img={img}
+                cardIndex={idx}
+                sourceUrl={img.galleryUrl || sourceUrl}
+                aspectMode={aspectMode}
+                isSelected={selectedIds.has(img.id)}
+                previewInfo={previewMap[img.id]}
+                faceScan={faceScanMap?.[img.id]}
+                onToggleSelect={toggleSelect}
+                onCardClick={handleCardClick}
+                onSelectImage={onSelectImage}
+                onPreviewUpdate={handlePreviewUpdate}
+              />
+            ))}
+          </div>
+        )}
+      </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
-                  {section.items.map((img, itemIdx) => (
-                    <GalleryCard
-                      key={img.id}
-                      img={img}
-                      cardIndex={sIdx === 0 ? itemIdx : 12 + itemIdx}
-                      sourceUrl={img.galleryUrl || sourceUrl}
-                      aspectMode={aspectMode}
-                      isSelected={selectedIds.has(img.id)}
-                      previewInfo={previewMap[img.id]}
-                      faceScan={faceScanMap?.[img.id]}
-                      onToggleSelect={toggleSelect}
-                      onSelectImage={onSelectImage}
-                      onPreviewUpdate={handlePreviewUpdate}
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
-          {filteredImages.map((img, idx) => (
-            <GalleryCard
-              key={img.id}
-              img={img}
-              cardIndex={idx}
-              sourceUrl={img.galleryUrl || sourceUrl}
-              aspectMode={aspectMode}
-              isSelected={selectedIds.has(img.id)}
-              previewInfo={previewMap[img.id]}
-              faceScan={faceScanMap?.[img.id]}
-              onToggleSelect={toggleSelect}
-              onSelectImage={onSelectImage}
-              onPreviewUpdate={handlePreviewUpdate}
-            />
-          ))}
-        </div>
-      )}
+      <MarqueeSelectionBox
+        box={dragBox}
+        selectedCount={selectedIds.size}
+        modifier={activeModifier}
+      />
 
       {hasMorePosts && onLoadMorePosts && (
         <div className="flex justify-center pt-2">
