@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   UNIFIED_EDITOR_TOOLS,
+  WORKSPACE_TABS,
+  SIDEBAR_PARTITION_GROUPS,
+  WORKSPACE_SIDEBAR_GROUP_BY_TAB,
   resolveWorkspaceTabFromUrlParam,
   isMarkupEditorTool,
   mapUnifiedToolToEditorMode,
@@ -91,4 +94,27 @@ test('mergeEditorPhotoQueues deduplicates by fullUrl + filename without mutating
     merged.map((m) => m.filename),
     ['one.jpg', 'two.jpg']
   );
+});
+
+test('SIDEBAR_PARTITION_GROUPS partitions every studio into Web Scrapper, Gallery, Tools, and Documentation', () => {
+  assert.deepEqual([...SIDEBAR_PARTITION_GROUPS], [
+    'Web Scrapper',
+    'Gallery',
+    'Tools',
+    'Documentation',
+  ]);
+  for (const tab of WORKSPACE_TABS) {
+    assert.ok(SIDEBAR_PARTITION_GROUPS.includes(WORKSPACE_SIDEBAR_GROUP_BY_TAB[tab]));
+  }
+  for (const group of SIDEBAR_PARTITION_GROUPS) {
+    const count = WORKSPACE_TABS.filter((t) => WORKSPACE_SIDEBAR_GROUP_BY_TAB[t] === group).length;
+    assert.ok(count >= 1, `Expected partition ${group} to contain at least 1 studio`);
+  }
+  assert.equal(WORKSPACE_SIDEBAR_GROUP_BY_TAB.scraper, 'Web Scrapper');
+  assert.equal(WORKSPACE_SIDEBAR_GROUP_BY_TAB.gallery, 'Gallery');
+  assert.equal(WORKSPACE_SIDEBAR_GROUP_BY_TAB.editor, 'Tools');
+  assert.equal(WORKSPACE_SIDEBAR_GROUP_BY_TAB.gif, 'Tools');
+  assert.equal(WORKSPACE_SIDEBAR_GROUP_BY_TAB.classifier, 'Tools');
+  assert.equal(WORKSPACE_SIDEBAR_GROUP_BY_TAB.generate, 'Tools');
+  assert.equal(WORKSPACE_SIDEBAR_GROUP_BY_TAB.docs, 'Documentation');
 });

@@ -82,3 +82,46 @@ test('convertImageBufferWithSharp converts PNG across WebP, AVIF, JPEG matte, TI
   assert.equal(icoRes.buffer[6], 64);
   assert.equal(icoRes.buffer[7], 64);
 });
+
+test('parseConvertOptions and convertImageBufferWithSharp preserve original resolution or resize to custom dimensions', async () => {
+  const originalOpts = parseConvertOptions({
+    format: 'png',
+    resolutionMode: 'original',
+    customWidth: 640,
+    customHeight: 480,
+  });
+  assert.equal(originalOpts.resolutionMode, 'original');
+  assert.equal(originalOpts.customWidth, 640);
+  assert.equal(originalOpts.customHeight, 480);
+
+  const input = await makeSamplePng(40, 20, 1);
+
+  const keptOriginal = await convertImageBufferWithSharp(input, {
+    targetFormat: 'png',
+    resolutionMode: 'original',
+    scalePercent: 50,
+    customWidth: 100,
+    customHeight: 100,
+  });
+  assert.equal(keptOriginal.width, 40);
+  assert.equal(keptOriginal.height, 20);
+  assert.equal(keptOriginal.sourceWidth, 40);
+  assert.equal(keptOriginal.sourceHeight, 20);
+
+  const customSized = await convertImageBufferWithSharp(input, {
+    targetFormat: 'webp',
+    resolutionMode: 'custom',
+    customWidth: 64,
+    customHeight: 48,
+  });
+  assert.equal(customSized.width, 64);
+  assert.equal(customSized.height, 48);
+
+  const singleAxis = await convertImageBufferWithSharp(input, {
+    targetFormat: 'png',
+    resolutionMode: 'custom',
+    customWidth: 80,
+  });
+  assert.equal(singleAxis.width, 80);
+  assert.equal(singleAxis.height, 40);
+});

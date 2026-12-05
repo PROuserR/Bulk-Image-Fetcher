@@ -23,10 +23,12 @@ import {
   parseA1111Samplers,
   parseComfyModels,
   parseOpenAiImageModels,
+  resolveImageGenTargetDimensions,
   resolveImageGenTransport,
   sanitizeCustomEndpointPath,
   sanitizeImageGenSettings,
   saveImageGenSettings,
+  selectGeminiTierForDimensions,
   validateImageGenEndpointUrl,
 } from './localImageGenConfig';
 
@@ -488,5 +490,79 @@ test('IMAGE_GEN_BACKEND_PRESETS excludes removed python-builtin backend and lega
   });
   assert.equal(sanitizedLegacy.backend, 'a1111');
   assert.equal(sanitizedLegacy.baseUrl, DEFAULT_A1111_BASE_URL);
+});
+
+test('resolveImageGenTargetDimensions preserves original pixels or switches cleanly to custom dimensions', () => {
+  // Original Img2Img preserves exact 1920x1080 and flags exact normalization
+  const orig = resolveImageGenTargetDimensions({
+    mode: 'img2img',
+    img2imgInputMode: 'single',
+    img2imgSubMode: 'standard',
+    resolutionMode: 'original',
+    sourceNaturalSize: { width: 1920, height: 1080 },
+    customWidth: 1024,
+    customHeight: 1024,
+  });
+  assert.deepEqual(orig, {
+    width: 1920,
+    height: 1080,
+    targetPixelWidth: 1920,
+    targetPixelHeight: 1080,
+    preserveExactResolution: true,
+  });
+
+  // Odd non-divisible-by-8 original dimensions align safely for diffusion while keeping exact targetPixel dims
+  const oddOrig = resolveImageGenTargetDimensions({
+    mode: 'img2img',
+    img2imgInputMode: 'single',
+    img2imgSubMode: 'inpaint',
+    resolutionMode: 'original',
+    sourceNaturalSize: { width: 1001, height: 751 },
+    customWidth: 1024,
+    customHeight: 1024,
+  });
+  assert.equal(oddOrig.width % 8, 0);
+  assert.equal(oddOrig.height % 8, 0);
+  assert.equal(oddOrig.targetPixelWidth, 1001);
+  assert.equal(oddOrig.targetPixelHeight, 751);
+  assert.equal(oddOrig.preserveExactResolution, true);
+
+  // Custom mode overrides original dimensions
+  const custom = resolveImageGenTargetDimensions({
+    mode: 'img2img',
+    img2imgInputMode: 'single',
+    img2imgSubMode: 'standard',
+    resolutionMode: 'custom',
+    sourceNaturalSize: { width: 1920, height: 1080 },
+    customWidth: 768,
+    customHeight: 1152,
+    enforceCustomExactPixels: true,
+  });
+  assert.deepEqual(custom, {
+    width: 768,
+    height: 1152,
+    targetPixelWidth: 768,
+    targetPixelHeight: 1152,
+    preserveExactResolution: true,
+  });
+
+  // Outpaint always uses expanded frame geometry
+  const outpaint = resolveImageGenTargetDimensions({
+    mode: 'img2img',
+    img2imgInputMode: 'single',
+    img2imgSubMode: 'outpaint',
+    resolutionMode: 'original',
+    sourceNaturalSize: { width: 896, height: 1200 },
+    outpaintTargetSize: { width: 2136, height: 1200 },
+    customWidth: 1024,
+    customHeight: 1024,
+  });
+  assert.equal(outpaint.targetPixelWidth, 2136);
+  assert.equal(outpaint.targetPixelHeight, 1200);
+
+  // Gemini tier auto-selection covers original/custom long edge cleanly
+  assert.equal(selectGeminiTierForDimensions(896, 1200, '1K'), '1K');
+  assert.equal(selectGeminiTierForDimensions(1920, 1080, '1K'), '2K');
+  assert.equal(selectGeminiTierForDimensions(3840, 2160, '1K'), '4K');
 });
 

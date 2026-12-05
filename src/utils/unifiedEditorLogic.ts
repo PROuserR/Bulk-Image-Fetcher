@@ -18,6 +18,25 @@ export const WORKSPACE_TABS = [
 
 export type WorkspaceTabId = (typeof WORKSPACE_TABS)[number];
 
+export const SIDEBAR_PARTITION_GROUPS = [
+  'Web Scrapper',
+  'Gallery',
+  'Tools',
+  'Documentation',
+] as const;
+
+export type SidebarPartitionGroup = (typeof SIDEBAR_PARTITION_GROUPS)[number];
+
+export const WORKSPACE_SIDEBAR_GROUP_BY_TAB: Record<WorkspaceTabId, SidebarPartitionGroup> = {
+  scraper: 'Web Scrapper',
+  gallery: 'Gallery',
+  editor: 'Tools',
+  gif: 'Tools',
+  classifier: 'Tools',
+  generate: 'Tools',
+  docs: 'Documentation',
+};
+
 export type UnifiedEditorTool =
   | 'rotate'
   | 'paint'

@@ -71,6 +71,9 @@ export async function POST(req: NextRequest) {
         'matteColor',
         'icoSize',
         'scalePercent',
+        'resolutionMode',
+        'customWidth',
+        'customHeight',
         'responseType',
         'suffix',
       ]) {

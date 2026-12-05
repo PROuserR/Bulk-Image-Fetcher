@@ -28,6 +28,7 @@ import {
   resolveConcreteSeed,
   resolveImageGenTransport,
   sanitizeCustomEndpointPath,
+  selectGeminiTierForDimensions,
   stripDataUrlPrefix,
   validateImageGenEndpointUrl,
 } from './localImageGenConfig';
@@ -391,6 +392,58 @@ async function ensureDisplayableDataUrl(urlOrDataUrl: string): Promise<string> {
   return urlOrDataUrl;
 }
 
+async function normalizeDataUrlToExactResolution(
+  dataUrl: string,
+  targetWidth: number,
+  targetHeight: number
+): Promise<string> {
+  if (
+    typeof document === 'undefined' ||
+    !dataUrl ||
+    targetWidth <= 0 ||
+    targetHeight <= 0
+  ) {
+    return dataUrl;
+  }
+  const safeW = Math.min(4096, Math.max(64, Math.round(targetWidth)));
+  const safeH = Math.min(4096, Math.max(64, Math.round(targetHeight)));
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.crossOrigin = 'anonymous';
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image decode failed'));
+      el.src = dataUrl;
+    });
+    const srcW = Math.max(1, img.naturalWidth || img.width || 1);
+    const srcH = Math.max(1, img.naturalHeight || img.height || 1);
+    if (srcW === safeW && srcH === safeH) {
+      return dataUrl;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = safeW;
+    canvas.height = safeH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    // Center-cover draw avoids squishing aspect ratios when upstream returns a nearby aspect tier
+    const scale = Math.max(safeW / srcW, safeH / srcH);
+    const drawW = srcW * scale;
+    const drawH = srcH * scale;
+    const dx = (safeW - drawW) / 2;
+    const dy = (safeH - drawH) / 2;
+    ctx.drawImage(img, dx, dy, drawW, drawH);
+
+    return canvas.toDataURL('image/png');
+  } catch {
+    return dataUrl;
+  }
+}
+
 function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -506,9 +559,20 @@ export async function generateImagesWithLocalBackend(
   // ---------------- Online Gemini Cloud Image Generation ----------------
   if (settings.backend === 'gemini') {
     const modelName = settings.model || ONLINE_GEMINI_IMAGE_MODELS[0].id;
+    const exactW =
+      params.preserveExactResolution && params.targetPixelWidth
+        ? Math.min(4096, Math.max(64, Math.round(params.targetPixelWidth)))
+        : clampDimension(params.width);
+    const exactH =
+      params.preserveExactResolution && params.targetPixelHeight
+        ? Math.min(4096, Math.max(64, Math.round(params.targetPixelHeight)))
+        : clampDimension(params.height);
     const aspectRatio =
-      params.aspectRatio || mapDimensionsToGeminiAspectRatio(params.width, params.height);
-    const imageSize = params.imageSize || settings.geminiImageSize || '1K';
+      params.aspectRatio || mapDimensionsToGeminiAspectRatio(exactW, exactH);
+    const baseImageSize = params.imageSize || settings.geminiImageSize || '1K';
+    const imageSize = params.preserveExactResolution
+      ? selectGeminiTierForDimensions(exactW, exactH, baseImageSize)
+      : baseImageSize;
     const isImg2Img = params.mode === 'img2img' && Boolean(params.initImageDataUrl);
     const cleanExtraRefs =
       isImg2Img && params.extraReferences?.length
@@ -540,8 +604,8 @@ export async function generateImagesWithLocalBackend(
         img2imgSubMode: isImg2Img ? params.img2imgSubMode : undefined,
         prompt: promptTrimmed,
         negativePrompt: params.negativePrompt,
-        width: clampDimension(params.width),
-        height: clampDimension(params.height),
+        width: clampDimension(exactW),
+        height: clampDimension(exactH),
         aspectRatio,
         imageSize,
         batchCount: params.batchCount,
@@ -562,21 +626,27 @@ export async function generateImagesWithLocalBackend(
     const rawImages: Array<{ dataUrl?: string }> = Array.isArray(data?.images)
       ? data.images
       : [];
-    const dataUrls = rawImages
+    const rawDataUrls = rawImages
       .map((img) => (typeof img?.dataUrl === 'string' ? img.dataUrl : ''))
       .filter(Boolean);
 
-    if (dataUrls.length === 0) {
+    if (rawDataUrls.length === 0) {
       throw new Error('Online Gemini completed without returning any images.');
     }
 
+    const finalDataUrls = params.preserveExactResolution
+      ? await Promise.all(
+          rawDataUrls.map((url) => normalizeDataUrlToExactResolution(url, exactW, exactH))
+        )
+      : rawDataUrls;
+
     callbacks.onProgress?.(1);
     const elapsed = Math.max(1, Date.now() - startedAt);
-    return dataUrls.map((dataUrl, idx) => ({
+    return finalDataUrls.map((dataUrl, idx) => ({
       id: `gen-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
       dataUrl,
-      width: clampDimension(params.width),
-      height: clampDimension(params.height),
+      width: exactW,
+      height: exactH,
       seed: concreteSeed + idx,
       prompt: promptTrimmed,
       negativePrompt: params.negativePrompt,
@@ -614,18 +684,34 @@ export async function generateImagesWithLocalBackend(
     seed: concreteSeed,
   };
 
+  const outputPixelW =
+    effectiveParams.preserveExactResolution && effectiveParams.targetPixelWidth
+      ? Math.min(4096, Math.max(64, Math.round(effectiveParams.targetPixelWidth)))
+      : effectiveParams.width;
+  const outputPixelH =
+    effectiveParams.preserveExactResolution && effectiveParams.targetPixelHeight
+      ? Math.min(4096, Math.max(64, Math.round(effectiveParams.targetPixelHeight)))
+      : effectiveParams.height;
+
   const makeArtifacts = async (
     rawUrls: string[],
     resolvedSeed?: number
   ): Promise<GeneratedImageArtifact[]> => {
-    const dataUrls = await Promise.all(rawUrls.map((u) => ensureDisplayableDataUrl(u)));
+    const rawDataUrls = await Promise.all(rawUrls.map((u) => ensureDisplayableDataUrl(u)));
+    const dataUrls = effectiveParams.preserveExactResolution
+      ? await Promise.all(
+          rawDataUrls.map((url) =>
+            normalizeDataUrlToExactResolution(url, outputPixelW, outputPixelH)
+          )
+        )
+      : rawDataUrls;
     const elapsed = Math.max(1, Date.now() - startedAt);
     const seedVal = resolvedSeed ?? concreteSeed;
     return dataUrls.map((dataUrl, idx) => ({
       id: `gen-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
       dataUrl,
-      width: effectiveParams.width,
-      height: effectiveParams.height,
+      width: outputPixelW,
+      height: outputPixelH,
       seed: seedVal + idx,
       prompt: effectiveParams.prompt,
       negativePrompt: effectiveParams.negativePrompt,

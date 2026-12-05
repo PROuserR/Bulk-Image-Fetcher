@@ -16,9 +16,11 @@ import {
   ImagePlus,
   Layers,
   Loader2,
+  Lock,
   RefreshCw,
   Sparkles,
   Trash2,
+  Unlock,
   Upload,
   X,
 } from 'lucide-react';
@@ -27,9 +29,11 @@ import {
   ICO_SIZE_OPTIONS,
   IMAGE_CONVERTER_FORMATS,
   buildConvertedFilename,
+  computeConverterTargetDimensions,
   computeFormatSizeDelta,
   detectImageFormatFromFilenameOrMime,
   getConverterFormatMeta,
+  type ConverterResolutionMode,
   type ConvertibleImageFormat,
   type IcoIconSize,
 } from '../utils/imageConverterLogic';
@@ -119,7 +123,12 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
   const [lossless, setLossless] = useState<boolean>(false);
   const [matteColor, setMatteColor] = useState<string>('#FFFFFF');
   const [icoSize, setIcoSize] = useState<IcoIconSize>(256);
+  const [resolutionMode, setResolutionMode] = useState<ConverterResolutionMode>('original');
+  const [customMethod, setCustomMethod] = useState<'pixels' | 'scale'>('pixels');
   const [scalePercent, setScalePercent] = useState<number>(100);
+  const [customWidth, setCustomWidth] = useState<number>(1200);
+  const [customHeight, setCustomHeight] = useState<number>(900);
+  const [lockAspectRatio, setLockAspectRatio] = useState<boolean>(true);
   const [filenameSuffix, setFilenameSuffix] = useState<string>('');
 
   const [resultsById, setResultsById] = useState<Record<string, ConvertedImageResult>>({});
@@ -175,6 +184,10 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
     queueRef.current = mapped;
     setQueue(mapped);
     setActiveId(mapped[0]?.id ?? null);
+    if (mapped[0]) {
+      setCustomWidth(mapped[0].width);
+      setCustomHeight(mapped[0].height);
+    }
     setResultsById({});
     setErrorMsg(null);
     onClearSeededRef.current?.();
@@ -184,6 +197,36 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
     () => queue.find((it) => it.id === activeId) ?? queue[0] ?? null,
     [queue, activeId]
   );
+
+  const resolvedTargetDims = useMemo(() => {
+    const srcW = activeItem?.width || 1200;
+    const srcH = activeItem?.height || 900;
+    if (resolutionMode === 'original') {
+      return { width: srcW, height: srcH };
+    }
+    if (customMethod === 'scale') {
+      return computeConverterTargetDimensions({
+        sourceWidth: srcW,
+        sourceHeight: srcH,
+        scalePercent,
+      });
+    }
+    return computeConverterTargetDimensions({
+      sourceWidth: srcW,
+      sourceHeight: srcH,
+      resolutionMode: 'custom',
+      customWidth,
+      customHeight,
+    });
+  }, [
+    activeItem?.width,
+    activeItem?.height,
+    resolutionMode,
+    customMethod,
+    scalePercent,
+    customWidth,
+    customHeight,
+  ]);
 
   const activeResult = activeItem ? resultsById[activeItem.id] ?? null : null;
   const selectedMeta = useMemo(() => getConverterFormatMeta(targetFormat), [targetFormat]);
@@ -220,10 +263,15 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
         });
       }
 
+      const hadEmptyQueue = queueRef.current.length === 0;
       const next = [...queueRef.current, ...additions];
       queueRef.current = next;
       setQueue(next);
       setActiveId(additions[0].id);
+      if (hadEmptyQueue && additions[0]) {
+        setCustomWidth(additions[0].width);
+        setCustomHeight(additions[0].height);
+      }
       onItemsReady?.(next.map(toScrapedImage));
       onNotify?.(
         `Added ${additions.length} image${additions.length === 1 ? '' : 's'} to Format Converter.`
@@ -269,7 +317,17 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
         lossless,
         matteColor,
         icoSize,
-        scalePercent,
+        scalePercent: resolutionMode === 'custom' && customMethod === 'scale' ? scalePercent : 100,
+        resolutionMode:
+          resolutionMode === 'original'
+            ? 'original'
+            : customMethod === 'pixels'
+              ? 'custom'
+              : undefined,
+        customWidth:
+          resolutionMode === 'custom' && customMethod === 'pixels' ? customWidth : undefined,
+        customHeight:
+          resolutionMode === 'custom' && customMethod === 'pixels' ? customHeight : undefined,
         suffix: filenameSuffix,
       });
       revokableUrlsRef.current.push(converted.previewUrl);
@@ -329,7 +387,17 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
           lossless,
           matteColor,
           icoSize,
-          scalePercent,
+          scalePercent: resolutionMode === 'custom' && customMethod === 'scale' ? scalePercent : 100,
+          resolutionMode:
+            resolutionMode === 'original'
+              ? 'original'
+              : customMethod === 'pixels'
+                ? 'custom'
+                : undefined,
+          customWidth:
+            resolutionMode === 'custom' && customMethod === 'pixels' ? customWidth : undefined,
+          customHeight:
+            resolutionMode === 'custom' && customMethod === 'pixels' ? customHeight : undefined,
           suffix: filenameSuffix,
         });
         revokableUrlsRef.current.push(converted.previewUrl);
@@ -724,28 +792,203 @@ export const ImageConverterStudio: React.FC<ImageConverterStudioProps> = ({
             </div>
           )}
 
-          {/* Output Scale & Optional Suffix */}
-          <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-[#E2E2DF] dark:border-white/[0.08]">
-            <div>
-              <label
-                htmlFor="converter-scale-select"
-                className="block text-xs font-semibold text-[#111113] dark:text-[#E4E4E7] mb-1"
+          {/* Output Resolution: Original vs Custom (Pixels W×H or Scale %) */}
+          <div className="space-y-2.5 pt-2.5 border-t border-[#E2E2DF] dark:border-white/[0.08]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#111113] dark:text-[#E4E4E7]">
+                Output Resolution
+              </span>
+              <span
+                data-testid="converter-resolution-readout"
+                className="font-mono text-[11px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]"
               >
-                Resolution Scale
-              </label>
-              <select
-                id="converter-scale-select"
-                value={scalePercent}
-                onChange={(e) => setScalePercent(Number(e.target.value))}
-                className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
-              >
-                {CONVERTER_SCALE_OPTIONS.map((pct) => (
-                  <option key={pct} value={pct}>
-                    {pct === 100 ? '100% (Original)' : `${pct}% Scale`}
-                  </option>
-                ))}
-              </select>
+                {targetFormat === 'ico'
+                  ? `${icoSize} × ${icoSize} px`
+                  : activeItem
+                    ? `${resolvedTargetDims.width} × ${resolvedTargetDims.height} px`
+                    : resolutionMode === 'original'
+                      ? 'Source exact'
+                      : customMethod === 'scale'
+                        ? `${scalePercent}% scale`
+                        : `${customWidth} × ${customHeight} px`}
+              </span>
             </div>
+
+            <div
+              role="radiogroup"
+              aria-label="Converter Resolution Mode"
+              className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[#F6F6F4] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={resolutionMode === 'original'}
+                data-testid="converter-res-original"
+                onClick={() => setResolutionMode('original')}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  resolutionMode === 'original'
+                    ? 'bg-[#111113] text-white dark:bg-[#3B6CFF]'
+                    : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#111113] dark:hover:text-white'
+                }`}
+              >
+                Original{activeItem ? ` (${activeItem.width}×${activeItem.height})` : ''}
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={resolutionMode === 'custom'}
+                data-testid="converter-res-custom"
+                onClick={() => {
+                  setResolutionMode('custom');
+                  if (activeItem) {
+                    setCustomWidth(activeItem.width);
+                    setCustomHeight(activeItem.height);
+                  }
+                }}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  resolutionMode === 'custom'
+                    ? 'bg-[#111113] text-white dark:bg-[#3B6CFF]'
+                    : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#111113] dark:hover:text-white'
+                }`}
+              >
+                Custom
+              </button>
+            </div>
+
+            {resolutionMode === 'custom' && (
+              <div className="space-y-2 pt-0.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex rounded-md border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#18181D] p-0.5">
+                    <button
+                      type="button"
+                      data-testid="converter-custom-pixels-tab"
+                      onClick={() => setCustomMethod('pixels')}
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
+                        customMethod === 'pixels'
+                          ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                          : 'text-[#71717A] dark:text-[#A1A1AA]'
+                      }`}
+                    >
+                      Pixels (W × H)
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="converter-custom-scale-tab"
+                      onClick={() => setCustomMethod('scale')}
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
+                        customMethod === 'scale'
+                          ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                          : 'text-[#71717A] dark:text-[#A1A1AA]'
+                      }`}
+                    >
+                      Scale %
+                    </button>
+                  </div>
+                  {customMethod === 'pixels' && activeItem && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomWidth(activeItem.width);
+                        setCustomHeight(activeItem.height);
+                      }}
+                      className="text-[11px] font-semibold text-[#2F6BFF] dark:text-[#3B6CFF] hover:underline cursor-pointer"
+                    >
+                      Match Source
+                    </button>
+                  )}
+                </div>
+
+                {customMethod === 'pixels' ? (
+                  <div className="grid grid-cols-11 gap-1.5 items-center">
+                    <div className="col-span-5">
+                      <label htmlFor="converter-custom-width" className="sr-only">
+                        Custom Width
+                      </label>
+                      <input
+                        id="converter-custom-width"
+                        data-testid="converter-custom-width"
+                        type="number"
+                        min={1}
+                        max={8192}
+                        value={customWidth}
+                        onChange={(e) => {
+                          const nextW = Math.min(8192, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                          setCustomWidth(nextW);
+                          if (lockAspectRatio && activeItem && activeItem.width > 0) {
+                            setCustomHeight(
+                              Math.min(
+                                8192,
+                                Math.max(1, Math.round((activeItem.height * nextW) / activeItem.width))
+                              )
+                            );
+                          }
+                        }}
+                        className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+                      />
+                    </div>
+                    <div className="col-span-1 flex justify-center">
+                      <button
+                        type="button"
+                        aria-label={lockAspectRatio ? 'Unlock aspect ratio' : 'Lock aspect ratio'}
+                        title={lockAspectRatio ? 'Aspect ratio locked' : 'Aspect ratio unlocked'}
+                        onClick={() => setLockAspectRatio((prev) => !prev)}
+                        className={`p-1.5 rounded-md border cursor-pointer transition-colors ${
+                          lockAspectRatio
+                            ? 'border-[#2F6BFF]/40 bg-[#2F6BFF]/10 text-[#2F6BFF] dark:text-[#93B4FF]'
+                            : 'border-[#E2E2DF] dark:border-white/[0.08] text-[#71717A]'
+                        }`}
+                      >
+                        {lockAspectRatio ? (
+                          <Lock className="w-3.5 h-3.5" />
+                        ) : (
+                          <Unlock className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                    <div className="col-span-5">
+                      <label htmlFor="converter-custom-height" className="sr-only">
+                        Custom Height
+                      </label>
+                      <input
+                        id="converter-custom-height"
+                        data-testid="converter-custom-height"
+                        type="number"
+                        min={1}
+                        max={8192}
+                        value={customHeight}
+                        onChange={(e) => {
+                          const nextH = Math.min(8192, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                          setCustomHeight(nextH);
+                          if (lockAspectRatio && activeItem && activeItem.height > 0) {
+                            setCustomWidth(
+                              Math.min(
+                                8192,
+                                Math.max(1, Math.round((activeItem.width * nextH) / activeItem.height))
+                              )
+                            );
+                          }
+                        }}
+                        className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <select
+                    id="converter-scale-select"
+                    value={scalePercent}
+                    onChange={(e) => setScalePercent(Number(e.target.value))}
+                    className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+                  >
+                    {CONVERTER_SCALE_OPTIONS.map((pct) => (
+                      <option key={pct} value={pct}>
+                        {pct === 100 ? '100% (Source)' : `${pct}% Scale`}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+
             <div>
               <label
                 htmlFor="converter-suffix-input"

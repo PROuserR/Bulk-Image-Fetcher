@@ -281,6 +281,65 @@ export function fitSquareIconDimensions(
   };
 }
 
+export type ConverterResolutionMode = 'original' | 'custom';
+
+/**
+ * Computes exact output pixel dimensions for Format Converter across Original, Percentage Scale, and Custom WxH.
+ */
+export function computeConverterTargetDimensions(params: {
+  sourceWidth: number;
+  sourceHeight: number;
+  resolutionMode?: ConverterResolutionMode;
+  scalePercent?: number;
+  customWidth?: number;
+  customHeight?: number;
+  maxDimension?: number;
+}): { width: number; height: number } {
+  const cap = Math.max(64, Math.round(params.maxDimension ?? 8192));
+  const srcW = Math.max(1, Math.round(params.sourceWidth || 1));
+  const srcH = Math.max(1, Math.round(params.sourceHeight || 1));
+
+  let outW = srcW;
+  let outH = srcH;
+
+  if (params.resolutionMode === 'custom') {
+    const cw = Number(params.customWidth);
+    const ch = Number(params.customHeight);
+    if (Number.isFinite(cw) && cw >= 1 && Number.isFinite(ch) && ch >= 1) {
+      outW = Math.round(cw);
+      outH = Math.round(ch);
+    } else if (Number.isFinite(cw) && cw >= 1) {
+      outW = Math.round(cw);
+      outH = Math.max(1, Math.round((srcH * outW) / srcW));
+    } else if (Number.isFinite(ch) && ch >= 1) {
+      outH = Math.round(ch);
+      outW = Math.max(1, Math.round((srcW * outH) / srcH));
+    }
+  } else {
+    const hasCustomWithoutMode =
+      (Number.isFinite(Number(params.customWidth)) && Number(params.customWidth) >= 1) ||
+      (Number.isFinite(Number(params.customHeight)) && Number(params.customHeight) >= 1);
+    if (params.resolutionMode !== 'original' && hasCustomWithoutMode) {
+      const cw = Number(params.customWidth);
+      const ch = Number(params.customHeight);
+      outW = Number.isFinite(cw) && cw >= 1 ? Math.round(cw) : Math.max(1, Math.round((srcW * ch) / srcH));
+      outH = Number.isFinite(ch) && ch >= 1 ? Math.round(ch) : Math.max(1, Math.round((srcH * cw) / srcW));
+    } else if (params.resolutionMode !== 'original') {
+      const scale = Math.max(10, Math.min(100, params.scalePercent ?? 100)) / 100;
+      outW = Math.max(1, Math.round(srcW * scale));
+      outH = Math.max(1, Math.round(srcH * scale));
+    }
+  }
+
+  if (outW > cap || outH > cap) {
+    const ratio = Math.min(cap / outW, cap / outH);
+    outW = Math.max(1, Math.round(outW * ratio));
+    outH = Math.max(1, Math.round(outH * ratio));
+  }
+
+  return { width: outW, height: outH };
+}
+
 export function doesFormatUseServerEngine(
   targetFormat: ConvertibleImageFormat,
   sourceFilename?: string,

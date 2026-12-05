@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildConvertedFilename,
+  computeConverterTargetDimensions,
   computeFormatSizeDelta,
   detectImageFormatFromFilenameOrMime,
   doesFormatUseServerEngine,
@@ -123,4 +124,60 @@ test('doesFormatUseServerEngine routes AVIF/TIFF/GIF and TIFF/HEIC inputs to sha
   assert.equal(doesFormatUseServerEngine('gif', 'photo.png'), true);
   assert.equal(doesFormatUseServerEngine('png', 'raw_scan.tiff'), true);
   assert.equal(doesFormatUseServerEngine('jpeg', 'iphone.heic'), true);
+});
+
+test('computeConverterTargetDimensions handles original, scale percent, custom WxH, single-axis ratio lock, and capping', () => {
+  assert.deepEqual(
+    computeConverterTargetDimensions({
+      sourceWidth: 1920,
+      sourceHeight: 1080,
+      resolutionMode: 'original',
+      scalePercent: 50,
+      customWidth: 800,
+      customHeight: 600,
+    }),
+    { width: 1920, height: 1080 }
+  );
+
+  assert.deepEqual(
+    computeConverterTargetDimensions({
+      sourceWidth: 1920,
+      sourceHeight: 1080,
+      resolutionMode: 'custom',
+      customWidth: 1280,
+      customHeight: 720,
+    }),
+    { width: 1280, height: 720 }
+  );
+
+  assert.deepEqual(
+    computeConverterTargetDimensions({
+      sourceWidth: 1600,
+      sourceHeight: 800,
+      resolutionMode: 'custom',
+      customWidth: 800,
+    }),
+    { width: 800, height: 400 }
+  );
+
+  assert.deepEqual(
+    computeConverterTargetDimensions({
+      sourceWidth: 1600,
+      sourceHeight: 800,
+      scalePercent: 50,
+    }),
+    { width: 800, height: 400 }
+  );
+
+  assert.deepEqual(
+    computeConverterTargetDimensions({
+      sourceWidth: 1600,
+      sourceHeight: 800,
+      resolutionMode: 'custom',
+      customWidth: 10000,
+      customHeight: 5000,
+      maxDimension: 4096,
+    }),
+    { width: 4096, height: 2048 }
+  );
 });

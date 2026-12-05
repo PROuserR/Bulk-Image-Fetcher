@@ -5,11 +5,13 @@
 
 import {
   buildConvertedFilename,
+  computeConverterTargetDimensions,
   doesFormatUseServerEngine,
   encodePngToIcoBytes,
   encodeRgbaToBmpBytes,
   fitSquareIconDimensions,
   getConverterFormatMeta,
+  type ConverterResolutionMode,
   type ConvertibleImageFormat,
 } from './imageConverterLogic';
 
@@ -23,6 +25,9 @@ export interface ConvertImageOptions {
   matteColor?: string;
   icoSize?: number;
   scalePercent?: number;
+  resolutionMode?: ConverterResolutionMode;
+  customWidth?: number;
+  customHeight?: number;
   suffix?: string;
 }
 
@@ -118,6 +123,9 @@ async function convertViaServerApi(
     if (options.matteColor) formData.append('matteColor', options.matteColor);
     if (options.icoSize) formData.append('icoSize', String(options.icoSize));
     if (options.scalePercent) formData.append('scalePercent', String(options.scalePercent));
+    if (options.resolutionMode) formData.append('resolutionMode', options.resolutionMode);
+    if (options.customWidth) formData.append('customWidth', String(options.customWidth));
+    if (options.customHeight) formData.append('customHeight', String(options.customHeight));
     if (options.suffix) formData.append('suffix', options.suffix);
 
     response = await fetch('/api/convert', {
@@ -137,6 +145,9 @@ async function convertViaServerApi(
         matteColor: options.matteColor,
         icoSize: options.icoSize,
         scalePercent: options.scalePercent,
+        resolutionMode: options.resolutionMode,
+        customWidth: options.customWidth,
+        customHeight: options.customHeight,
         suffix: options.suffix,
       }),
     });
@@ -191,9 +202,16 @@ export async function convertImageAsset(
     const img = await loadImageElement(decodeUrl);
     const sourceWidth = Math.max(1, img.naturalWidth || img.width || 1);
     const sourceHeight = Math.max(1, img.naturalHeight || img.height || 1);
-    const scale = Math.max(10, Math.min(100, options.scalePercent ?? 100)) / 100;
-    const targetW = Math.max(1, Math.round(sourceWidth * scale));
-    const targetH = Math.max(1, Math.round(sourceHeight * scale));
+    const resolvedDims = computeConverterTargetDimensions({
+      sourceWidth,
+      sourceHeight,
+      resolutionMode: options.resolutionMode,
+      scalePercent: options.scalePercent,
+      customWidth: options.customWidth,
+      customHeight: options.customHeight,
+    });
+    const targetW = resolvedDims.width;
+    const targetH = resolvedDims.height;
     const meta = getConverterFormatMeta(options.targetFormat);
     const qualityNormalized = Math.max(0.1, Math.min(1, (options.quality || 90) / 100));
 

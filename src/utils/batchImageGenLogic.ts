@@ -136,24 +136,64 @@ export function resetAllBatchItemsToPending(current: BatchQueueItem[]): BatchQue
   }));
 }
 
+export type BatchResolutionMode = 'original' | 'match-aspect' | 'custom';
+
 export function resolveBatchItemDimensions(
   item: Pick<BatchQueueItem, 'sourceWidth' | 'sourceHeight'>,
   fallbackWidth: number,
   fallbackHeight: number,
-  matchItemAspect: boolean
-): { width: number; height: number } {
-  if (
-    matchItemAspect &&
+  resolutionModeOrMatch: BatchResolutionMode | boolean
+): {
+  width: number;
+  height: number;
+  targetPixelWidth: number;
+  targetPixelHeight: number;
+  preserveExactResolution: boolean;
+} {
+  const mode: BatchResolutionMode =
+    typeof resolutionModeOrMatch === 'boolean'
+      ? resolutionModeOrMatch
+        ? 'match-aspect'
+        : 'custom'
+      : resolutionModeOrMatch;
+
+  const hasSourceDims =
     typeof item.sourceWidth === 'number' &&
     item.sourceWidth > 0 &&
     typeof item.sourceHeight === 'number' &&
-    item.sourceHeight > 0
-  ) {
-    return computeMatchedAspectDimensions(item.sourceWidth, item.sourceHeight);
+    item.sourceHeight > 0;
+
+  if (mode === 'original' && hasSourceDims) {
+    const pxW = Math.min(4096, Math.max(64, Math.round(item.sourceWidth!)));
+    const pxH = Math.min(4096, Math.max(64, Math.round(item.sourceHeight!)));
+    return {
+      width: clampDimension(pxW),
+      height: clampDimension(pxH),
+      targetPixelWidth: pxW,
+      targetPixelHeight: pxH,
+      preserveExactResolution: true,
+    };
   }
+
+  if (mode === 'match-aspect' && hasSourceDims) {
+    const matched = computeMatchedAspectDimensions(item.sourceWidth!, item.sourceHeight!);
+    return {
+      width: matched.width,
+      height: matched.height,
+      targetPixelWidth: matched.width,
+      targetPixelHeight: matched.height,
+      preserveExactResolution: false,
+    };
+  }
+
+  const customW = Math.min(4096, Math.max(64, Math.round(fallbackWidth || 1024)));
+  const customH = Math.min(4096, Math.max(64, Math.round(fallbackHeight || 1024)));
   return {
-    width: clampDimension(fallbackWidth),
-    height: clampDimension(fallbackHeight),
+    width: clampDimension(customW),
+    height: clampDimension(customH),
+    targetPixelWidth: customW,
+    targetPixelHeight: customH,
+    preserveExactResolution: true,
   };
 }
 
@@ -163,7 +203,8 @@ export function buildBatchItemRequestParams(params: {
   negativePrompt: string;
   fallbackWidth: number;
   fallbackHeight: number;
-  matchItemAspect: boolean;
+  matchItemAspect?: boolean;
+  batchResolutionMode?: BatchResolutionMode;
   steps: number;
   cfgScale: number;
   sampler: string;
@@ -180,7 +221,8 @@ export function buildBatchItemRequestParams(params: {
     negativePrompt,
     fallbackWidth,
     fallbackHeight,
-    matchItemAspect,
+    matchItemAspect = true,
+    batchResolutionMode,
     steps,
     cfgScale,
     sampler,
@@ -196,7 +238,7 @@ export function buildBatchItemRequestParams(params: {
     item,
     fallbackWidth,
     fallbackHeight,
-    matchItemAspect
+    batchResolutionMode ?? matchItemAspect
   );
 
   const resolvedSeed = baseSeed >= 0 ? baseSeed + itemIndex : -1;
@@ -216,9 +258,12 @@ export function buildBatchItemRequestParams(params: {
     initImageDataUrl: item.sourceDataUrl,
     ...(extraReferences && extraReferences.length > 0 ? { extraReferences } : {}),
     aspectRatio: isOnlineBackend
-      ? mapDimensionsToGeminiAspectRatio(dims.width, dims.height)
+      ? mapDimensionsToGeminiAspectRatio(dims.targetPixelWidth, dims.targetPixelHeight)
       : undefined,
     imageSize: isOnlineBackend ? geminiImageSize || '1K' : undefined,
+    preserveExactResolution: dims.preserveExactResolution,
+    targetPixelWidth: dims.targetPixelWidth,
+    targetPixelHeight: dims.targetPixelHeight,
   };
 }
 

@@ -66,6 +66,7 @@ import {
   ImageGenEndpointSettings,
   ImageGenGenerationMode,
   ImageGenRequestParams,
+  ImageGenResolutionMode,
   ImageGenTransportMode,
   isOnlineImageGenBackend,
   LOCAL_IMAGE_GEN_SETTINGS_EVENT,
@@ -75,9 +76,11 @@ import {
   normalizeImageGenBaseUrl,
   ONLINE_GEMINI_IMAGE_MODELS,
   type ReferenceImageSlot,
+  resolveImageGenTargetDimensions,
   resolveImageGenTransport,
   sanitizeCustomEndpointPath,
   saveImageGenSettings,
+  selectGeminiTierForDimensions,
   STARTER_IMAGE_PROMPTS,
 } from '../utils/localImageGenConfig';
 import {
@@ -143,6 +146,7 @@ import type { ScrapedImage } from '../utils/scraperLogic';
 import {
   appendBatchQueueItems,
   type BatchQueueItem,
+  type BatchResolutionMode,
   buildBatchItemRequestParams,
   buildBatchOutputFilename,
   clearCompletedBatchItems,
@@ -309,6 +313,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [activeQuickEditId, setActiveQuickEditId] = useState<string | null>(null);
   const [width, setWidth] = useState<number>(1024);
   const [height, setHeight] = useState<number>(1024);
+  const [img2imgResolutionMode, setImg2imgResolutionMode] =
+    useState<ImageGenResolutionMode>('original');
+  const [enforceCustomExactPixels, setEnforceCustomExactPixels] = useState<boolean>(true);
   const [steps, setSteps] = useState<number>(28);
   const [cfgScale, setCfgScale] = useState<number>(7);
   const [sampler, setSampler] = useState<string>(
@@ -343,7 +350,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [stageViewMode, setStageViewMode] = useState<'editor' | 'output'>('editor');
 
   const [batchQueue, setBatchQueue] = useState<BatchQueueItem[]>([]);
-  const [batchMatchAspect, setBatchMatchAspect] = useState<boolean>(true);
+  const [batchResolutionMode, setBatchResolutionMode] =
+    useState<BatchResolutionMode>('original');
   const [isRunningBatch, setIsRunningBatch] = useState<boolean>(false);
   const [batchProgressText, setBatchProgressText] = useState<string>('');
   const [isExportingBatchZip, setIsExportingBatchZip] = useState<boolean>(false);
@@ -466,11 +474,14 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     const img = new window.Image();
     img.onload = () => {
       if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-        const matched = computeMatchedAspectDimensions(img.naturalWidth, img.naturalHeight);
+        const natW = img.naturalWidth;
+        const natH = img.naturalHeight;
+        setSourceNaturalSize({ width: natW, height: natH });
+        const matched = computeMatchedAspectDimensions(natW, natH);
         setWidth(matched.width);
         setHeight(matched.height);
-        const ratioLabel = mapDimensionsToGeminiAspectRatio(matched.width, matched.height);
-        setMatchedInputLabel(`${matched.width}×${matched.height} (${ratioLabel})`);
+        const ratioLabel = mapDimensionsToGeminiAspectRatio(natW, natH);
+        setMatchedInputLabel(`${natW}×${natH} (${ratioLabel})`);
       }
     };
     img.src = dataUrl;
@@ -552,7 +563,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
     void (async () => {
       try {
-        const dataUrl = await ensureImageDataUrlInBrowser(resolvedUrl, 1280);
+        const dataUrl = await ensureImageDataUrlInBrowser(resolvedUrl, 4096);
         if (cancelled) return;
         setInitImageDataUrl(dataUrl);
         autoMatchImageDimensions(dataUrl);
@@ -587,7 +598,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
           const rawUrl = item.fullUrl || item.thumbnailUrl || '';
           const resolvedUrl = resolveSeededPreviewUrl(rawUrl, item.galleryUrl);
           if (!resolvedUrl) return null;
-          const dataUrl = await ensureImageDataUrlInBrowser(resolvedUrl, 1280);
+          const dataUrl = await ensureImageDataUrlInBrowser(resolvedUrl, 4096);
           const dims = await measureDataUrlDimensions(dataUrl);
           return {
             filename: item.filename || `image-${index + 1}.png`,
@@ -771,6 +782,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   };
 
   const handleSelectAspectPreset = (presetWidth: number, presetHeight: number) => {
+    if (mode === 'img2img') {
+      setImg2imgResolutionMode('custom');
+    }
     setWidth(presetWidth);
     setHeight(presetHeight);
   };
@@ -1221,10 +1235,20 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     const isSingleOutpaint =
       mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'outpaint';
 
-    const effectiveWidth =
-      isSingleOutpaint && outpaintGeo ? clampDimension(outpaintGeo.targetWidth) : clampDimension(width);
-    const effectiveHeight =
-      isSingleOutpaint && outpaintGeo ? clampDimension(outpaintGeo.targetHeight) : clampDimension(height);
+    const resolvedDims = resolveImageGenTargetDimensions({
+      mode,
+      img2imgInputMode,
+      img2imgSubMode,
+      resolutionMode: img2imgResolutionMode,
+      sourceNaturalSize,
+      outpaintTargetSize:
+        isSingleOutpaint && outpaintGeo
+          ? { width: outpaintGeo.targetWidth, height: outpaintGeo.targetHeight }
+          : null,
+      customWidth: width,
+      customHeight: height,
+      enforceCustomExactPixels,
+    });
     const effectiveInitUrl = isSingleOutpaint
       ? outpaintCompositeDataUrl
       : mode === 'img2img'
@@ -1241,8 +1265,11 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       img2imgSubMode: mode === 'img2img' && img2imgInputMode === 'single' ? img2imgSubMode : 'standard',
       prompt: effectivePrompt,
       negativePrompt: effectiveNegative,
-      width: effectiveWidth,
-      height: effectiveHeight,
+      width: resolvedDims.width,
+      height: resolvedDims.height,
+      preserveExactResolution: resolvedDims.preserveExactResolution,
+      targetPixelWidth: resolvedDims.targetPixelWidth,
+      targetPixelHeight: resolvedDims.targetPixelHeight,
       steps,
       cfgScale,
       sampler,
@@ -1270,9 +1297,18 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       extraReferences:
         mode === 'img2img' && extraReferences.length > 0 ? extraReferences : undefined,
       aspectRatio: isOnlineBackend
-        ? mapDimensionsToGeminiAspectRatio(effectiveWidth, effectiveHeight)
+        ? mapDimensionsToGeminiAspectRatio(
+            resolvedDims.targetPixelWidth,
+            resolvedDims.targetPixelHeight
+          )
         : undefined,
-      imageSize: isOnlineBackend ? settings.geminiImageSize || '1K' : undefined,
+      imageSize: isOnlineBackend
+        ? selectGeminiTierForDimensions(
+            resolvedDims.targetPixelWidth,
+            resolvedDims.targetPixelHeight,
+            settings.geminiImageSize || '1K'
+          )
+        : undefined,
     };
 
     try {
@@ -1369,7 +1405,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             negativePrompt: effectiveNegative,
             fallbackWidth: width,
             fallbackHeight: height,
-            matchItemAspect: batchMatchAspect,
+            batchResolutionMode,
             steps,
             cfgScale,
             sampler,
@@ -3042,27 +3078,52 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     </div>
                   </div>
 
-                  {/* Per-image Aspect Ratio Lock Option */}
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <label
-                      htmlFor="batch-match-aspect"
-                      className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300 font-medium cursor-pointer select-none"
-                    >
-                      <input
-                        id="batch-match-aspect"
-                        type="checkbox"
-                        checked={batchMatchAspect}
-                        onChange={(e) => setBatchMatchAspect(e.target.checked)}
-                        className="rounded accent-blue-600 cursor-pointer"
-                      />
-                      <span>Match each image&apos;s aspect ratio</span>
-                    </label>
-                    {batchQueue.length > 0 && (
-                      <span className="font-mono text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                        {batchSummary.done}/{batchSummary.total} done
-                        {batchSummary.error > 0 ? ` · ${batchSummary.error} failed` : ''}
+                  {/* Batch Output Resolution Policy */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-zinc-600 dark:text-zinc-300 font-semibold">
+                        Batch Resolution
                       </span>
-                    )}
+                      {batchQueue.length > 0 && (
+                        <span className="font-mono text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                          {batchSummary.done}/{batchSummary.total} done
+                          {batchSummary.error > 0 ? ` · ${batchSummary.error} failed` : ''}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      role="radiogroup"
+                      aria-label="Batch Resolution Mode"
+                      className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
+                    >
+                      {(
+                        [
+                          { id: 'original', label: 'Original', hint: 'Keep each file exact pixels' },
+                          { id: 'match-aspect', label: 'Match ~1K', hint: 'Match aspect around 1K px' },
+                          { id: 'custom', label: 'Custom W×H', hint: 'Use Output Resolution below' },
+                        ] as Array<{ id: BatchResolutionMode; label: string; hint: string }>
+                      ).map((opt) => {
+                        const isSelected = batchResolutionMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            data-testid={`batch-res-${opt.id}`}
+                            title={opt.hint}
+                            onClick={() => setBatchResolutionMode(opt.id)}
+                            className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#111113] text-white dark:bg-blue-600'
+                                : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {!isOnlineBackend &&
@@ -3938,88 +3999,206 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             />
           </div>
 
-          {/* Aspect Ratio Presets & Dimensions */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#111113] dark:text-zinc-200">
-                {isOnlineBackend ? 'Aspect Ratio' : 'Canvas Resolution'}
-              </span>
-              <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-                {isOnlineBackend
-                  ? mapDimensionsToGeminiAspectRatio(width, height)
-                  : `${width} × ${height}`}
-              </span>
-            </div>
+          {/* Output Resolution: Original vs Custom + Aspect Presets + Exact WxH */}
+          {(() => {
+            const isSingleImg2Img = mode === 'img2img' && img2imgInputMode === 'single';
+            const isOutpaintStage = isSingleImg2Img && img2imgSubMode === 'outpaint';
+            const showOriginalVsCustomToggle = isSingleImg2Img && !isOutpaintStage;
+            const usingOriginalResolution =
+              (showOriginalVsCustomToggle && img2imgResolutionMode === 'original') ||
+              (mode === 'img2img' &&
+                img2imgInputMode === 'batch' &&
+                batchResolutionMode === 'original');
+            const previewW = isOutpaintStage && outpaintGeo
+              ? outpaintGeo.targetWidth
+              : usingOriginalResolution
+                ? sourceNaturalSize.width
+                : width;
+            const previewH = isOutpaintStage && outpaintGeo
+              ? outpaintGeo.targetHeight
+              : usingOriginalResolution
+                ? sourceNaturalSize.height
+                : height;
+            const showCustomDimensions =
+              !isOutpaintStage &&
+              (!showOriginalVsCustomToggle || img2imgResolutionMode === 'custom');
 
-            <div className="grid grid-cols-3 gap-1.5">
-              {IMAGE_GEN_ASPECT_PRESETS.filter(
-                (preset) => !isOnlineBackend || preset.id !== '512'
-              ).map((preset) => {
-                const isSelected = isOnlineBackend
-                  ? mapDimensionsToGeminiAspectRatio(width, height) === preset.id
-                  : width === preset.width && height === preset.height;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleSelectAspectPreset(preset.width, preset.height)}
-                    className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                      isSelected
-                        ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300 font-semibold'
-                        : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                    }`}
+            return (
+              <div className="space-y-2" data-testid="img-gen-resolution-section">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#111113] dark:text-zinc-200">
+                    {isOutpaintStage ? 'Outpaint Resolution' : 'Output Resolution'}
+                  </span>
+                  <span
+                    data-testid="img-gen-resolution-readout"
+                    className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400"
                   >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
+                    {previewW} × {previewH} px
+                    {isOnlineBackend
+                      ? ` · ${mapDimensionsToGeminiAspectRatio(previewW, previewH)}`
+                      : ''}
+                  </span>
+                </div>
 
-            {!isOnlineBackend && (
-              <div className="grid grid-cols-11 gap-2 items-center pt-1">
-                <div className="col-span-5">
-                  <label htmlFor="img-gen-width" className="sr-only">
-                    Width
-                  </label>
-                  <input
-                    id="img-gen-width"
-                    type="number"
-                    min={64}
-                    max={4096}
-                    step={64}
-                    value={width}
-                    onChange={(e) => setWidth(Number(e.target.value) || 1024)}
-                    className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
-                <div className="col-span-1 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={handleSwapDimensions}
-                    aria-label="Swap width and height"
-                    className="p-1 text-slate-400 hover:text-[#111113] dark:hover:text-white cursor-pointer"
+                {showOriginalVsCustomToggle && (
+                  <div
+                    role="radiogroup"
+                    aria-label="Output Resolution Mode"
+                    className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]"
                   >
-                    <ArrowRightLeft className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <div className="col-span-5">
-                  <label htmlFor="img-gen-height" className="sr-only">
-                    Height
-                  </label>
-                  <input
-                    id="img-gen-height"
-                    type="number"
-                    min={64}
-                    max={4096}
-                    step={64}
-                    value={height}
-                    onChange={(e) => setHeight(Number(e.target.value) || 1024)}
-                    className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={img2imgResolutionMode === 'original'}
+                      data-testid="img-gen-res-original"
+                      onClick={() => setImg2imgResolutionMode('original')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                        img2imgResolutionMode === 'original'
+                          ? 'bg-[#111113] text-white dark:bg-blue-600'
+                          : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                      }`}
+                    >
+                      Original{initImageDataUrl ? ` (${sourceNaturalSize.width}×${sourceNaturalSize.height})` : ''}
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={img2imgResolutionMode === 'custom'}
+                      data-testid="img-gen-res-custom"
+                      onClick={() => {
+                        setImg2imgResolutionMode('custom');
+                        if (initImageDataUrl && width === 1024 && height === 1024) {
+                          setWidth(sourceNaturalSize.width);
+                          setHeight(sourceNaturalSize.height);
+                        }
+                      }}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                        img2imgResolutionMode === 'custom'
+                          ? 'bg-[#111113] text-white dark:bg-blue-600'
+                          : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                      }`}
+                    >
+                      Custom W × H
+                    </button>
+                  </div>
+                )}
+
+                {isOutpaintStage ? (
+                  <p className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+                    Canvas output follows your expanded Outpaint edges ({previewW} × {previewH} px).
+                  </p>
+                ) : showOriginalVsCustomToggle && img2imgResolutionMode === 'original' ? (
+                  <div
+                    data-testid="img-gen-original-res-note"
+                    className="px-2.5 py-2 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-[11px] text-zinc-600 dark:text-zinc-300 leading-snug"
+                  >
+                    {initImageDataUrl
+                      ? `Keeping exact source image pixels (${sourceNaturalSize.width} × ${sourceNaturalSize.height} px).`
+                      : 'Keeps the uploaded image’s exact pixel resolution once loaded.'}
+                  </div>
+                ) : null}
+
+                {showCustomDimensions && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {IMAGE_GEN_ASPECT_PRESETS.filter(
+                        (preset) => !isOnlineBackend || preset.id !== '512'
+                      ).map((preset) => {
+                        const isSelected = width === preset.width && height === preset.height;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => handleSelectAspectPreset(preset.width, preset.height)}
+                            className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                              isSelected
+                                ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300 font-semibold'
+                                : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-11 gap-2 items-center">
+                      <div className="col-span-5">
+                        <label htmlFor="img-gen-width" className="sr-only">
+                          Width
+                        </label>
+                        <input
+                          id="img-gen-width"
+                          data-testid="img-gen-width-input"
+                          type="number"
+                          min={64}
+                          max={4096}
+                          step={8}
+                          value={width}
+                          onChange={(e) =>
+                            setWidth(Math.min(4096, Math.max(64, Number(e.target.value) || 1024)))
+                          }
+                          className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                      </div>
+                      <div className="col-span-1 flex justify-center">
+                        <button
+                          type="button"
+                          onClick={handleSwapDimensions}
+                          aria-label="Swap width and height"
+                          className="p-1 text-slate-400 hover:text-[#111113] dark:hover:text-white cursor-pointer"
+                        >
+                          <ArrowRightLeft className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="col-span-5">
+                        <label htmlFor="img-gen-height" className="sr-only">
+                          Height
+                        </label>
+                        <input
+                          id="img-gen-height"
+                          data-testid="img-gen-height-input"
+                          type="number"
+                          min={64}
+                          max={4096}
+                          step={8}
+                          value={height}
+                          onChange={(e) =>
+                            setHeight(Math.min(4096, Math.max(64, Number(e.target.value) || 1024)))
+                          }
+                          className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <label className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={enforceCustomExactPixels}
+                          onChange={(e) => setEnforceCustomExactPixels(e.target.checked)}
+                          className="rounded accent-blue-600 cursor-pointer"
+                        />
+                        <span>Deliver exact pixel size</span>
+                      </label>
+                      {mode === 'img2img' && initImageDataUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWidth(sourceNaturalSize.width);
+                            setHeight(sourceNaturalSize.height);
+                          }}
+                          className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          Use source ({sourceNaturalSize.width}×{sourceNaturalSize.height})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
 
           {/* Sampling Parameters Grid */}
           <div className="grid grid-cols-2 gap-3 pt-1">

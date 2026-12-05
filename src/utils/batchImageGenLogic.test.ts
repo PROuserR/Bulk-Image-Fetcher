@@ -165,6 +165,55 @@ test('buildBatchItemRequestParams matches per-image dimensions and increments de
   assert.equal(withMultiRef.extraReferences?.[0].label, 'Outfit');
   assert.equal(withMultiRef.extraReferences?.[1].label, 'Shoes');
   assert.equal(withMultiRef.initImageDataUrl, portraitItem.sourceDataUrl);
+
+  // Original mode preserves exact source dimensions instead of scaling to ~1024/1280
+  const hiResItem: BatchQueueItem = {
+    id: 'b-hires',
+    filename: 'hd_shot.jpg',
+    sourceDataUrl: 'data:image/png;base64,HD',
+    sourceWidth: 1920,
+    sourceHeight: 1080,
+    status: 'pending',
+  };
+  const originalMode = buildBatchItemRequestParams({
+    item: hiResItem,
+    prompt: 'Remove watermark',
+    negativePrompt: '',
+    fallbackWidth: 1024,
+    fallbackHeight: 1024,
+    batchResolutionMode: 'original',
+    steps: 28,
+    cfgScale: 5,
+    sampler: 'euler',
+    baseSeed: 10,
+    itemIndex: 0,
+    denoisingStrength: 0.6,
+    isOnlineBackend: false,
+  });
+  assert.equal(originalMode.width, 1920);
+  assert.equal(originalMode.height, 1080);
+  assert.equal(originalMode.preserveExactResolution, true);
+  assert.equal(originalMode.targetPixelWidth, 1920);
+  assert.equal(originalMode.targetPixelHeight, 1080);
+
+  const customMode = buildBatchItemRequestParams({
+    item: hiResItem,
+    prompt: 'Remove watermark',
+    negativePrompt: '',
+    fallbackWidth: 768,
+    fallbackHeight: 1152,
+    batchResolutionMode: 'custom',
+    steps: 28,
+    cfgScale: 5,
+    sampler: 'euler',
+    baseSeed: 10,
+    itemIndex: 0,
+    denoisingStrength: 0.6,
+    isOnlineBackend: false,
+  });
+  assert.equal(customMode.width, 768);
+  assert.equal(customMode.height, 1152);
+  assert.equal(customMode.preserveExactResolution, true);
 });
 
 test('buildBatchOutputFilename produces ordered clean filenames', () => {

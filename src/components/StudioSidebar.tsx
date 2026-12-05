@@ -19,6 +19,11 @@ import {
 } from 'lucide-react';
 import { WorkspaceTabId } from './Header';
 import { FrameVaultLogo } from './FrameVaultLogo';
+import {
+  SIDEBAR_PARTITION_GROUPS,
+  SidebarPartitionGroup,
+  WORKSPACE_SIDEBAR_GROUP_BY_TAB,
+} from '../utils/unifiedEditorLogic';
 
 /** Navigation descriptor for each studio rail entry and Cmd/Ctrl+K command item. */
 export interface StudioNavEntry {
@@ -26,19 +31,19 @@ export interface StudioNavEntry {
   label: string;
   compactLabel: string;
   subtitle: string;
-  group: 'Capture & Ingestion' | 'Media Processing' | 'AI Tools' | 'Environment';
+  group: SidebarPartitionGroup;
   shortcut: string;
   icon: React.FC<{ className?: string }>;
 }
 
-/** Canonical ordered studio rail items across Capture, Media Processing, AI Tools, and Environment. */
+/** Canonical ordered studio rail items partitioned across Web Scrapper, Gallery, Tools, and Documentation. */
 export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
   {
     id: 'scraper',
     label: 'Capture Studio',
     compactLabel: 'Capture',
     subtitle: 'Extract, un-shrink & crawl',
-    group: 'Capture & Ingestion',
+    group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.scraper,
     shortcut: '1',
     icon: Globe,
   },
@@ -47,7 +52,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     label: 'Folder Gallery',
     compactLabel: 'Gallery',
     subtitle: 'Pick folder, zoom & sort',
-    group: 'Capture & Ingestion',
+    group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.gallery,
     shortcut: '2',
     icon: Images,
   },
@@ -56,7 +61,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     label: 'Photo Editor',
     compactLabel: 'Editor',
     subtitle: 'Crop, filters, convert & markup',
-    group: 'Media Processing',
+    group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.editor,
     shortcut: '3',
     icon: SlidersHorizontal,
   },
@@ -65,7 +70,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     label: 'GIF89a Motion',
     compactLabel: 'GIF',
     subtitle: 'Video clips, frames & loops',
-    group: 'Media Processing',
+    group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.gif,
     shortcut: '4',
     icon: Film,
   },
@@ -74,7 +79,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     label: 'Face & ID Sort',
     compactLabel: 'Classifier',
     subtitle: 'Identity clustering & sort',
-    group: 'Media Processing',
+    group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.classifier,
     shortcut: '5',
     icon: Users,
   },
@@ -83,7 +88,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     label: 'AI Image Gen',
     compactLabel: 'Generate',
     subtitle: 'Gemini AI, ComfyUI & SD WebUI',
-    group: 'AI Tools',
+    group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.generate,
     shortcut: '6',
     icon: ImagePlus,
   },
@@ -92,7 +97,7 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     label: 'Setup & Runtime',
     compactLabel: 'Setup',
     subtitle: 'REST API, OpenAPI & deploy',
-    group: 'Environment',
+    group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.docs,
     shortcut: '7',
     icon: BookOpen,
   },
@@ -105,13 +110,6 @@ interface StudioSidebarProps {
   onOpenCommandPalette: () => void;
   extractedCount: number;
 }
-
-const GROUPS: StudioNavEntry['group'][] = [
-  'Capture & Ingestion',
-  'Media Processing',
-  'AI Tools',
-  'Environment',
-];
 
 export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   activeTab,
@@ -165,18 +163,26 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
         </motion.button>
       </div>
 
-      {/* Grouped Calm Navigation Rail */}
+      {/* Partitioned Navigation Rail: Web Scrapper, Gallery, Tools, Documentation */}
       <nav
         role="tablist"
         aria-label="Primary Workspace Studios"
-        className="flex-1 overflow-y-auto px-3 py-3 space-y-5"
+        className="flex-1 overflow-y-auto px-3 py-3 space-y-3.5"
       >
-        {GROUPS.map((group) => {
+        {SIDEBAR_PARTITION_GROUPS.map((group, groupIdx) => {
           const items = STUDIO_NAV_ITEMS.filter((it) => it.group === group);
           return (
-            <div key={group} className="space-y-1">
-              <div className="px-2.5 pb-1 text-[11px] font-medium text-[#7A7A84] dark:text-[#6C6E79]">
-                {group}
+            <div
+              key={group}
+              data-testid={`sidebar-partition-${group.toLowerCase().replace(/\s+/g, '-')}`}
+              className={
+                groupIdx > 0
+                  ? 'pt-3 border-t border-[#E2E2DF]/75 dark:border-white/[0.06] space-y-1'
+                  : 'space-y-1'
+              }
+            >
+              <div className="px-2.5 pb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.04em] text-[#7A7A84] dark:text-[#787A86]">
+                <span>{group}</span>
               </div>
 
               {items.map((item) => {

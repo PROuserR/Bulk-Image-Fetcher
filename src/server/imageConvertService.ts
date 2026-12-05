@@ -5,11 +5,13 @@
 
 import sharp from 'sharp';
 import {
+  computeConverterTargetDimensions,
   encodePngToIcoBytes,
   encodeRgbaToBmpBytes,
   fitSquareIconDimensions,
   getConverterFormatMeta,
   normalizeTargetConvertFormat,
+  type ConverterResolutionMode,
   type ConvertibleImageFormat,
 } from '../utils/imageConverterLogic.ts';
 import {
@@ -24,6 +26,9 @@ export interface ServerImageConvertOptions {
   matteColor?: string;
   icoSize?: number;
   scalePercent?: number;
+  resolutionMode?: ConverterResolutionMode;
+  customWidth?: number;
+  customHeight?: number;
 }
 
 export interface ServerImageConvertResult {
@@ -60,7 +65,7 @@ export function parseConvertOptions(raw: Record<string, any>): ServerImageConver
     : 90;
 
   const lossless = raw?.lossless === true || raw?.lossless === 'true';
-  const matteColor = sanitizeHexColor(typeof raw?.matteColor === 'string' ? raw.matteColor : undefined);
+  const matteColor = sanitizeHexColor(typeof raw?.matteColor === 'string' ? raw?.matteColor : undefined);
 
   const icoNum = Number(raw?.icoSize);
   const icoSize = Number.isFinite(icoNum)
@@ -72,6 +77,23 @@ export function parseConvertOptions(raw: Record<string, any>): ServerImageConver
     ? Math.max(10, Math.min(100, Math.round(scaleNum)))
     : 100;
 
+  const resolutionMode: ConverterResolutionMode | undefined =
+    raw?.resolutionMode === 'original' || raw?.resolutionMode === 'custom'
+      ? raw.resolutionMode
+      : undefined;
+
+  const customWidthNum = Number(raw?.customWidth);
+  const customWidth =
+    Number.isFinite(customWidthNum) && customWidthNum >= 1
+      ? Math.max(1, Math.min(MAX_PROCESS_DIMENSION, Math.round(customWidthNum)))
+      : undefined;
+
+  const customHeightNum = Number(raw?.customHeight);
+  const customHeight =
+    Number.isFinite(customHeightNum) && customHeightNum >= 1
+      ? Math.max(1, Math.min(MAX_PROCESS_DIMENSION, Math.round(customHeightNum)))
+      : undefined;
+
   return {
     targetFormat: fmt,
     quality,
@@ -79,6 +101,9 @@ export function parseConvertOptions(raw: Record<string, any>): ServerImageConver
     matteColor,
     icoSize,
     scalePercent,
+    resolutionMode,
+    customWidth,
+    customHeight,
   };
 }
 
@@ -100,18 +125,17 @@ export async function convertImageBufferWithSharp(
 
   const sourceWidth = Math.max(1, metadata.width || 1);
   const sourceHeight = Math.max(1, metadata.height || 1);
-  const scale = Math.max(10, Math.min(100, options.scalePercent ?? 100)) / 100;
-  let targetW = Math.max(1, Math.round(sourceWidth * scale));
-  let targetH = Math.max(1, Math.round(sourceHeight * scale));
-
-  if (targetW > MAX_PROCESS_DIMENSION || targetH > MAX_PROCESS_DIMENSION) {
-    const capRatio = Math.min(
-      MAX_PROCESS_DIMENSION / targetW,
-      MAX_PROCESS_DIMENSION / targetH
-    );
-    targetW = Math.max(1, Math.round(targetW * capRatio));
-    targetH = Math.max(1, Math.round(targetH * capRatio));
-  }
+  const resolved = computeConverterTargetDimensions({
+    sourceWidth,
+    sourceHeight,
+    resolutionMode: options.resolutionMode,
+    scalePercent: options.scalePercent,
+    customWidth: options.customWidth,
+    customHeight: options.customHeight,
+    maxDimension: MAX_PROCESS_DIMENSION,
+  });
+  const targetW = resolved.width;
+  const targetH = resolved.height;
 
   if (targetW !== sourceWidth || targetH !== sourceHeight) {
     base = base.resize(targetW, targetH, {

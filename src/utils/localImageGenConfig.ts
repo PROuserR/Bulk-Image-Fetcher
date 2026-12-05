@@ -25,6 +25,7 @@ export type ImageGenTransportMode = 'auto' | 'browser-direct' | 'server-proxy';
 export type ImageGenGenerationMode = 'txt2img' | 'img2img';
 export type GeminiAspectRatio = '1:1' | '3:4' | '4:3' | '9:16' | '16:9';
 export type GeminiImageSize = '1K' | '2K' | '4K';
+export type ImageGenResolutionMode = 'original' | 'custom';
 
 export interface ImageGenEndpointSettings {
   backend: ImageGenBackendType;
@@ -95,6 +96,9 @@ export interface ImageGenRequestParams {
   extraReferences?: ReferenceImageSlot[];
   aspectRatio?: GeminiAspectRatio;
   imageSize?: GeminiImageSize;
+  preserveExactResolution?: boolean;
+  targetPixelWidth?: number;
+  targetPixelHeight?: number;
 }
 
 export interface GeneratedImageArtifact {
@@ -592,6 +596,94 @@ export function clampDimension(value: number, fallback = 1024): number {
   if (!Number.isFinite(value) || value < 64) return fallback;
   const clamped = Math.min(4096, Math.max(64, Math.round(value)));
   return Math.max(64, Math.round(clamped / 8) * 8);
+}
+
+export interface ResolveTargetDimensionsInput {
+  mode: ImageGenGenerationMode;
+  img2imgInputMode?: 'single' | 'batch';
+  img2imgSubMode?: 'standard' | 'inpaint' | 'outpaint';
+  resolutionMode: ImageGenResolutionMode;
+  sourceNaturalSize?: { width: number; height: number } | null;
+  outpaintTargetSize?: { width: number; height: number } | null;
+  customWidth: number;
+  customHeight: number;
+  enforceCustomExactPixels?: boolean;
+}
+
+export interface ResolvedTargetDimensions {
+  width: number;
+  height: number;
+  targetPixelWidth: number;
+  targetPixelHeight: number;
+  preserveExactResolution: boolean;
+}
+
+/**
+ * Resolves generation canvas dimensions across Img2Img Original, Outpaint, and Custom modes.
+ */
+export function resolveImageGenTargetDimensions(
+  input: ResolveTargetDimensionsInput
+): ResolvedTargetDimensions {
+  if (
+    input.mode === 'img2img' &&
+    input.img2imgInputMode === 'single' &&
+    input.img2imgSubMode === 'outpaint' &&
+    input.outpaintTargetSize &&
+    input.outpaintTargetSize.width > 0 &&
+    input.outpaintTargetSize.height > 0
+  ) {
+    const pxW = Math.min(4096, Math.max(64, Math.round(input.outpaintTargetSize.width)));
+    const pxH = Math.min(4096, Math.max(64, Math.round(input.outpaintTargetSize.height)));
+    return {
+      width: clampDimension(pxW),
+      height: clampDimension(pxH),
+      targetPixelWidth: pxW,
+      targetPixelHeight: pxH,
+      preserveExactResolution: true,
+    };
+  }
+
+  if (
+    input.mode === 'img2img' &&
+    input.resolutionMode === 'original' &&
+    input.sourceNaturalSize &&
+    input.sourceNaturalSize.width > 0 &&
+    input.sourceNaturalSize.height > 0
+  ) {
+    const pxW = Math.min(4096, Math.max(64, Math.round(input.sourceNaturalSize.width)));
+    const pxH = Math.min(4096, Math.max(64, Math.round(input.sourceNaturalSize.height)));
+    return {
+      width: clampDimension(pxW),
+      height: clampDimension(pxH),
+      targetPixelWidth: pxW,
+      targetPixelHeight: pxH,
+      preserveExactResolution: true,
+    };
+  }
+
+  const pxW = Math.min(4096, Math.max(64, Math.round(input.customWidth || 1024)));
+  const pxH = Math.min(4096, Math.max(64, Math.round(input.customHeight || 1024)));
+  return {
+    width: clampDimension(pxW),
+    height: clampDimension(pxH),
+    targetPixelWidth: pxW,
+    targetPixelHeight: pxH,
+    preserveExactResolution: Boolean(input.enforceCustomExactPixels),
+  };
+}
+
+/**
+ * Selects the minimum Gemini output resolution tier covering the target pixel dimensions.
+ */
+export function selectGeminiTierForDimensions(
+  width: number,
+  height: number,
+  fallback: GeminiImageSize = '1K'
+): GeminiImageSize {
+  const maxEdge = Math.max(Number(width) || 0, Number(height) || 0);
+  if (maxEdge > 2300) return '4K';
+  if (maxEdge > 1280) return '2K';
+  return fallback;
 }
 
 export function parseA1111Models(payload: unknown): DiscoveredImageGenModel[] {
