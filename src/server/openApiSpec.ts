@@ -19,7 +19,7 @@ export function buildOpenApiDocument(serverUrl = 'http://localhost:3000') {
       title: 'Ultimate Image Processor REST API',
       version: '1.0.0',
       description:
-        'Full-resolution web & Instagram extraction, AI human-face filtering, stateless image crop/resize/color-grading, compressed .zip archive streaming, offline human clustering, and AI Assistant endpoints.',
+        'FrameVault creative-engineering REST API: full-resolution web, Picazor & Instagram extraction, AI human-face isolation, online Gemini image synthesis/inpaint/outpaint, stateless crop/resize/color-grading, lossless & multi-format conversion (with Original or Custom resolution), and resumable .zip packaging.',
       license: {
         name: 'Apache-2.0',
       },
@@ -144,6 +144,46 @@ export function buildOpenApiDocument(serverUrl = 'http://localhost:3000') {
           },
         },
       },
+      '/api/convert': {
+        get: {
+          tags: ['Processing'],
+          summary: 'Inspect supported target image formats and conversion limits',
+          responses: {
+            '200': { description: 'Supported output image formats and upload limits.' },
+          },
+        },
+        post: {
+          tags: ['Processing'],
+          summary: 'Convert an image to PNG, JPEG, WebP, AVIF, TIFF, ICO, BMP, or GIF keeping original resolution or custom dimensions',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    imageUrl: { type: 'string', format: 'uri' },
+                    imageBase64: { type: 'string' },
+                    targetFormat: { type: 'string', enum: ['png', 'jpeg', 'webp', 'avif', 'tiff', 'ico', 'bmp', 'gif'], default: 'webp' },
+                    quality: { type: 'integer', minimum: 1, maximum: 100, default: 90 },
+                    lossless: { type: 'boolean', default: false },
+                    resolutionMode: { type: 'string', enum: ['original', 'custom'], default: 'original' },
+                    width: { type: 'integer', minimum: 1, maximum: 8192 },
+                    height: { type: 'integer', minimum: 1, maximum: 8192 },
+                    maxEdge: { type: 'integer', minimum: 1, maximum: 8192 },
+                    stripMetadata: { type: 'boolean', default: true },
+                    backgroundColor: { type: 'string', default: '#FFFFFF' },
+                    responseType: { type: 'string', enum: ['binary', 'json'], default: 'binary' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Converted binary image or JSON payload with dimensions and byte size.' },
+          },
+        },
+      },
       '/api/scrape': {
         post: {
           tags: ['Capture'],
@@ -229,6 +269,44 @@ export function buildOpenApiDocument(serverUrl = 'http://localhost:3000') {
           },
           responses: {
             '200': { description: 'Per-image face detection verdicts with confidence and subject summaries.' },
+          },
+        },
+      },
+      '/api/ai/gemini/image-gen': {
+        get: {
+          tags: ['AI Vision'],
+          summary: 'Inspect server-side Gemini image generation readiness and available model IDs',
+          responses: {
+            '200': { description: 'Configuration status and supported Gemini image generation models.' },
+          },
+        },
+        post: {
+          tags: ['AI Vision'],
+          summary: 'Generate or edit images (Txt2Img, Img2Img, Inpaint, Outpaint) via Online Gemini with Original or Custom resolution tiers',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['prompt'],
+                  properties: {
+                    model: { type: 'string' },
+                    mode: { type: 'string', enum: ['txt2img', 'img2img'], default: 'txt2img' },
+                    prompt: { type: 'string' },
+                    negativePrompt: { type: 'string' },
+                    aspectRatio: { type: 'string', enum: ['1:1', '3:4', '4:3', '9:16', '16:9'] },
+                    imageSize: { type: 'string', enum: ['1K', '2K', '4K'], default: '1K' },
+                    img2imgSubMode: { type: 'string', enum: ['inpaint', 'outpaint'] },
+                    initImageDataUrl: { type: 'string' },
+                    maskDataUrl: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Generated base64 PNG artifacts and model metadata.' },
           },
         },
       },

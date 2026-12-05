@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { motion } from 'motion/react';
 import {
   Download,
@@ -66,10 +67,14 @@ import {
   warmImageBlobCacheFromLoadedPreview,
 } from '../utils/clientImageCache';
 import type { ArchiveDownloadProgress } from '../utils/archiveDownloader';
-import { FullImageLinksModal } from './FullImageLinksModal';
 import { FilterChipsRow, BooleanFilterKey, FaceScanStatusSummary } from './FilterStackBar';
 import { useExplorerSelection } from '../hooks/useExplorerSelection';
 import { MarqueeSelectionBox } from './MarqueeSelectionBox';
+
+const FullImageLinksModal = dynamic(
+  () => import('./FullImageLinksModal').then((m) => m.FullImageLinksModal),
+  { ssr: false }
+);
 
 interface GalleryViewProps {
   images: ScrapedImage[];
@@ -205,7 +210,7 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
       data-selectable-id={img.id}
       data-selected={isSelected ? 'true' : 'false'}
       onClick={(e) => onCardClick(img, e)}
-      className={`group fv-surface border rounded-xl overflow-hidden transition-colors duration-150 flex flex-col cursor-pointer select-none ${
+      className={`fv-card-contain group fv-surface border rounded-xl overflow-hidden transition-colors duration-150 flex flex-col cursor-pointer select-none ${
         isSelected
           ? 'border-blue-600 ring-2 ring-blue-600/20 shadow-sm'
           : 'border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-400 dark:hover:border-white/20'
@@ -443,7 +448,7 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
 
 GalleryCard.displayName = 'GalleryCard';
 
-export const GalleryView: React.FC<GalleryViewProps> = ({
+export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
   images,
   pageTitle,
   sourceUrl,
@@ -569,18 +574,45 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
     ).length;
   }, [filters.onlyHumanFaces, images, faceScanMap]);
 
-  const handlePreviewUpdate = useCallback((id: string, info: PreviewStateInfo) => {
-    setPreviewMap((prev) => {
-      const existing = prev[id];
-      if (
-        existing &&
-        existing.status === info.status &&
-        existing.naturalWidth === info.naturalWidth &&
-        existing.naturalHeight === info.naturalHeight
-      ) {
-        return prev;
+  const pendingPreviewUpdatesRef = useRef<Record<string, PreviewStateInfo>>({});
+  const previewFlushRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewFlushRafRef.current !== null) {
+        cancelAnimationFrame(previewFlushRafRef.current);
       }
-      return { ...prev, [id]: info };
+    };
+  }, []);
+
+  const handlePreviewUpdate = useCallback((id: string, info: PreviewStateInfo) => {
+    pendingPreviewUpdatesRef.current[id] = info;
+    if (previewFlushRafRef.current !== null) return;
+    previewFlushRafRef.current = requestAnimationFrame(() => {
+      previewFlushRafRef.current = null;
+      const queued = pendingPreviewUpdatesRef.current;
+      pendingPreviewUpdatesRef.current = {};
+      const entries = Object.entries(queued);
+      if (entries.length === 0) return;
+      setPreviewMap((prev) => {
+        let changed = false;
+        let next: Record<string, PreviewStateInfo> | null = null;
+        for (const [entryId, entryInfo] of entries) {
+          const existing = prev[entryId];
+          if (
+            existing &&
+            existing.status === entryInfo.status &&
+            existing.naturalWidth === entryInfo.naturalWidth &&
+            existing.naturalHeight === entryInfo.naturalHeight
+          ) {
+            continue;
+          }
+          if (!next) next = { ...prev };
+          next[entryId] = entryInfo;
+          changed = true;
+        }
+        return changed && next ? next : prev;
+      });
     });
   }, []);
 
@@ -1570,29 +1602,33 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
       )}
 
       {/* Full Links Modal & Exporter */}
-      <FullImageLinksModal
-        isOpen={isLinksModalOpen}
-        onClose={() => setIsLinksModalOpen(false)}
-        images={images}
-        pageTitle={pageTitle}
-        sourceUrl={sourceUrl}
-        onBatchDownloadZip={onBatchDownloadZip}
-        onDirectSaveAll={onDownloadIndividually}
-        isDownloadingZip={isDownloadingZip}
-        isDirectSaving={isDirectSaving}
-        downloadProgress={downloadProgress}
-        archiveProgress={archiveProgress}
-        onPauseArchiveDownload={onPauseArchiveDownload}
-        onResumeArchiveDownload={onResumeArchiveDownload}
-        onCancelArchiveDownload={onCancelArchiveDownload}
-        onDismissArchiveDownload={onDismissArchiveDownload}
-        onRetryMissingArchive={onRetryMissingArchive}
-        initialFilters={filters}
-        previewMap={previewMap}
-        faceScanMap={faceScanMap}
-        faceScanStatus={faceScanStatus}
-        onScanHumanFaces={onScanHumanFaces}
-      />
+      {isLinksModalOpen && (
+        <FullImageLinksModal
+          isOpen={isLinksModalOpen}
+          onClose={() => setIsLinksModalOpen(false)}
+          images={images}
+          pageTitle={pageTitle}
+          sourceUrl={sourceUrl}
+          onBatchDownloadZip={onBatchDownloadZip}
+          onDirectSaveAll={onDownloadIndividually}
+          isDownloadingZip={isDownloadingZip}
+          isDirectSaving={isDirectSaving}
+          downloadProgress={downloadProgress}
+          archiveProgress={archiveProgress}
+          onPauseArchiveDownload={onPauseArchiveDownload}
+          onResumeArchiveDownload={onResumeArchiveDownload}
+          onCancelArchiveDownload={onCancelArchiveDownload}
+          onDismissArchiveDownload={onDismissArchiveDownload}
+          onRetryMissingArchive={onRetryMissingArchive}
+          initialFilters={filters}
+          previewMap={previewMap}
+          faceScanMap={faceScanMap}
+          faceScanStatus={faceScanStatus}
+          onScanHumanFaces={onScanHumanFaces}
+        />
+      )}
     </div>
   );
-};
+});
+
+GalleryView.displayName = 'GalleryView';

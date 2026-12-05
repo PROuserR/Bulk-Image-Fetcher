@@ -49,7 +49,7 @@ const MOBILE_TABS: { id: WorkspaceTabId; label: string }[] = [
   { id: 'docs', label: 'Setup' },
 ];
 
-export const Header: React.FC<HeaderProps> = ({
+export const Header: React.FC<HeaderProps> = React.memo(({
   theme,
   onToggleTheme,
   activeTab,
@@ -213,4 +213,6 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
     </header>
   );
-};
+});
+
+Header.displayName = 'Header';

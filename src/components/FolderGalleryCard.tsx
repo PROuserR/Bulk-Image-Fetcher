@@ -66,7 +66,7 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
             onToggleSelect(item.id, e);
           }
         }}
-        className={`${isMasonry ? 'break-inside-avoid ' : ''}group fv-surface rounded-xl overflow-hidden transition-colors duration-150 select-none ${
+        className={`${isMasonry ? 'break-inside-avoid ' : 'fv-card-contain '}group fv-surface rounded-xl overflow-hidden transition-colors duration-150 select-none ${
           isSelected
             ? 'border-blue-600 ring-2 ring-blue-600/25'
             : 'hover:border-zinc-300 dark:hover:border-white/[0.16]'

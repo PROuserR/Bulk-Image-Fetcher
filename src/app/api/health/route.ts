@@ -21,10 +21,12 @@ export async function GET(req: NextRequest) {
     endpoints: {
       openapi: `${origin}/api/openapi.json`,
       process: `${origin}/api/process`,
+      convert: `${origin}/api/convert`,
       scrape: `${origin}/api/scrape`,
       discoverGalleries: `${origin}/api/scrape/discover-galleries`,
       nestedScrape: `${origin}/api/scrape/nested`,
       humanFaceFilter: `${origin}/api/ai/human-face-filter`,
+      geminiImageGen: `${origin}/api/ai/gemini/image-gen`,
       downloadArchive: `${origin}/api/download-zip`,
       links: `${origin}/api/links`,
     },
@@ -32,6 +34,7 @@ export async function GET(req: NextRequest) {
       sharpNative: true,
       archiveZip: true,
       geminiFaceFilterConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+      geminiImageGenConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
       gemmaServerUrlConfigured: Boolean((process.env.GEMMA_SERVER_URL || '').trim()),
     },
     limits: {
@@ -39,7 +42,7 @@ export async function GET(req: NextRequest) {
       maxProcessDimension: MAX_PROCESS_DIMENSION,
       maxFaceFilterBatch: 12,
     },
-    supportedOutputFormats: ['jpeg', 'png', 'webp', 'avif'],
+    supportedOutputFormats: ['jpeg', 'png', 'webp', 'avif', 'tiff', 'ico', 'bmp', 'gif'],
     presets: COLOR_PRESETS.map((p) => ({ id: p.id, label: p.label, tagline: p.tagline })),
   });
 }

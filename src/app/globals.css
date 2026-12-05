@@ -153,3 +153,10 @@
     animation: none;
   }
 }
+
+/* Layout containment + offscreen paint skipping for large image contact sheets */
+.fv-card-contain {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}

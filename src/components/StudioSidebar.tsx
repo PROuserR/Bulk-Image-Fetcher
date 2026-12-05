@@ -111,7 +111,7 @@ interface StudioSidebarProps {
   extractedCount: number;
 }
 
-export const StudioSidebar: React.FC<StudioSidebarProps> = ({
+export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
   activeTab,
   onSelectTab,
   onPrefetchTab,
@@ -252,4 +252,6 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
       </div>
     </aside>
   );
-};
+});
+
+StudioSidebar.displayName = 'StudioSidebar';

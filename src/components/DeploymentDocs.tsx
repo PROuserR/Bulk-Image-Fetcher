@@ -17,6 +17,8 @@ import {
   Loader2,
   Sliders,
   ExternalLink,
+  Layers,
+  Keyboard,
 } from 'lucide-react';
 import { COLOR_PRESETS, type ColorPresetId } from '../utils/imageFilterLogic';
 import { fetchApiJson } from '../utils/safeFetchJson';
@@ -43,11 +45,48 @@ function createValidGradientSamplePng(): string {
   return canvas.toDataURL('image/png');
 }
 
+const STUDIO_PARTITION_DOCS = [
+  {
+    partition: 'Web Scrapper',
+    studio: '1 · Capture Studio',
+    highlights:
+      'Extracts full-res masters from webpages, Picazor galleries/detail pages (with HTML paste fallback), nested multi-gallery hubs, and 3-tier Instagram profiles, paired with Explorer Marquee box selection and resumable Range 206 .ZIP / direct-folder saves.',
+  },
+  {
+    partition: 'Gallery',
+    studio: '2 · Folder Gallery',
+    highlights:
+      'Zero-upload local folder & subfolder browser with Grid/Masonry layouts, AI human-face filtering, instant search, Shift/Ctrl/Marquee box selection, lightbox inspection, and one-click studio handoffs.',
+  },
+  {
+    partition: 'Tools',
+    studio: '3–6 · Photo Editor, GIF89a Motion, Face & ID Sort & AI Image Gen',
+    highlights:
+      'Unified Photo Editor (Rotate, Paint, Text, Stickers, 8-Handle Crop, 14-Slider Grading + AR Lenses, Original/Custom Resolution Format Converter), Client GIF89a + Video Frame Extractor, InsightFace/Gemini clustering, and 3-tab AI Image Gen (ComfyUI Zero-JSON, Online Gemini / Custom REST, SD WebUI / Forge) with Brush/Rect Inpaint & Outpaint.',
+  },
+  {
+    partition: 'Documentation',
+    studio: '7 · Setup & Runtime',
+    highlights:
+      'Interactive REST API sandbox (/api/health, /api/process, /api/convert, /api/ai/gemini/image-gen), OpenAPI 3.1 schema, codebase export, and keyboard shortcut reference.',
+  },
+];
+
+const WORKSPACE_SHORTCUTS = [
+  { keys: '⌘K / Ctrl+K', action: 'Open Command Palette' },
+  { keys: '1 – 7', action: 'Switch Studios (Web Scrapper → Documentation)' },
+  { keys: 'Drag Box', action: 'Marquee select anywhere around gallery grids' },
+  { keys: 'Shift + Click', action: 'Select contiguous range in gallery' },
+  { keys: 'Ctrl/⌘ + Click', action: 'Toggle individual image selection' },
+  { keys: 'Ctrl/⌘ + A', action: 'Select all matching visible images' },
+  { keys: 'Esc', action: 'Clear selection / close active modal' },
+];
+
 /**
- * In-app Deployment, Codebase Export & Consumer REST API Hub (`Deployment & API` studio tab).
- * Exposes `/api/health`, `/api/openapi.json`, `/api/process`, `/api/scrape`,
- * `/api/ai/human-face-filter`, and `/api/download-zip` with copyable SDK snippets
- * and a live `/api/health` + `/api/process` interactive verifier.
+ * In-app Setup, Runtime & Consumer REST API Hub (`Setup & Runtime` under Documentation).
+ * Documents the partitioned studio architecture, exposes `/api/health`, `/api/openapi.json`,
+ * `/api/process`, `/api/convert`, `/api/ai/gemini/image-gen`, `/api/scrape`,
+ * `/api/ai/human-face-filter`, and `/api/download-zip` with copyable snippets and a live tester.
  */
 export const DeploymentDocs: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -184,6 +223,80 @@ resp = requests.post(
 resp.raise_for_status()
 open("graded_portrait.webp", "wb").write(resp.content)`;
 
+  const convertSnippet =
+    snippetLang === 'curl'
+      ? `curl -X POST http://localhost:3000/api/convert \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "imageUrl": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=1600",
+    "targetFormat": "avif",
+    "resolutionMode": "original",
+    "quality": 90,
+    "stripMetadata": true
+  }' --output converted.avif`
+      : snippetLang === 'typescript'
+        ? `const res = await fetch('http://localhost:3000/api/convert', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=1600',
+    targetFormat: 'avif',
+    resolutionMode: 'original',
+    quality: 90,
+    stripMetadata: true,
+    responseType: 'json',
+  }),
+});
+const { dataUri, width, height } = await res.json();`
+        : `import requests
+
+resp = requests.post(
+    "http://localhost:3000/api/convert",
+    json={
+        "imageUrl": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=1600",
+        "targetFormat": "avif",
+        "resolutionMode": "original",
+        "quality": 90,
+    },
+    timeout=30,
+)
+open("converted.avif", "wb").write(resp.content)`;
+
+  const imageGenSnippet =
+    snippetLang === 'curl'
+      ? `curl -X POST http://localhost:3000/api/ai/gemini/image-gen \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "mode": "txt2img",
+    "prompt": "Minimalist brutalist concrete gallery bathed in golden sunlight",
+    "aspectRatio": "16:9",
+    "imageSize": "2K"
+  }'`
+      : snippetLang === 'typescript'
+        ? `const res = await fetch('http://localhost:3000/api/ai/gemini/image-gen', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    mode: 'txt2img',
+    prompt: 'Minimalist brutalist concrete gallery bathed in golden sunlight',
+    aspectRatio: '16:9',
+    imageSize: '2K',
+  }),
+});
+const { images } = await res.json();`
+        : `import requests
+
+gen = requests.post(
+    "http://localhost:3000/api/ai/gemini/image-gen",
+    json={
+        "mode": "txt2img",
+        "prompt": "Minimalist brutalist concrete gallery bathed in golden sunlight",
+        "aspectRatio": "16:9",
+        "imageSize": "2K",
+    },
+    timeout=60,
+).json()`;
+
   const scrapeSnippet =
     snippetLang === 'curl'
       ? `curl -X POST http://localhost:3000/api/scrape \\
@@ -232,7 +345,7 @@ verdicts = requests.post(
       ? `curl -X POST http://localhost:3000/api/download-zip \\
   -H "Content-Type: application/json" \\
   -d '{"format": "zip", "images": [{"url": "https://example.com/photo.jpg", "filename": "photo.jpg"}]}' \\
-  --output ultimate_archive.zip`
+  --output framevault_archive.zip`
       : snippetLang === 'typescript'
         ? `const res = await fetch('http://localhost:3000/api/download-zip', {
   method: 'POST',
@@ -250,7 +363,7 @@ archive = requests.post(
     json={"format": "zip", "images": [{"url": "https://example.com/photo.jpg", "filename": "photo.jpg"}]},
     timeout=60,
 )
-open("ultimate_archive.zip", "wb").write(archive.content)`;
+open("framevault_archive.zip", "wb").write(archive.content)`;
 
   return (
     <div className="space-y-6">
@@ -259,13 +372,13 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
           <div className="max-w-3xl">
             <div className="flex items-center gap-2 text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1.5">
               <Server className="w-3.5 h-3.5" />
-              <span>Consumer REST API, OpenAPI 3.1 &amp; Codebase Deployment</span>
+              <span>Setup &amp; Runtime · Consumer REST API &amp; OpenAPI 3.1</span>
             </div>
             <h2 className="text-2xl font-display font-bold text-[#111113] dark:text-[#F4F4F6] tracking-tight">
-              FrameVault API &amp; Self-Hosting
+              FrameVault Architecture, API &amp; Self-Hosting
             </h2>
             <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-2 leading-relaxed">
-              Consume extraction, AI human-face isolation, stateless <code className="font-mono text-xs">/api/process</code> image grading, and <code className="font-mono text-xs">.zip</code> packaging programmatically via REST, or download the complete Next.js 16 source tree.
+              FrameVault runs lazy-loaded studio chunks with multi-layer client/server LRU caching, a 4-partition workspace (<code className="font-mono text-xs">Web Scrapper · Gallery · Tools · Documentation</code>), and full headless REST endpoints.
             </p>
           </div>
 
@@ -282,11 +395,61 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
             </a>
             <a
               href="/api/export-full-project"
-              download="ultimate_image_processor_codebase.zip"
+              download="framevault_codebase.zip"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg transition-colors"
             >
               <span>Download Codebase (.ZIP)</span>
             </a>
+          </div>
+        </div>
+
+        {/* Studio Partitions & Keyboard Shortcuts Overview */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 mb-8">
+          <div className="xl:col-span-8 p-4 sm:p-5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-3">
+            <h3 className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F6] flex items-center gap-2">
+              <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <span>Partitioned Studio Architecture</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {STUDIO_PARTITION_DOCS.map((item) => (
+                <div
+                  key={item.partition}
+                  className="p-3 rounded-lg bg-white dark:bg-[#141418] border border-[#E2E2DF] dark:border-white/[0.08] space-y-1"
+                >
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-blue-600 dark:text-blue-400 font-semibold">
+                    {item.partition}
+                  </div>
+                  <div className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
+                    {item.studio}
+                  </div>
+                  <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                    {item.highlights}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="xl:col-span-4 p-4 sm:p-5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-3">
+            <h3 className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F6] flex items-center gap-2">
+              <Keyboard className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <span>Explorer &amp; Studio Shortcuts</span>
+            </h3>
+            <div className="space-y-2 text-xs">
+              {WORKSPACE_SHORTCUTS.map((sc) => (
+                <div
+                  key={sc.keys}
+                  className="flex items-center justify-between gap-2 py-1 border-b border-[#E2E2DF]/70 dark:border-white/[0.06] last:border-b-0"
+                >
+                  <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] font-mono text-[11px] text-[#111113] dark:text-zinc-100 shrink-0">
+                    {sc.keys}
+                  </kbd>
+                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400 text-right">
+                    {sc.action}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -419,10 +582,24 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
                 code: processSnippet,
               },
               {
+                id: 'api-convert',
+                method: 'POST',
+                path: '/api/convert',
+                desc: 'Converts images across PNG, JPEG, WebP, AVIF, TIFF, ICO, BMP, and GIF while keeping original resolution or applying custom dimensions.',
+                code: convertSnippet,
+              },
+              {
+                id: 'api-image-gen',
+                method: 'POST',
+                path: '/api/ai/gemini/image-gen',
+                desc: 'Server-side Gemini Txt2Img, Img2Img, Brush/Rect Inpaint, and Outpaint synthesis with 1K/2K/4K resolution control.',
+                code: imageGenSnippet,
+              },
+              {
                 id: 'api-scrape',
                 method: 'POST',
                 path: '/api/scrape',
-                desc: 'Extracts full-resolution master URLs from webpages, Instagram profiles, or manifests (use /api/scrape/nested for multi-gallery hubs).',
+                desc: 'Extracts full-resolution master URLs from webpages, Picazor galleries, Instagram profiles, HTML uploads, or Harvester JSON manifests.',
                 code: scrapeSnippet,
               },
               {
@@ -478,7 +655,7 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
                 type="button"
                 onClick={() =>
                   copyToClipboard(
-                    'npm install\npython3 -m venv .venv && .venv/bin/pip install -r python/requirements.txt\nnpm run dev',
+                    'npm install\nnpm run setup:python\nnpm run dev',
                     'dev'
                   )
                 }
@@ -495,7 +672,7 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
             <div className="bg-[#09090B] border border-white/[0.08] text-zinc-100 p-3.5 rounded-lg font-mono text-xs leading-relaxed overflow-x-auto">
               <code>
                 npm install<br />
-                python3 -m venv .venv &amp;&amp; .venv/bin/pip install -r python/requirements.txt<br />
+                npm run setup:python<br />
                 npm run dev<br />
                 # Open http://localhost:3000
               </code>
@@ -524,7 +701,7 @@ open("ultimate_archive.zip", "wb").write(archive.content)`;
               </button>
             </div>
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              Run all unit tests, verify TypeScript types, build Next.js production bundles, and launch the server:
+              Run the unit test suite, verify TypeScript types, build Next.js production bundles, and launch the server:
             </p>
             <div className="bg-[#09090B] border border-white/[0.08] text-zinc-100 p-3.5 rounded-lg font-mono text-xs leading-relaxed overflow-x-auto">
               <code>

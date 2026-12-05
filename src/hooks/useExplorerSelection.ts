@@ -15,6 +15,7 @@ import {
   resolveMarqueeModifier,
   shouldAllowMarqueeStart,
 } from '../utils/marqueeSelectionLogic';
+import { areStringSetsEqual } from '../utils/workspaceTransferHelpers';
 
 interface UseExplorerSelectionOptions {
   orderedVisibleIds: readonly string[];
@@ -23,6 +24,14 @@ interface UseExplorerSelectionOptions {
   containerRef: React.RefObject<HTMLElement | null>;
   isActive?: boolean;
   clearOnEmptyClick?: boolean;
+}
+
+interface CachedCardDocRect {
+  id: string;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 interface ActiveMarqueeSession {
@@ -34,12 +43,36 @@ interface ActiveMarqueeSession {
   baselineIds: Set<string>;
   modifier: MarqueeModifier;
   targetWasCard: boolean;
+  cachedRects: CachedCardDocRect[] | null;
+  cachedScrollHeight: number;
 }
 
 function isContainerCurrentlyVisible(container: HTMLElement | null): boolean {
   if (!container) return false;
   if (container.closest('[hidden]')) return false;
   return container.offsetParent !== null || container.getClientRects().length > 0;
+}
+
+function measureSelectableDocRects(container: HTMLElement): CachedCardDocRect[] {
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  const rects: CachedCardDocRect[] = [];
+  const cardNodes = container.querySelectorAll<HTMLElement>('[data-selectable-id]');
+  for (let i = 0; i < cardNodes.length; i++) {
+    const node = cardNodes[i];
+    const id = node.getAttribute('data-selectable-id');
+    if (!id) continue;
+    const r = node.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) continue;
+    rects.push({
+      id,
+      left: r.left + scrollX,
+      top: r.top + scrollY,
+      right: r.right + scrollX,
+      bottom: r.bottom + scrollY,
+    });
+  }
+  return rects;
 }
 
 export function useExplorerSelection({
@@ -56,6 +89,8 @@ export function useExplorerSelection({
   const visibleIdsRef = useRef<readonly string[]>(orderedVisibleIds);
   const sessionRef = useRef<ActiveMarqueeSession | null>(null);
   const rafScrollRef = useRef<number | null>(null);
+  const rafMoveRef = useRef<number | null>(null);
+  const pendingPointerRef = useRef<{ clientX: number; clientY: number } | null>(null);
 
   const [dragBox, setDragBox] = useState<SelectionRect | null>(null);
   const [activeModifier, setActiveModifier] = useState<MarqueeModifier>('replace');
@@ -90,6 +125,11 @@ export function useExplorerSelection({
       cancelAnimationFrame(rafScrollRef.current);
       rafScrollRef.current = null;
     }
+    if (rafMoveRef.current !== null) {
+      cancelAnimationFrame(rafMoveRef.current);
+      rafMoveRef.current = null;
+    }
+    pendingPointerRef.current = null;
   }, []);
 
   const evaluateMarqueeAtPointer = useCallback(
@@ -101,8 +141,10 @@ export function useExplorerSelection({
       session.currentClientX = clientX;
       session.currentClientY = clientY;
 
-      const curDocX = clientX + window.scrollX;
-      const curDocY = clientY + window.scrollY;
+      const scrollX = window.scrollX;
+      const scrollY = window.scrollY;
+      const curDocX = clientX + scrollX;
+      const curDocY = clientY + scrollY;
       const dx = curDocX - session.startDocX;
       const dy = curDocY - session.startDocY;
 
@@ -112,6 +154,14 @@ export function useExplorerSelection({
         suppressNextClickRef.current = true;
         setIsDraggingMarquee(true);
         window.getSelection()?.removeAllRanges();
+        session.cachedRects = measureSelectableDocRects(container);
+        session.cachedScrollHeight = document.documentElement.scrollHeight;
+      }
+
+      const currentScrollHeight = document.documentElement.scrollHeight;
+      if (!session.cachedRects || Math.abs(currentScrollHeight - session.cachedScrollHeight) > 8) {
+        session.cachedRects = measureSelectableDocRects(container);
+        session.cachedScrollHeight = currentScrollHeight;
       }
 
       const docRect = normalizeDragBox(
@@ -121,40 +171,40 @@ export function useExplorerSelection({
         curDocY
       );
       const viewportRect = normalizeDragBox(
-        docRect.left - window.scrollX,
-        docRect.top - window.scrollY,
-        docRect.right - window.scrollX,
-        docRect.bottom - window.scrollY
+        docRect.left - scrollX,
+        docRect.top - scrollY,
+        docRect.right - scrollX,
+        docRect.bottom - scrollY
       );
 
-      // Hit-test all selectable cards inside this gallery container
+      // Hit-test against cached document-space card bounds (zero DOM layout thrashing)
       const hitIds: string[] = [];
-      const cardNodes = container.querySelectorAll<HTMLElement>('[data-selectable-id]');
-      cardNodes.forEach((node) => {
-        const id = node.getAttribute('data-selectable-id');
-        if (!id) return;
-        const r = node.getBoundingClientRect();
-        if (r.width === 0 && r.height === 0) return;
+      const cardRects = session.cachedRects;
+      for (let i = 0; i < cardRects.length; i++) {
+        const cr = cardRects[i];
         if (
-          rectsIntersect(viewportRect, {
-            left: r.left,
-            top: r.top,
-            right: r.right,
-            bottom: r.bottom,
-            width: r.width,
-            height: r.height,
+          rectsIntersect(docRect, {
+            left: cr.left,
+            top: cr.top,
+            right: cr.right,
+            bottom: cr.bottom,
+            width: cr.right - cr.left,
+            height: cr.bottom - cr.top,
           })
         ) {
-          hitIds.push(id);
+          hitIds.push(cr.id);
         }
-      });
+      }
 
       const nextSelected = applyMarqueeSelection(
         session.baselineIds,
         hitIds,
         session.modifier
       );
-      setSelectedIds(nextSelected);
+      if (!areStringSetsEqual(selectedIdsRef.current, nextSelected)) {
+        selectedIdsRef.current = nextSelected;
+        setSelectedIds(nextSelected);
+      }
 
       // Clamp rendered rectangle smoothly to viewport bounds
       const vw = document.documentElement.clientWidth || window.innerWidth;
@@ -265,6 +315,8 @@ export function useExplorerSelection({
         baselineIds: new Set(selectedIdsRef.current),
         modifier,
         targetWasCard: insideCard,
+        cachedRects: null,
+        cachedScrollHeight: 0,
       };
       setActiveModifier(modifier);
 
@@ -282,19 +334,31 @@ export function useExplorerSelection({
       };
 
       const onWindowMouseMove = (moveEvent: MouseEvent) => {
-        if (!sessionRef.current) return;
+        const activeSession = sessionRef.current;
+        if (!activeSession) return;
         const nextModifier = resolveMarqueeModifier({
           shiftKey: moveEvent.shiftKey,
           ctrlKey: moveEvent.ctrlKey,
           metaKey: moveEvent.metaKey,
         });
-        if (nextModifier !== sessionRef.current.modifier) {
-          sessionRef.current.modifier = nextModifier;
+        if (nextModifier !== activeSession.modifier) {
+          activeSession.modifier = nextModifier;
           setActiveModifier(nextModifier);
         }
-        evaluateMarqueeAtPointer(moveEvent.clientX, moveEvent.clientY);
-        if (sessionRef.current.startedDragging && rafScrollRef.current === null) {
-          rafScrollRef.current = requestAnimationFrame(startAutoScrollTick);
+        pendingPointerRef.current = {
+          clientX: moveEvent.clientX,
+          clientY: moveEvent.clientY,
+        };
+        if (rafMoveRef.current === null) {
+          rafMoveRef.current = requestAnimationFrame(() => {
+            rafMoveRef.current = null;
+            const latest = pendingPointerRef.current;
+            if (!latest || !sessionRef.current) return;
+            evaluateMarqueeAtPointer(latest.clientX, latest.clientY);
+            if (sessionRef.current.startedDragging && rafScrollRef.current === null) {
+              rafScrollRef.current = requestAnimationFrame(startAutoScrollTick);
+            }
+          });
         }
       };
 

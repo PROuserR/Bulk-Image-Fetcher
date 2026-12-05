@@ -6,6 +6,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { MotionConfig } from 'motion/react';
 import { Header, WorkspaceTabId } from './components/Header';
 import { StudioSidebar } from './components/StudioSidebar';
@@ -20,16 +21,6 @@ import {
   NestedCrawlProgressState,
 } from './components/NestedGalleryQueue';
 import { GalleryView } from './components/GalleryView';
-import { FolderGalleryStudio } from './components/FolderGalleryStudio';
-import { UnifiedPhotoEditor } from './components/UnifiedPhotoEditor';
-import { GifMakerStudio } from './components/GifMakerStudio';
-import { HumanClassifierStudio } from './components/HumanClassifierStudio';
-import { FloatingAssistant } from './components/FloatingAssistant';
-import { ImageGenStudio } from './components/ImageGenStudio';
-import { DeploymentDocs } from './components/DeploymentDocs';
-import { LightboxModal } from './components/LightboxModal';
-import { CommandPalette } from './components/CommandPalette';
-import { ChecksumVerifierModal } from './components/ChecksumVerifierModal';
 import { WorkingTrayBar } from './components/WorkingTrayBar';
 import {
   ScrapedImage,
@@ -98,28 +89,85 @@ import {
   type UnifiedEditorTool,
 } from './utils/unifiedEditorLogic';
 import type { ImageGenPromptDraft } from './utils/promptArchitectLogic';
+import {
+  clearPausedArchiveStorage,
+  clearPausedDirectSaveStorage,
+  mergeWorkingTrayItems,
+  readPausedArchiveFromStorage,
+  readPausedDirectSaveFromStorage,
+  writePausedArchiveToStorage,
+  writePausedDirectSaveToStorage,
+} from './utils/workspaceTransferHelpers';
 
-const PAUSED_DIRECT_STORAGE_KEY = 'fullres_paused_direct_v1';
-const PAUSED_ARCHIVE_STORAGE_KEY = 'fullres_paused_archive_v1';
+const StudioChunkLoadingFallback = () => (
+  <div className="fv-surface rounded-2xl p-6 min-h-[340px] flex items-center justify-center">
+    <div className="flex items-center gap-2.5 text-xs font-mono text-[#71717A] dark:text-[#A1A1AA]">
+      <span className="w-2 h-2 rounded-full bg-[#2F6BFF] animate-pulse" />
+      <span>Loading studio workspace...</span>
+    </div>
+  </div>
+);
 
-function compactImageForStorage(img: ScrapedImage): ScrapedImage {
-  return {
-    id: img.id,
-    thumbnailUrl: img.thumbnailUrl,
-    fullUrl: img.fullUrl,
-    fallbackUrl: img.fallbackUrl,
-    linkedPageUrl: img.linkedPageUrl,
-    altText: img.altText,
-    filename: img.filename,
-    format: img.format,
-    isUnshrunk: img.isUnshrunk,
-    unshrinkMethod: img.unshrinkMethod || 'Direct URL',
-    resolutionTier: img.resolutionTier,
-    galleryId: img.galleryId,
-    galleryTitle: img.galleryTitle,
-    galleryUrl: img.galleryUrl,
-  };
+const studioLoaders = {
+  gallery: () => import('./components/FolderGalleryStudio'),
+  editor: () => import('./components/UnifiedPhotoEditor'),
+  gif: () => import('./components/GifMakerStudio'),
+  classifier: () => import('./components/HumanClassifierStudio'),
+  generate: () => import('./components/ImageGenStudio'),
+  docs: () => import('./components/DeploymentDocs'),
+} as const;
+
+const prefetchedStudioChunks = new Set<WorkspaceTabId>();
+
+function prefetchStudioChunk(tab: WorkspaceTabId): void {
+  if (tab === 'scraper' || prefetchedStudioChunks.has(tab)) return;
+  prefetchedStudioChunks.add(tab);
+  const loader = studioLoaders[tab];
+  if (loader) {
+    void loader();
+  }
 }
+
+const FolderGalleryStudio = dynamic(
+  () => studioLoaders.gallery().then((m) => m.FolderGalleryStudio),
+  { ssr: false, loading: StudioChunkLoadingFallback }
+);
+const UnifiedPhotoEditor = dynamic(
+  () => studioLoaders.editor().then((m) => m.UnifiedPhotoEditor),
+  { ssr: false, loading: StudioChunkLoadingFallback }
+);
+const GifMakerStudio = dynamic(
+  () => studioLoaders.gif().then((m) => m.GifMakerStudio),
+  { ssr: false, loading: StudioChunkLoadingFallback }
+);
+const HumanClassifierStudio = dynamic(
+  () => studioLoaders.classifier().then((m) => m.HumanClassifierStudio),
+  { ssr: false, loading: StudioChunkLoadingFallback }
+);
+const ImageGenStudio = dynamic(
+  () => studioLoaders.generate().then((m) => m.ImageGenStudio),
+  { ssr: false, loading: StudioChunkLoadingFallback }
+);
+const DeploymentDocs = dynamic(
+  () => studioLoaders.docs().then((m) => m.DeploymentDocs),
+  { ssr: false, loading: StudioChunkLoadingFallback }
+);
+const LightboxModal = dynamic(
+  () => import('./components/LightboxModal').then((m) => m.LightboxModal),
+  { ssr: false }
+);
+const CommandPalette = dynamic(
+  () => import('./components/CommandPalette').then((m) => m.CommandPalette),
+  { ssr: false }
+);
+const ChecksumVerifierModal = dynamic(
+  () => import('./components/ChecksumVerifierModal').then((m) => m.ChecksumVerifierModal),
+  { ssr: false }
+);
+const FloatingAssistant = dynamic(
+  () => import('./components/FloatingAssistant').then((m) => m.FloatingAssistant),
+  { ssr: false }
+);
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
@@ -277,11 +325,7 @@ export default function App() {
   }, []);
 
   const clearPersistedDirectPause = useCallback(() => {
-    try {
-      localStorage.removeItem(PAUSED_DIRECT_STORAGE_KEY);
-    } catch {
-      // ignore storage errors
-    }
+    clearPausedDirectSaveStorage(typeof window !== 'undefined' ? window.localStorage : null);
   }, []);
 
   const persistDirectPause = useCallback(
@@ -292,30 +336,22 @@ export default function App() {
       rUrl: string,
       modeLabel: string
     ) => {
-      try {
-        localStorage.setItem(
-          PAUSED_DIRECT_STORAGE_KEY,
-          JSON.stringify({
-            progress,
-            images: targetImages.slice(0, 600).map(compactImageForStorage),
-            sourceUrl: srcUrl,
-            relayUrl: rUrl,
-            modeLabel,
-          })
-        );
-      } catch {
-        // ignore quota errors
-      }
+      writePausedDirectSaveToStorage(
+        typeof window !== 'undefined' ? window.localStorage : null,
+        progress,
+        {
+          images: targetImages,
+          sourceUrl: srcUrl,
+          relayUrl: rUrl,
+          modeLabel,
+        }
+      );
     },
     []
   );
 
   const clearPersistedArchivePause = useCallback(() => {
-    try {
-      localStorage.removeItem(PAUSED_ARCHIVE_STORAGE_KEY);
-    } catch {
-      // ignore storage errors
-    }
+    clearPausedArchiveStorage(typeof window !== 'undefined' ? window.localStorage : null);
   }, []);
 
   const persistArchivePause = useCallback(
@@ -329,35 +365,11 @@ export default function App() {
         format: ArchiveFormat;
       }
     ) => {
-      try {
-        localStorage.setItem(
-          PAUSED_ARCHIVE_STORAGE_KEY,
-          JSON.stringify({
-            snapshot: {
-              token: snapshot.token,
-              filename: snapshot.filename,
-              format: snapshot.format,
-              contentType: snapshot.contentType,
-              totalBytes: snapshot.totalBytes,
-              bytesLoaded: snapshot.bytesLoaded,
-              fileCount: snapshot.fileCount,
-              percent: snapshot.percent,
-              fetchedImages: snapshot.fetchedImages,
-              validImages: snapshot.validImages,
-              totalImages: snapshot.totalImages,
-            },
-            context: {
-              images: ctx.images.slice(0, 600).map(compactImageForStorage),
-              pageTitle: ctx.pageTitle,
-              sourceUrl: ctx.sourceUrl,
-              relayUrl: ctx.relayUrl,
-              format: ctx.format,
-            },
-          })
-        );
-      } catch {
-        // ignore quota errors
-      }
+      writePausedArchiveToStorage(
+        typeof window !== 'undefined' ? window.localStorage : null,
+        snapshot,
+        ctx
+      );
     },
     []
   );
@@ -476,87 +488,33 @@ export default function App() {
     window.addEventListener(BATCH_EXPORT_PRESETS_EVENT, onExportPresetsChanged);
 
     // Restore any paused downloads saved from earlier session
-    try {
-      const savedDirectRaw = localStorage.getItem(PAUSED_DIRECT_STORAGE_KEY);
-      if (savedDirectRaw) {
-        const parsed = JSON.parse(savedDirectRaw);
-        if (
-          parsed?.progress?.isPaused &&
-          Array.isArray(parsed?.images) &&
-          parsed.images.length > 0 &&
-          parsed.progress.saved < parsed.progress.total
-        ) {
-          lastDirectSaveImagesRef.current = parsed.images;
-          pausedDirectContextRef.current = {
-            images: parsed.images,
-            sourceUrl: parsed.sourceUrl || '',
-            relayUrl: parsed.relayUrl || '',
-            modeLabel: parsed.modeLabel || 'Progressive Direct Save',
-          };
-          setProgressiveModeLabel(parsed.modeLabel || 'Progressive Direct Save');
-          setProgressiveState({
-            ...parsed.progress,
-            isRunning: false,
-            isPaused: true,
-            isCancelled: false,
-            currentItems: [],
-            activeCount: 0,
-          });
-        } else {
-          localStorage.removeItem(PAUSED_DIRECT_STORAGE_KEY);
-        }
-      }
-    } catch {
-      // ignore storage errors
+    const restoredDirect = readPausedDirectSaveFromStorage(window.localStorage);
+    if (restoredDirect) {
+      lastDirectSaveImagesRef.current = restoredDirect.context.images;
+      pausedDirectContextRef.current = restoredDirect.context;
+      setProgressiveModeLabel(restoredDirect.context.modeLabel);
+      setProgressiveState(restoredDirect.progress);
     }
 
-    try {
-      const savedArchiveRaw = localStorage.getItem(PAUSED_ARCHIVE_STORAGE_KEY);
-      if (savedArchiveRaw) {
-        const parsed = JSON.parse(savedArchiveRaw);
-        if (
-          parsed?.snapshot &&
-          parsed?.context?.images &&
-          Array.isArray(parsed.context.images) &&
-          parsed.context.images.length > 0
-        ) {
-          const snap = parsed.snapshot;
-          const ctx = parsed.context;
-          pausedArchiveResumeRef.current = {
-            token: snap.token,
-            filename: snap.filename,
-            format: 'zip',
-            contentType: snap.contentType || 'application/zip',
-            totalBytes: snap.totalBytes,
-            bytesLoaded: 0,
-            fileCount: snap.fileCount || ctx.images.length,
-            receivedChunks: [],
-            percent: snap.percent || 0,
-            fetchedImages: snap.fetchedImages || 0,
-            validImages: snap.validImages || 0,
-            totalImages: snap.totalImages || ctx.images.length,
-          };
-          pausedArchiveContextRef.current = ctx;
-          setArchiveProgress({
-            format: 'zip',
-            filename: snap.filename,
-            stage: 'paused',
-            percent: snap.percent || 0,
-            fetchedImages: snap.fetchedImages || 0,
-            validImages: snap.validImages || 0,
-            totalImages: snap.totalImages || ctx.images.length,
-            bytesLoaded: 0,
-            bytesTotal: snap.totalBytes,
-            isRunning: false,
-            isPaused: true,
-            message: `Paused .ZIP download (${snap.percent || 0}%) · Ready to resume`,
-          });
-        } else {
-          localStorage.removeItem(PAUSED_ARCHIVE_STORAGE_KEY);
-        }
-      }
-    } catch {
-      // ignore storage errors
+    const restoredArchive = readPausedArchiveFromStorage(window.localStorage);
+    if (restoredArchive) {
+      const snap = restoredArchive.resumeState;
+      pausedArchiveResumeRef.current = snap;
+      pausedArchiveContextRef.current = restoredArchive.context;
+      setArchiveProgress({
+        format: 'zip',
+        filename: snap.filename,
+        stage: 'paused',
+        percent: snap.percent || 0,
+        fetchedImages: snap.fetchedImages || 0,
+        validImages: snap.validImages || 0,
+        totalImages: snap.totalImages,
+        bytesLoaded: 0,
+        bytesTotal: snap.totalBytes,
+        isRunning: false,
+        isPaused: true,
+        message: `Paused .ZIP download (${snap.percent || 0}%) · Ready to resume`,
+      });
     }
 
     setThemeHydrated(true);
@@ -2016,7 +1974,154 @@ export default function App() {
     setSelectedImage(images[nextIndex]);
   };
 
+  const handleOpenCommandPalette = useCallback(() => {
+    setHasOpenedCommandPalette(true);
+    setIsCommandPaletteOpen(true);
+  }, []);
+
+  const handleCloseCommandPalette = useCallback(() => {
+    setIsCommandPaletteOpen(false);
+  }, []);
+
+  const handleOpenAssistant = useCallback(() => {
+    setIsAssistantOpen(true);
+  }, []);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const handleStageInTray = useCallback(
+    (targets: ScrapedImage[], customNotice?: string) => {
+      if (!targets.length) return;
+      setTrayImages((prev) => mergeWorkingTrayItems(prev, targets).next);
+      showToast(customNotice || `Staged ${targets.length} image(s) in Working Tray.`);
+    },
+    [showToast]
+  );
+
+  const handleStageEditedInTray = useCallback(
+    (targets: ScrapedImage[]) => {
+      handleStageInTray(targets, `Staged ${targets.length} edited image(s) in Working Tray.`);
+    },
+    [handleStageInTray]
+  );
+
+  const handleRemoveTrayItem = useCallback((id: string) => {
+    setTrayImages((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const handleClearTray = useCallback(() => {
+    setTrayImages([]);
+    showToast('Cleared Working Tray.');
+  }, [showToast]);
+
+  const handleSendToEditor = useCallback(
+    (targets: ScrapedImage[]) => {
+      setEditorSeedImages(targets);
+      handleSelectTab('editor');
+    },
+    [handleSelectTab]
+  );
+
+  const handleSendToGif = useCallback(
+    (targets: ScrapedImage[]) => {
+      setGifSeedImages(targets);
+      handleSelectTab('gif');
+    },
+    [handleSelectTab]
+  );
+
+  const handleSendToClassifier = useCallback(
+    (targets: ScrapedImage[]) => {
+      setClassifierSeedImages(targets);
+      handleSelectTab('classifier');
+    },
+    [handleSelectTab]
+  );
+
+  const handleSendToVision = useCallback((targets: ScrapedImage[]) => {
+    setGemmaSeedImages(targets);
+    setIsAssistantOpen(true);
+  }, []);
+
+  const handleSendToImageGen = useCallback(
+    (target: ScrapedImage | ScrapedImage[]) => {
+      if (Array.isArray(target)) {
+        if (target.length > 1) {
+          setImageGenBatchSeeds(target);
+        } else if (target[0]) {
+          setImageGenSeedImage(target[0]);
+        } else {
+          return;
+        }
+      } else {
+        setImageGenSeedImage(target);
+      }
+      handleSelectTab('generate');
+    },
+    [handleSelectTab]
+  );
+
+  const handleOpenChatForPrompt = useCallback(
+    (seedPrompt: string, initImageDataUrl?: string) => {
+      setSeededChatPrompt({
+        id: `seed-${Date.now()}`,
+        text: seedPrompt,
+        imageDataUrl: initImageDataUrl,
+      });
+      setIsAssistantOpen(true);
+    },
+    []
+  );
+
+  const handleSendPromptDraftToGen = useCallback(
+    (draft: ImageGenPromptDraft) => {
+      setPendingImageGenDraft(draft);
+      handleSelectTab('generate');
+    },
+    [handleSelectTab]
+  );
+
+  const handleNavigateFromAssistant = useCallback(
+    (tab: WorkspaceTabId, editorTool?: UnifiedEditorTool) => {
+      if (editorTool) {
+        setEditorRequestedTool(editorTool);
+      }
+      handleSelectTab(tab);
+    },
+    [handleSelectTab]
+  );
+
+  const handleOpenFormatConverter = useCallback(() => {
+    setEditorRequestedTool('convert');
+    handleSelectTab('editor');
+  }, [handleSelectTab]);
+
+  const handleClearRequestedMode = useCallback(() => setRequestedMode(null), []);
+  const handleOpenNestedMode = useCallback(() => setRequestedMode('nested'), []);
+  const handleOpenInstagramMode = useCallback(() => setRequestedMode('instagram'), []);
+  const handleOpenHarvesterMode = useCallback(() => setRequestedMode('harvester'), []);
+  const handleCloseLightbox = useCallback(() => setSelectedImage(null), []);
+  const handleCloseChecksumModal = useCallback(() => setChecksumModalState(null), []);
+
   const firstSamplePreset = SAMPLE_PRESETS[0];
+
+  const handleRunNatureSample = useCallback(() => {
+    if (firstSamplePreset) {
+      void handleScrape(firstSamplePreset.url, firstSamplePreset.html, true, relayUrl);
+    }
+  }, [firstSamplePreset, handleScrape, relayUrl]);
+
+  const handleDownloadMissingFromChecksum = useCallback(
+    (missingTargets: ScrapedImage[]) => {
+      if (missingTargets.length > 0) {
+        void handleDownloadIndividually(missingTargets);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [relayUrl, sourceUrl]
+  );
 
   return (
     <MotionConfig reducedMotion="user">
@@ -2025,10 +2130,8 @@ export default function App() {
         <StudioSidebar
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
-          onOpenCommandPalette={() => {
-            setHasOpenedCommandPalette(true);
-            setIsCommandPaletteOpen(true);
-          }}
+          onPrefetchTab={prefetchStudioChunk}
+          onOpenCommandPalette={handleOpenCommandPalette}
           extractedCount={images.length}
         />
 
@@ -2036,14 +2139,12 @@ export default function App() {
         <div className="flex-1 min-w-0 flex flex-col min-h-screen">
           <Header
             theme={theme}
-            onToggleTheme={toggleTheme}
+            onToggleTheme={handleToggleTheme}
             activeTab={activeTab}
             onSelectTab={handleSelectTab}
-            onOpenCommandPalette={() => {
-              setHasOpenedCommandPalette(true);
-              setIsCommandPaletteOpen(true);
-            }}
-            onOpenAssistant={() => setIsAssistantOpen(true)}
+            onPrefetchTab={prefetchStudioChunk}
+            onOpenCommandPalette={handleOpenCommandPalette}
+            onOpenAssistant={handleOpenAssistant}
             onExportProjectZip={handleExportProjectZip}
             isExportingZip={isExportingZip}
             onNotify={showToast}
@@ -2052,38 +2153,13 @@ export default function App() {
           <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
             <WorkingTrayBar
               items={trayImages}
-              onRemoveItem={(id) =>
-                setTrayImages((prev) => prev.filter((item) => item.id !== id))
-              }
-              onClearAll={() => {
-                setTrayImages([]);
-                showToast('Cleared Working Tray.');
-              }}
-              onSendToEditor={(items) => {
-                setEditorSeedImages(items);
-                handleSelectTab('editor');
-              }}
-              onSendToGif={(items) => {
-                setGifSeedImages(items);
-                handleSelectTab('gif');
-              }}
-              onSendToClassifier={(items) => {
-                setClassifierSeedImages(items);
-                handleSelectTab('classifier');
-              }}
-              onSendToVision={(items) => {
-                setGemmaSeedImages(items);
-                setIsAssistantOpen(true);
-              }}
-              onSendToImageGen={(items) => {
-                if (items.length > 1) {
-                  setImageGenBatchSeeds(items);
-                  handleSelectTab('generate');
-                } else if (items[0]) {
-                  setImageGenSeedImage(items[0]);
-                  handleSelectTab('generate');
-                }
-              }}
+              onRemoveItem={handleRemoveTrayItem}
+              onClearAll={handleClearTray}
+              onSendToEditor={handleSendToEditor}
+              onSendToGif={handleSendToGif}
+              onSendToClassifier={handleSendToClassifier}
+              onSendToVision={handleSendToVision}
+              onSendToImageGen={handleSendToImageGen}
             />
 
             {/* Studio Tab Panels — preserve visited state in memory while lazy-loading secondary studio chunks */}
@@ -2111,7 +2187,7 @@ export default function App() {
                   onInstagramMaxPostsChange={setInstagramMaxPosts}
                   instagramLoginRequired={isInstagramLoginRequired}
                   requestedMode={requestedMode}
-                  onModeHandled={() => setRequestedMode(null)}
+                  onModeHandled={handleClearRequestedMode}
                   compactHeader={images.length > 0 || Boolean(nestedDiscovery)}
                   onSelectTab={handleSelectTab}
                 />
@@ -2162,20 +2238,10 @@ export default function App() {
                   images.length === 0 && (
                     <BentoShowcase
                       onSelectTab={handleSelectTab}
-                      onOpenAssistant={() => setIsAssistantOpen(true)}
-                      onRunNatureSample={
-                        firstSamplePreset
-                          ? () =>
-                              handleScrape(
-                                firstSamplePreset.url,
-                                firstSamplePreset.html,
-                                true,
-                                relayUrl
-                              )
-                          : undefined
-                      }
-                      onOpenInstagramMode={() => setRequestedMode('instagram')}
-                      onOpenHarvesterMode={() => setRequestedMode('harvester')}
+                      onOpenAssistant={handleOpenAssistant}
+                      onRunNatureSample={firstSamplePreset ? handleRunNatureSample : undefined}
+                      onOpenInstagramMode={handleOpenInstagramMode}
+                      onOpenHarvesterMode={handleOpenHarvesterMode}
                     />
                   )}
 
@@ -2205,43 +2271,12 @@ export default function App() {
                     isLoadingMorePosts={isLoadingMorePosts}
                     onLoadMorePosts={handleLoadMoreInstagramPosts}
                     totalProfilePosts={instagramContinuation?.totalProfilePosts}
-                    onSendToImageEditor={(targets) => {
-                      setEditorSeedImages(targets);
-                      handleSelectTab('editor');
-                    }}
-                    onSendToGifMaker={(targets) => {
-                      setGifSeedImages(targets);
-                      handleSelectTab('gif');
-                    }}
-                    onSendToHumanClassifier={(targets) => {
-                      setClassifierSeedImages(targets);
-                      handleSelectTab('classifier');
-                    }}
-                    onSendToGemmaCaptioner={(targets) => {
-                      setGemmaSeedImages(targets);
-                      setIsAssistantOpen(true);
-                    }}
-                    onSendToImageGen={(targets) => {
-                      if (targets.length > 1) {
-                        setImageGenBatchSeeds(targets);
-                        handleSelectTab('generate');
-                      } else if (targets[0]) {
-                        setImageGenSeedImage(targets[0]);
-                        handleSelectTab('generate');
-                      }
-                    }}
-                    onStageInTray={(targets) => {
-                      if (!targets.length) return;
-                      setTrayImages((prev) => {
-                        const existingKeys = new Set(prev.map((p) => `${p.id}::${p.fullUrl}`));
-                        const additions = targets.filter(
-                          (t) => !existingKeys.has(`${t.id}::${t.fullUrl}`)
-                        );
-                        if (additions.length === 0) return prev;
-                        return [...prev, ...additions].slice(-24);
-                      });
-                      showToast(`Staged ${targets.length} image(s) in Working Tray.`);
-                    }}
+                    onSendToImageEditor={handleSendToEditor}
+                    onSendToGifMaker={handleSendToGif}
+                    onSendToHumanClassifier={handleSendToClassifier}
+                    onSendToGemmaCaptioner={handleSendToVision}
+                    onSendToImageGen={handleSendToImageGen}
+                    onStageInTray={handleStageInTray}
                     onOpenChecksumVerifier={handleOpenGalleryChecksumVerifier}
                   />
                 )}
@@ -2257,46 +2292,12 @@ export default function App() {
                 {visitedTabs.has('gallery') && (
                   <FolderGalleryStudio
                     onNotify={showToast}
-                    onSendToImageEditor={(targets) => {
-                      setEditorSeedImages(targets);
-                      handleSelectTab('editor');
-                    }}
-                    onSendToGifMaker={(targets) => {
-                      setGifSeedImages(targets);
-                      handleSelectTab('gif');
-                    }}
-                    onSendToHumanClassifier={(targets) => {
-                      setClassifierSeedImages(targets);
-                      handleSelectTab('classifier');
-                    }}
-                    onSendToGemmaCaptioner={(targets) => {
-                      setGemmaSeedImages(targets);
-                      setIsAssistantOpen(true);
-                    }}
-                    onSendToImageGen={(target) => {
-                      if (Array.isArray(target)) {
-                        if (target.length > 1) {
-                          setImageGenBatchSeeds(target);
-                        } else if (target[0]) {
-                          setImageGenSeedImage(target[0]);
-                        }
-                      } else {
-                        setImageGenSeedImage(target);
-                      }
-                      handleSelectTab('generate');
-                    }}
-                    onStageInTray={(targets) => {
-                      if (!targets.length) return;
-                      setTrayImages((prev) => {
-                        const existingKeys = new Set(prev.map((p) => `${p.id}::${p.fullUrl}`));
-                        const additions = targets.filter(
-                          (t) => !existingKeys.has(`${t.id}::${t.fullUrl}`)
-                        );
-                        if (additions.length === 0) return prev;
-                        return [...prev, ...additions].slice(-24);
-                      });
-                      showToast(`Staged ${targets.length} image(s) in Working Tray.`);
-                    }}
+                    onSendToImageEditor={handleSendToEditor}
+                    onSendToGifMaker={handleSendToGif}
+                    onSendToHumanClassifier={handleSendToClassifier}
+                    onSendToGemmaCaptioner={handleSendToVision}
+                    onSendToImageGen={handleSendToImageGen}
+                    onStageInTray={handleStageInTray}
                   />
                 )}
               </div>
@@ -2316,18 +2317,7 @@ export default function App() {
                     onClearRequestedTool={handleClearEditorRequestedTool}
                     onClearSeeded={handleClearEditorSeed}
                     onNotify={showToast}
-                    onStageInTray={(targets) => {
-                      if (!targets.length) return;
-                      setTrayImages((prev) => {
-                        const existingKeys = new Set(prev.map((p) => `${p.id}::${p.fullUrl}`));
-                        const additions = targets.filter(
-                          (t) => !existingKeys.has(`${t.id}::${t.fullUrl}`)
-                        );
-                        if (additions.length === 0) return prev;
-                        return [...prev, ...additions].slice(-24);
-                      });
-                      showToast(`Staged ${targets.length} edited image(s) in Working Tray.`);
-                    }}
+                    onStageInTray={handleStageEditedInTray}
                   />
                 )}
               </div>
@@ -2381,44 +2371,17 @@ export default function App() {
                     onClearSeededBatch={handleClearImageGenBatchSeeds}
                     pendingPromptDraft={pendingImageGenDraft}
                     onClearPendingPromptDraft={handleClearPendingImageGenDraft}
-                    onOpenChatForPrompt={(seedPrompt, initImageDataUrl) => {
-                      setSeededChatPrompt({
-                        id: `seed-${Date.now()}`,
-                        text: seedPrompt,
-                        imageDataUrl: initImageDataUrl,
-                      });
-                      setIsAssistantOpen(true);
-                    }}
+                    onOpenChatForPrompt={handleOpenChatForPrompt}
                     onNotify={showToast}
-                    onSendToImageEditor={(targets) => {
-                      setEditorSeedImages(targets);
-                      handleSelectTab('editor');
-                    }}
-                    onSendToGifMaker={(targets) => {
-                      setGifSeedImages(targets);
-                      handleSelectTab('gif');
-                    }}
-                    onSendToGemmaCaptioner={(targets) => {
-                      setGemmaSeedImages(targets);
-                      setIsAssistantOpen(true);
-                    }}
-                    onStageInTray={(targets) => {
-                      if (!targets.length) return;
-                      setTrayImages((prev) => {
-                        const existingKeys = new Set(prev.map((p) => `${p.id}::${p.fullUrl}`));
-                        const additions = targets.filter(
-                          (t) => !existingKeys.has(`${t.id}::${t.fullUrl}`)
-                        );
-                        if (additions.length === 0) return prev;
-                        return [...prev, ...additions].slice(-24);
-                      });
-                      showToast(`Staged ${targets.length} image(s) in Working Tray.`);
-                    }}
+                    onSendToImageEditor={handleSendToEditor}
+                    onSendToGifMaker={handleSendToGif}
+                    onSendToGemmaCaptioner={handleSendToVision}
+                    onStageInTray={handleStageInTray}
                   />
                 )}
               </div>
 
-              {/* Tab 8: Setup & Deployment Instructions */}
+              {/* Tab 7: Setup & Runtime Documentation */}
               <div
                 id="tabpanel-docs"
                 role="tabpanel"
@@ -2430,19 +2393,21 @@ export default function App() {
             </div>
           </main>
 
-          <LightboxModal
-            image={selectedImage}
-            images={images}
-            sourcePageUrl={sourceUrl}
-            onClose={() => setSelectedImage(null)}
-            onNavigate={handleNavigateLightbox}
-            onDeepResolve={handleDeepResolve}
-          />
+          {selectedImage && (
+            <LightboxModal
+              image={selectedImage}
+              images={images}
+              sourcePageUrl={sourceUrl}
+              onClose={handleCloseLightbox}
+              onNavigate={handleNavigateLightbox}
+              onDeepResolve={handleDeepResolve}
+            />
+          )}
 
           {checksumModalState?.isOpen && (
             <ChecksumVerifierModal
               isOpen={checksumModalState.isOpen}
-              onClose={() => setChecksumModalState(null)}
+              onClose={handleCloseChecksumModal}
               images={checksumModalState.images}
               pageTitle={pageTitle}
               sourceUrl={sourceUrl}
@@ -2450,11 +2415,7 @@ export default function App() {
               initialEntries={checksumModalState.initialEntries}
               archiveMeta={checksumModalState.archiveMeta}
               initialTab={checksumModalState.initialTab}
-              onDownloadMissing={(missingTargets) => {
-                if (missingTargets.length > 0) {
-                  void handleDownloadIndividually(missingTargets);
-                }
-              }}
+              onDownloadMissing={handleDownloadMissingFromChecksum}
               onNotify={showToast}
             />
           )}
@@ -2462,22 +2423,15 @@ export default function App() {
           {(hasOpenedCommandPalette || isCommandPaletteOpen) && (
             <CommandPalette
               isOpen={isCommandPaletteOpen}
-              onClose={() => setIsCommandPaletteOpen(false)}
+              onClose={handleCloseCommandPalette}
               theme={theme}
-              onToggleTheme={toggleTheme}
+              onToggleTheme={handleToggleTheme}
               onSelectTab={handleSelectTab}
-              onOpenFormatConverter={() => {
-                setEditorRequestedTool('convert');
-                handleSelectTab('editor');
-              }}
-              onOpenAssistant={() => setIsAssistantOpen(true)}
-              onRunNatureSample={() => {
-                if (firstSamplePreset) {
-                  handleScrape(firstSamplePreset.url, firstSamplePreset.html, true, relayUrl);
-                }
-              }}
-              onOpenNestedMode={() => setRequestedMode('nested')}
-              onOpenInstagramMode={() => setRequestedMode('instagram')}
+              onOpenFormatConverter={handleOpenFormatConverter}
+              onOpenAssistant={handleOpenAssistant}
+              onRunNatureSample={handleRunNatureSample}
+              onOpenNestedMode={handleOpenNestedMode}
+              onOpenInstagramMode={handleOpenInstagramMode}
               onExportProjectZip={handleExportProjectZip}
             />
           )}
@@ -2515,16 +2469,8 @@ export default function App() {
             onClearSeeded={handleClearGemmaSeed}
             seededChatPrompt={seededChatPrompt}
             onClearSeededChatPrompt={handleClearSeededChatPrompt}
-            onSendPromptToImageGen={(draft) => {
-              setPendingImageGenDraft(draft);
-              handleSelectTab('generate');
-            }}
-            onNavigateToStudio={(tab, editorTool) => {
-              if (editorTool) {
-                setEditorRequestedTool(editorTool);
-              }
-              handleSelectTab(tab);
-            }}
+            onSendPromptToImageGen={handleSendPromptDraftToGen}
+            onNavigateToStudio={handleNavigateFromAssistant}
             onNotify={showToast}
           />
 
