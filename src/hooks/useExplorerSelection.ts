@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  MARQUEE_BLOCKED_SELECTOR,
   MarqueeModifier,
   SelectionRect,
   applyExplorerClickSelection,
@@ -12,6 +13,7 @@ import {
   normalizeDragBox,
   rectsIntersect,
   resolveMarqueeModifier,
+  shouldAllowMarqueeStart,
 } from '../utils/marqueeSelectionLogic';
 
 interface UseExplorerSelectionOptions {
@@ -31,7 +33,13 @@ interface ActiveMarqueeSession {
   startedDragging: boolean;
   baselineIds: Set<string>;
   modifier: MarqueeModifier;
-  targetWasInteractiveOrCard: boolean;
+  targetWasCard: boolean;
+}
+
+function isContainerCurrentlyVisible(container: HTMLElement | null): boolean {
+  if (!container) return false;
+  if (container.closest('[hidden]')) return false;
+  return container.offsetParent !== null || container.getClientRects().length > 0;
 }
 
 export function useExplorerSelection({
@@ -67,6 +75,15 @@ export function useExplorerSelection({
       anchorIdRef.current = null;
     }
   }, [orderedVisibleIds]);
+
+  // Prevent browser blue text highlight anywhere on page while actively dragging a marquee box
+  useEffect(() => {
+    if (!isDraggingMarquee) return;
+    document.body.classList.add('select-none');
+    return () => {
+      document.body.classList.remove('select-none');
+    };
+  }, [isDraggingMarquee]);
 
   const stopAutoScroll = useCallback(() => {
     if (rafScrollRef.current !== null) {
@@ -178,10 +195,10 @@ export function useExplorerSelection({
         // Defer reset so synthetic click event emitted immediately after mouseup gets captured
         window.setTimeout(() => {
           suppressNextClickRef.current = false;
-        }, 80);
+        }, 120);
       } else if (
         clearOnEmptyClick &&
-        !session.targetWasInteractiveOrCard &&
+        !session.targetWasCard &&
         session.modifier === 'replace' &&
         selectedIdsRef.current.size > 0
       ) {
@@ -192,23 +209,45 @@ export function useExplorerSelection({
     [clearOnEmptyClick, setSelectedIds, stopAutoScroll]
   );
 
-  const handleContainerMouseDown = useCallback(
-    (e: React.MouseEvent<HTMLElement>) => {
-      if (e.button !== 0 || !isActive) return;
-      const container = containerRef.current;
-      if (!container) return;
+  // Global document marquee initiation so users can drag-select starting ANYWHERE on the page
+  // outside the image grid (margins, empty whitespace, above/below panels) just like File Explorer.
+  useEffect(() => {
+    if (!isActive) return;
 
+    let activeMoveCleanup: (() => void) | null = null;
+
+    const onWindowClickCapture = (clickEvent: MouseEvent) => {
+      if (suppressNextClickRef.current) {
+        clickEvent.preventDefault();
+        clickEvent.stopPropagation();
+        suppressNextClickRef.current = false;
+      }
+    };
+
+    const onDocumentMouseDown = (e: MouseEvent) => {
+      if (sessionRef.current) return;
+      const container = containerRef.current;
       const target = e.target as HTMLElement | null;
       if (!target) return;
 
-      // Never start marquee drag on action buttons, checkboxes, links, or form controls,
-      // except thumbnail wrappers explicitly opted in via data-marquee-surface="true".
-      const interactive = target.closest(
-        'button, a, input, select, textarea, label, [role="menu"], [role="menuitem"], [data-no-marquee="true"]'
-      );
-      if (interactive && interactive.getAttribute('data-marquee-surface') !== 'true') {
-        return;
-      }
+      const blockedAncestor = target.closest(MARQUEE_BLOCKED_SELECTOR);
+      const docEl = document.documentElement;
+      const insideScrollbarGutter =
+        e.clientX >= (docEl.clientWidth || window.innerWidth) ||
+        e.clientY >= (docEl.clientHeight || window.innerHeight);
+
+      const allowed = shouldAllowMarqueeStart({
+        button: e.button,
+        isActive,
+        hasVisibleContainer: isContainerCurrentlyVisible(container),
+        hasVisibleItems: visibleIdsRef.current.length > 0,
+        hasOpenModal: Boolean(document.querySelector('[aria-modal="true"]')),
+        insideScrollbarGutter,
+        matchedBlockedElement: Boolean(blockedAncestor),
+        isMarqueeSurfaceOptIn:
+          blockedAncestor?.getAttribute('data-marquee-surface') === 'true',
+      });
+      if (!allowed) return;
 
       const insideCard = Boolean(target.closest('[data-selectable-id]'));
       const modifier = resolveMarqueeModifier({
@@ -225,7 +264,7 @@ export function useExplorerSelection({
         startedDragging: false,
         baselineIds: new Set(selectedIdsRef.current),
         modifier,
-        targetWasInteractiveOrCard: insideCard,
+        targetWasCard: insideCard,
       };
       setActiveModifier(modifier);
 
@@ -259,6 +298,13 @@ export function useExplorerSelection({
         }
       };
 
+      const cleanupListeners = () => {
+        window.removeEventListener('mousemove', onWindowMouseMove);
+        window.removeEventListener('mouseup', onWindowMouseUp);
+        window.removeEventListener('blur', onWindowBlur);
+        activeMoveCleanup = null;
+      };
+
       const onWindowMouseUp = () => {
         cleanupListeners();
         finishMarqueeSession(false);
@@ -269,18 +315,25 @@ export function useExplorerSelection({
         finishMarqueeSession(true);
       };
 
-      const cleanupListeners = () => {
-        window.removeEventListener('mousemove', onWindowMouseMove);
-        window.removeEventListener('mouseup', onWindowMouseUp);
-        window.removeEventListener('blur', onWindowBlur);
-      };
-
+      activeMoveCleanup = cleanupListeners;
       window.addEventListener('mousemove', onWindowMouseMove);
       window.addEventListener('mouseup', onWindowMouseUp);
       window.addEventListener('blur', onWindowBlur);
-    },
-    [containerRef, evaluateMarqueeAtPointer, finishMarqueeSession, isActive]
-  );
+    };
+
+    document.addEventListener('mousedown', onDocumentMouseDown);
+    window.addEventListener('click', onWindowClickCapture, true);
+    return () => {
+      document.removeEventListener('mousedown', onDocumentMouseDown);
+      window.removeEventListener('click', onWindowClickCapture, true);
+      activeMoveCleanup?.();
+    };
+  }, [containerRef, evaluateMarqueeAtPointer, finishMarqueeSession, isActive]);
+
+  // Kept for backwards compatibility with container props; global listener now handles full viewport
+  const handleContainerMouseDown = useCallback((_e: React.MouseEvent<HTMLElement>) => {
+    // Handled globally on document mousedown so drags can start anywhere outside the image grid
+  }, []);
 
   const handleContainerClickCapture = useCallback((e: React.MouseEvent<HTMLElement>) => {
     if (suppressNextClickRef.current) {
@@ -314,7 +367,7 @@ export function useExplorerSelection({
     if (!isActive) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const container = containerRef.current;
-      if (!container || container.offsetParent === null) return;
+      if (!isContainerCurrentlyVisible(container)) return;
 
       // Never intercept when typing in inputs or when a modal/dialog is open
       const target = e.target as HTMLElement | null;
@@ -326,7 +379,7 @@ export function useExplorerSelection({
           target.isContentEditable);
       if (isEditable) return;
 
-      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) {
+      if (document.querySelector('[aria-modal="true"]')) {
         return;
       }
 

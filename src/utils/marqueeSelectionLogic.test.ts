@@ -9,6 +9,7 @@ import {
   applyMarqueeSelection,
   applyExplorerClickSelection,
   applySelectAllMatching,
+  shouldAllowMarqueeStart,
 } from './marqueeSelectionLogic.ts';
 
 test('normalizeDragBox handles dragging in all four directions', () => {
@@ -161,5 +162,34 @@ test('applySelectAllMatching selects all matching visible items in replace or ad
   assert.deepEqual(
     [...applySelectAllMatching(current, visible, 'add')],
     ['hidden_1', 'v1', 'v2', 'v3']
+  );
+});
+
+test('shouldAllowMarqueeStart permits drags outside the image grid while blocking controls and modals', () => {
+  const base = {
+    button: 0,
+    isActive: true,
+    hasVisibleContainer: true,
+    hasVisibleItems: true,
+    hasOpenModal: false,
+    insideScrollbarGutter: false,
+    matchedBlockedElement: false,
+    isMarqueeSurfaceOptIn: false,
+  };
+
+  assert.equal(shouldAllowMarqueeStart(base), true);
+  assert.equal(shouldAllowMarqueeStart({ ...base, button: 2 }), false);
+  assert.equal(shouldAllowMarqueeStart({ ...base, hasVisibleContainer: false }), false);
+  assert.equal(shouldAllowMarqueeStart({ ...base, hasVisibleItems: false }), false);
+  assert.equal(shouldAllowMarqueeStart({ ...base, hasOpenModal: true }), false);
+  assert.equal(shouldAllowMarqueeStart({ ...base, insideScrollbarGutter: true }), false);
+  assert.equal(shouldAllowMarqueeStart({ ...base, matchedBlockedElement: true }), false);
+  assert.equal(
+    shouldAllowMarqueeStart({
+      ...base,
+      matchedBlockedElement: true,
+      isMarqueeSurfaceOptIn: true,
+    }),
+    true
   );
 });

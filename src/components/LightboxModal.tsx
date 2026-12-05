@@ -140,6 +140,9 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
         >
           <motion.div
             key="capture-lightbox-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={image.filename || 'Image preview'}
             initial={{ opacity: 0, y: 10, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.97 }}

@@ -205,3 +205,63 @@ export function applySelectAllMatching(
   }
   return new Set(visibleIds);
 }
+
+/**
+ * Selector matching interactive controls and shell navigation regions where a click
+ * should behave normally rather than initiating a File Explorer marquee drag.
+ */
+export const MARQUEE_BLOCKED_SELECTOR = [
+  'aside',
+  'header',
+  'nav',
+  'button',
+  'a',
+  'input',
+  'select',
+  'textarea',
+  'label',
+  'summary',
+  'code',
+  'pre',
+  '[role="button"]',
+  '[role="tab"]',
+  '[role="radio"]',
+  '[role="checkbox"]',
+  '[role="slider"]',
+  '[role="switch"]',
+  '[role="menu"]',
+  '[role="menuitem"]',
+  '[role="option"]',
+  '[role="dialog"]',
+  '[aria-modal="true"]',
+  '[contenteditable="true"]',
+  '[data-no-marquee="true"]',
+].join(', ');
+
+export interface MarqueeStartCheckParams {
+  button: number;
+  isActive: boolean;
+  hasVisibleContainer: boolean;
+  hasVisibleItems: boolean;
+  hasOpenModal: boolean;
+  insideScrollbarGutter: boolean;
+  matchedBlockedElement: boolean;
+  isMarqueeSurfaceOptIn: boolean;
+}
+
+/**
+ * Pure guard deciding whether a left mouse-down anywhere in the document may initiate
+ * a File Explorer rectangular marquee selection box.
+ */
+export function shouldAllowMarqueeStart(params: MarqueeStartCheckParams): boolean {
+  if (params.button !== 0) return false;
+  if (!params.isActive || !params.hasVisibleContainer || !params.hasVisibleItems) {
+    return false;
+  }
+  if (params.hasOpenModal || params.insideScrollbarGutter) return false;
+  if (params.matchedBlockedElement && !params.isMarqueeSurfaceOptIn) {
+    return false;
+  }
+  return true;
+}
+
