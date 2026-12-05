@@ -59,9 +59,12 @@ import {
   GeminiImageSize,
   GeneratedImageArtifact,
   generatedArtifactToScrapedImage,
+  GEMINI_REST_SUB_PROTOCOLS,
   getDefaultBaseUrlForBackend,
+  getImageGenStudioTabForBackend,
   IMAGE_GEN_ASPECT_PRESETS,
   IMAGE_GEN_BACKEND_PRESETS,
+  IMAGE_GEN_STUDIO_TABS,
   ImageGenBackendType,
   ImageGenEndpointSettings,
   ImageGenGenerationMode,
@@ -76,6 +79,7 @@ import {
   normalizeImageGenBaseUrl,
   ONLINE_GEMINI_IMAGE_MODELS,
   type ReferenceImageSlot,
+  resolveBackendForStudioTab,
   resolveImageGenTargetDimensions,
   resolveImageGenTransport,
   sanitizeCustomEndpointPath,
@@ -1701,64 +1705,111 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
         {isConnectorOpen && (
           <div className="px-4 sm:px-5 pb-4 pt-3 border-t border-[#E2E2DF] dark:border-white/[0.08] space-y-4">
-            {/* Backend Protocol Selector */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div
-                role="radiogroup"
-                aria-label="Image Generation API Backend"
-                className="inline-flex flex-wrap p-1 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl gap-1"
-              >
-                {IMAGE_GEN_BACKEND_PRESETS.map((preset) => {
-                  const isActive = settings.backend === preset.backend;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={isActive}
-                      onClick={() => handleSelectBackend(preset.backend)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                        isActive
-                          ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                      }`}
+            {/* Three-Tab Studio Backend Selector: ComfyUI | Online Gemini / Custom REST | SD WebUI / Forge */}
+            {(() => {
+              const activeStudioTab = getImageGenStudioTabForBackend(settings.backend);
+              return (
+                <>
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div
+                      role="tablist"
+                      aria-label="Image Generation Engine Tabs"
+                      className="inline-flex flex-wrap p-1 bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl gap-1"
                     >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
+                      {IMAGE_GEN_STUDIO_TABS.map((tab) => {
+                        const isActive = activeStudioTab === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            data-testid={`img-gen-tab-${tab.id}`}
+                            title={tab.description}
+                            onClick={() =>
+                              handleSelectBackend(
+                                resolveBackendForStudioTab(tab.id, settings.backend)
+                              )
+                            }
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                              isActive
+                                ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                                : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-              <div className="flex items-center gap-2">
-                {settings.backend === 'comfyui' && (
-                  <button
-                    type="button"
-                    onClick={() => setShowComfyWorkflowEditor((prev) => !prev)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-                      showComfyWorkflowEditor || settings.comfyWorkflowTemplate.trim()
-                        ? 'border-blue-600/40 bg-blue-600/10 text-blue-700 dark:text-blue-300'
-                        : 'border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <Code2 className="w-3.5 h-3.5" />
-                    <span>
-                      {settings.comfyWorkflowTemplate.trim()
-                        ? 'Custom JSON Auto-Bound'
-                        : 'Custom JSON / Import'}
-                    </span>
-                  </button>
-                )}
+                    <div className="flex items-center gap-2">
+                      {activeStudioTab === 'comfyui' && (
+                        <button
+                          type="button"
+                          onClick={() => setShowComfyWorkflowEditor((prev) => !prev)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                            showComfyWorkflowEditor || settings.comfyWorkflowTemplate.trim()
+                              ? 'border-blue-600/40 bg-blue-600/10 text-blue-700 dark:text-blue-300'
+                              : 'border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          <Code2 className="w-3.5 h-3.5" />
+                          <span>
+                            {settings.comfyWorkflowTemplate.trim()
+                              ? 'Custom JSON Auto-Bound'
+                              : 'Custom JSON / Import'}
+                          </span>
+                        </button>
+                      )}
 
-                <button
-                  type="button"
-                  onClick={handleResetEndpointDefaults}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Reset</span>
-                </button>
-              </div>
-            </div>
+                      <button
+                        type="button"
+                        onClick={handleResetEndpointDefaults}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reset</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {activeStudioTab === 'gemini-rest' && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]">
+                      <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+                        Provider Protocol
+                      </span>
+                      <div
+                        role="radiogroup"
+                        aria-label="Online Gemini or Custom REST Protocol"
+                        className="inline-flex flex-wrap p-0.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] gap-0.5"
+                      >
+                        {GEMINI_REST_SUB_PROTOCOLS.map((proto) => {
+                          const isSelected = settings.backend === proto.backend;
+                          return (
+                            <button
+                              key={proto.backend}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              data-testid={`img-gen-subprotocol-${proto.backend}`}
+                              onClick={() => handleSelectBackend(proto.backend)}
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[#111113] text-white dark:bg-blue-600'
+                                  : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                              }`}
+                            >
+                              {proto.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
 
             {isOnlineBackend ? (
               <div className="space-y-3">

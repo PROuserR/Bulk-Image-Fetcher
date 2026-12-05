@@ -42,8 +42,11 @@ import {
 import {
   DEFAULT_ONLINE_GEMINI_IMAGE_MODEL,
   DiscoveredImageGenModel,
+  GEMINI_REST_SUB_PROTOCOLS,
   getDefaultBaseUrlForBackend,
+  getImageGenStudioTabForBackend,
   IMAGE_GEN_BACKEND_PRESETS,
+  IMAGE_GEN_STUDIO_TABS,
   ImageGenBackendType,
   ImageGenEndpointSettings,
   isOnlineImageGenBackend,
@@ -51,6 +54,7 @@ import {
   loadImageGenSettings,
   normalizeImageGenBaseUrl,
   ONLINE_GEMINI_IMAGE_MODELS,
+  resolveBackendForStudioTab,
   saveImageGenSettings,
 } from '../utils/localImageGenConfig';
 import { discoverImageGenModels } from '../utils/localImageGenClient';
@@ -497,36 +501,70 @@ export const LocalEnginesPopover: React.FC<LocalEnginesPopoverProps> = ({
               )}
             </div>
 
-            <div
-              role="radiogroup"
-              aria-label="Image Generation Engine"
-              className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 rounded-xl bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]"
-            >
-              {IMAGE_GEN_BACKEND_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={imgSettings.backend === preset.backend}
-                  onClick={() => handleImgBackendSwitch(preset.backend)}
-                  className={`py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                    imgSettings.backend === preset.backend
-                      ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-white shadow-xs'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                  }`}
-                >
-                  {preset.backend === 'gemini'
-                    ? 'Online Gemini'
-                    : preset.backend === 'a1111'
-                      ? 'SD WebUI'
-                      : preset.backend === 'comfyui'
-                        ? 'ComfyUI'
-                        : preset.backend === 'openai-images'
-                          ? 'OpenAI API'
-                          : 'MOSS / REST'}
-                </button>
-              ))}
-            </div>
+            {(() => {
+              const activeImgTab = getImageGenStudioTabForBackend(imgSettings.backend);
+              return (
+                <>
+                  <div
+                    role="tablist"
+                    aria-label="Image Generation Engine Tabs"
+                    className="flex flex-wrap sm:flex-nowrap gap-1 p-1 rounded-xl bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]"
+                  >
+                    {IMAGE_GEN_STUDIO_TABS.map((tab) => {
+                      const isActive = activeImgTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() =>
+                            handleImgBackendSwitch(
+                              resolveBackendForStudioTab(tab.id, imgSettings.backend)
+                            )
+                          }
+                          className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                            isActive
+                              ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-white shadow-xs'
+                              : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activeImgTab === 'gemini-rest' && (
+                    <div
+                      role="radiogroup"
+                      aria-label="Gemini or Custom REST Protocol"
+                      className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]"
+                    >
+                      {GEMINI_REST_SUB_PROTOCOLS.map((proto) => {
+                        const isSelected = imgSettings.backend === proto.backend;
+                        return (
+                          <button
+                            key={proto.backend}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            onClick={() => handleImgBackendSwitch(proto.backend)}
+                            className={`py-1 px-1.5 rounded-md text-[10px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#111113] text-white dark:bg-blue-600'
+                                : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                            }`}
+                          >
+                            {proto.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
 
             {imgSettings.backend === 'gemini' ? (
               <div className="space-y-2">

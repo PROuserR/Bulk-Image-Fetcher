@@ -12,7 +12,10 @@ import {
   extractImagesFromCustomRestResponse,
   extractImagesFromOpenAiResponse,
   generatedArtifactToScrapedImage,
+  GEMINI_REST_SUB_PROTOCOLS,
+  getImageGenStudioTabForBackend,
   IMAGE_GEN_BACKEND_PRESETS,
+  IMAGE_GEN_STUDIO_TABS,
   isOnlineImageGenBackend,
   loadImageGenSettings,
   LOCAL_IMAGE_GEN_SETTINGS_EVENT,
@@ -23,6 +26,7 @@ import {
   parseA1111Samplers,
   parseComfyModels,
   parseOpenAiImageModels,
+  resolveBackendForStudioTab,
   resolveImageGenTargetDimensions,
   resolveImageGenTransport,
   sanitizeCustomEndpointPath,
@@ -564,5 +568,30 @@ test('resolveImageGenTargetDimensions preserves original pixels or switches clea
   assert.equal(selectGeminiTierForDimensions(896, 1200, '1K'), '1K');
   assert.equal(selectGeminiTierForDimensions(1920, 1080, '1K'), '2K');
   assert.equal(selectGeminiTierForDimensions(3840, 2160, '1K'), '4K');
+});
+
+test('IMAGE_GEN_STUDIO_TABS organizes image generation into three tabs: ComfyUI, Online Gemini / Custom REST, SD WebUI / Forge', () => {
+  assert.equal(IMAGE_GEN_STUDIO_TABS.length, 3);
+  assert.deepEqual(
+    IMAGE_GEN_STUDIO_TABS.map((t) => t.id),
+    ['comfyui', 'gemini-rest', 'a1111']
+  );
+  assert.deepEqual(
+    IMAGE_GEN_STUDIO_TABS.map((t) => t.label),
+    ['ComfyUI', 'Online Gemini / Custom REST', 'SD WebUI / Forge']
+  );
+
+  assert.equal(getImageGenStudioTabForBackend('comfyui'), 'comfyui');
+  assert.equal(getImageGenStudioTabForBackend('gemini'), 'gemini-rest');
+  assert.equal(getImageGenStudioTabForBackend('custom-rest'), 'gemini-rest');
+  assert.equal(getImageGenStudioTabForBackend('openai-images'), 'gemini-rest');
+  assert.equal(getImageGenStudioTabForBackend('a1111'), 'a1111');
+
+  assert.equal(resolveBackendForStudioTab('comfyui', 'a1111'), 'comfyui');
+  assert.equal(resolveBackendForStudioTab('a1111', 'comfyui'), 'a1111');
+  assert.equal(resolveBackendForStudioTab('gemini-rest', 'comfyui'), 'gemini');
+  assert.equal(resolveBackendForStudioTab('gemini-rest', 'custom-rest'), 'custom-rest');
+  assert.equal(resolveBackendForStudioTab('gemini-rest', 'openai-images'), 'openai-images');
+  assert.equal(GEMINI_REST_SUB_PROTOCOLS.length, 3);
 });
 

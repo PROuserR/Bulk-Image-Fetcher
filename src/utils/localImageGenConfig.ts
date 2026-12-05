@@ -248,6 +248,69 @@ export const IMAGE_GEN_BACKEND_PRESETS: ImageGenBackendPreset[] = [
   },
 ];
 
+export type ImageGenStudioTabId = 'comfyui' | 'gemini-rest' | 'a1111';
+
+export interface ImageGenStudioTabMeta {
+  id: ImageGenStudioTabId;
+  label: string;
+  backends: readonly ImageGenBackendType[];
+  defaultBackend: ImageGenBackendType;
+  description: string;
+}
+
+export const IMAGE_GEN_STUDIO_TABS: readonly ImageGenStudioTabMeta[] = [
+  {
+    id: 'comfyui',
+    label: 'ComfyUI',
+    backends: ['comfyui'],
+    defaultBackend: 'comfyui',
+    description: 'Node graphs, Zero-JSON Qwen/Flux pipelines & custom API workflows',
+  },
+  {
+    id: 'gemini-rest',
+    label: 'Online Gemini / Custom REST',
+    backends: ['gemini', 'custom-rest', 'openai-images'],
+    defaultBackend: 'gemini',
+    description: 'Cloud Gemini image synthesis, custom REST & OpenAI-compatible APIs',
+  },
+  {
+    id: 'a1111',
+    label: 'SD WebUI / Forge',
+    backends: ['a1111'],
+    defaultBackend: 'a1111',
+    description: 'Automatic1111, Forge & SD.Next local WebUI API',
+  },
+] as const;
+
+export const GEMINI_REST_SUB_PROTOCOLS: ReadonlyArray<{
+  backend: ImageGenBackendType;
+  label: string;
+  shortLabel: string;
+}> = [
+  { backend: 'gemini', label: 'Online Gemini AI', shortLabel: 'Online Gemini' },
+  { backend: 'custom-rest', label: 'Custom REST (/generate)', shortLabel: 'Custom REST' },
+  { backend: 'openai-images', label: 'OpenAI Images API', shortLabel: 'OpenAI API' },
+];
+
+export function getImageGenStudioTabForBackend(
+  backend: ImageGenBackendType
+): ImageGenStudioTabId {
+  if (backend === 'comfyui') return 'comfyui';
+  if (backend === 'a1111') return 'a1111';
+  return 'gemini-rest';
+}
+
+export function resolveBackendForStudioTab(
+  tabId: ImageGenStudioTabId,
+  currentBackend?: ImageGenBackendType
+): ImageGenBackendType {
+  const tab = IMAGE_GEN_STUDIO_TABS.find((t) => t.id === tabId) ?? IMAGE_GEN_STUDIO_TABS[0];
+  if (currentBackend && tab.backends.includes(currentBackend)) {
+    return currentBackend;
+  }
+  return tab.defaultBackend;
+}
+
 export const IMAGE_GEN_ASPECT_PRESETS: ImageGenAspectPreset[] = [
   { id: '1:1', label: '1:1 Square', width: 1024, height: 1024 },
   { id: '3:4', label: '3:4 Portrait', width: 896, height: 1152 },
