@@ -12,7 +12,31 @@ import type { ProgressiveDownloadProgress } from './progressiveDownloader';
 
 export const PAUSED_DIRECT_STORAGE_KEY = 'fullres_paused_direct_v1';
 export const PAUSED_ARCHIVE_STORAGE_KEY = 'fullres_paused_archive_v1';
+export const CAPTURE_SHOW_PREVIEWS_STORAGE_KEY = 'fv_capture_show_previews_v1';
 export const MAX_WORKING_TRAY_ITEMS = 24;
+
+export function readCaptureShowPreviewsPreference(
+  storage: Storage | null | undefined
+): boolean {
+  try {
+    const raw = storage?.getItem(CAPTURE_SHOW_PREVIEWS_STORAGE_KEY);
+    if (raw === 'false' || raw === '0') return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+export function writeCaptureShowPreviewsPreference(
+  storage: Storage | null | undefined,
+  showPreviews: boolean
+): void {
+  try {
+    storage?.setItem(CAPTURE_SHOW_PREVIEWS_STORAGE_KEY, showPreviews ? 'true' : 'false');
+  } catch {
+    // ignore storage quota / private mode errors
+  }
+}
 
 export interface PersistedDirectSaveContext {
   images: ScrapedImage[];

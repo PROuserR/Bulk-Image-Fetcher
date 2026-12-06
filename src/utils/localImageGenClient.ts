@@ -19,6 +19,7 @@ import {
   ImageGenBackendType,
   ImageGenEndpointSettings,
   ImageGenRequestParams,
+  inspectComfyQueueStatus,
   mapDimensionsToGeminiAspectRatio,
   MAX_EXTRA_REFERENCE_IMAGES,
   ONLINE_GEMINI_IMAGE_MODELS,
@@ -56,6 +57,8 @@ export interface ImageGenProgressCallbacks {
   onStatus?: (message: string) => void;
   onProgress?: (fraction: number) => void;
   comfyCapabilities?: ComfyServerCapabilities | null;
+  comfyTimeoutMs?: number;
+  comfyPollIntervalMs?: number;
 }
 
 function formatDirectBrowserConnectionError(
@@ -979,46 +982,243 @@ export async function generateImagesWithLocalBackend(
     }
 
     callbacks.onStatus?.('Executing nodes on ComfyUI...');
-    const maxAttempts = 240; // ~4 minutes at 1s/poll
-    let outputRefs: { filename: string; subfolder: string; type: string }[] = [];
+    const activeTimeoutMs = Math.max(20, callbacks.comfyTimeoutMs ?? 600_000); // 10 minutes active execution
+    const maxTotalWaitMs = Math.max(activeTimeoutMs, activeTimeoutMs * 2); // Up to 20 minutes if queued behind pending jobs
+    const pollStartedAt = Date.now();
+    let execDeadline = pollStartedAt + activeTimeoutMs;
+    const hardDeadline = pollStartedAt + maxTotalWaitMs;
 
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    let outputRefs: { filename: string; subfolder: string; type: string }[] = [];
+    let consecutivePollErrors = 0;
+    let lastPollError = '';
+    let consecutiveAbsentChecks = 0;
+    let seenRunningOrPending = false;
+    let lastStateHint = 'waiting for ComfyUI node outputs';
+
+    const fetchComfyHistoryOnly = async (): Promise<{ ok: boolean; status: number; data: unknown; errorText?: string }> => {
+      try {
+        if (transport === 'browser-direct') {
+          const resp = await fetch(`${baseUrl}/history/${encodeURIComponent(promptId)}`, {
+            signal: callbacks.signal,
+          });
+          if (!resp.ok) {
+            return { ok: false, status: resp.status, data: {}, errorText: `HTTP ${resp.status}` };
+          }
+          const data = await resp.json().catch(() => ({}));
+          return { ok: true, status: resp.status, data };
+        }
+        const resp = await fetch('/api/ai/local-image-gen', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'comfy-history',
+            backend: 'comfyui',
+            baseUrl,
+            promptId,
+          }),
+          signal: callbacks.signal,
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          return {
+            ok: false,
+            status: resp.status,
+            data: {},
+            errorText: String((data as any)?.error || `HTTP ${resp.status}`),
+          };
+        }
+        return { ok: true, status: resp.status, data };
+      } catch (err: any) {
+        if (err?.name === 'AbortError') throw err;
+        return { ok: false, status: 0, data: {}, errorText: err?.message || 'Network error' };
+      }
+    };
+
+    const fetchComfyQueueOnly = async (): Promise<unknown> => {
+      try {
+        if (transport !== 'browser-direct') return null;
+        const resp = await fetch(`${baseUrl}/queue`, {
+          signal: callbacks.signal,
+        });
+        if (!resp.ok) return null;
+        return await resp.json().catch(() => null);
+      } catch (err: any) {
+        if (err?.name === 'AbortError') throw err;
+        return null;
+      }
+    };
+
+    const fetchComfyStatusSnapshot = async (): Promise<{
+      ok: boolean;
+      status: number;
+      histJson: unknown;
+      queueJson: unknown;
+      errorText?: string;
+    }> => {
+      if (transport === 'browser-direct') {
+        const histRes = await fetchComfyHistoryOnly();
+        if (!histRes.ok) {
+          return {
+            ok: false,
+            status: histRes.status,
+            histJson: {},
+            queueJson: null,
+            errorText: histRes.errorText,
+          };
+        }
+        const immediateParsed = extractComfyHistoryImages(histRes.data, promptId);
+        if (immediateParsed.error || (immediateParsed.completed && immediateParsed.images.length > 0)) {
+          return {
+            ok: true,
+            status: histRes.status,
+            histJson: histRes.data,
+            queueJson: null,
+          };
+        }
+        const queueJson = await fetchComfyQueueOnly();
+        return {
+          ok: true,
+          status: histRes.status,
+          histJson: histRes.data,
+          queueJson,
+        };
+      }
+
+      try {
+        const resp = await fetch('/api/ai/local-image-gen', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'comfy-status',
+            backend: 'comfyui',
+            baseUrl,
+            promptId,
+          }),
+          signal: callbacks.signal,
+        });
+        const data = (await resp.json().catch(() => ({}))) as Record<string, any>;
+        if (!resp.ok) {
+          return {
+            ok: false,
+            status: resp.status,
+            histJson: {},
+            queueJson: null,
+            errorText: String(data?.error || `HTTP ${resp.status}`),
+          };
+        }
+        const histJson = 'history' in data ? data.history : data;
+        const queueJson = 'queue' in data ? data.queue : null;
+        return { ok: true, status: resp.status, histJson, queueJson };
+      } catch (err: any) {
+        if (err?.name === 'AbortError') throw err;
+        return {
+          ok: false,
+          status: 0,
+          histJson: {},
+          queueJson: null,
+          errorText: err?.message || 'Network error',
+        };
+      }
+    };
+
+    while (Date.now() < Math.min(execDeadline, hardDeadline)) {
       if (callbacks.signal?.aborted) {
         throw new DOMException('Aborted', 'AbortError');
       }
 
-      const histJson =
-        transport === 'browser-direct'
-          ? await fetch(`${baseUrl}/history/${encodeURIComponent(promptId)}`, {
-              signal: callbacks.signal,
-            }).then((r) => (r.ok ? r.json() : {}))
-          : await fetch('/api/ai/local-image-gen', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'comfy-history',
-                backend: 'comfyui',
-                baseUrl,
-                promptId,
-              }),
-              signal: callbacks.signal,
-            }).then((r) => (r.ok ? r.json() : {}));
+      const snap = await fetchComfyStatusSnapshot();
+      if (!snap.ok) {
+        consecutivePollErrors += 1;
+        lastPollError = snap.errorText || `HTTP ${snap.status}`;
+        if (consecutivePollErrors >= 6) {
+          throw new Error(
+            `Lost connection to ComfyUI while polling workflow outputs (${lastPollError}).`
+          );
+        }
+        const errDelay = callbacks.comfyPollIntervalMs ?? 1500;
+        if (Date.now() + errDelay >= Math.min(execDeadline, hardDeadline)) break;
+        await sleepAbortable(errDelay, callbacks.signal);
+        continue;
+      }
 
-      const parsedHist = extractComfyHistoryImages(histJson, promptId);
+      consecutivePollErrors = 0;
+      const parsedHist = extractComfyHistoryImages(snap.histJson, promptId);
       if (parsedHist.error) {
         throw new Error(parsedHist.error);
       }
-      if (parsedHist.completed && parsedHist.images.length > 0) {
+      if (parsedHist.images.length > 0) {
         outputRefs = parsedHist.images;
         break;
       }
+      if (parsedHist.completed && parsedHist.images.length === 0) {
+        throw new Error(
+          'ComfyUI finished executing the workflow without saving any image outputs. Check that your workflow includes a SaveImage or PreviewImage node (SaveImageWebsocket-only graphs do not expose HTTP history outputs).'
+        );
+      }
 
-      callbacks.onProgress?.(Math.min(0.9, 0.22 + attempt * 0.015));
-      await sleepAbortable(900, callbacks.signal);
+      const queueStatus = inspectComfyQueueStatus(snap.queueJson, promptId);
+      const elapsedSec = Math.max(1, Math.round((Date.now() - pollStartedAt) / 1000));
+
+      if (queueStatus.state === 'pending') {
+        consecutiveAbsentChecks = 0;
+        seenRunningOrPending = true;
+        execDeadline = Math.min(hardDeadline, Date.now() + activeTimeoutMs);
+        lastStateHint = `still pending in ComfyUI queue (#${queueStatus.pendingPosition ?? 1} ahead)`;
+        callbacks.onStatus?.(
+          `Queued in ComfyUI (#${queueStatus.pendingPosition ?? 1} in queue · ${elapsedSec}s)...`
+        );
+      } else if (queueStatus.state === 'running') {
+        consecutiveAbsentChecks = 0;
+        seenRunningOrPending = true;
+        lastStateHint = 'actively executing nodes on ComfyUI';
+        callbacks.onStatus?.(`Executing nodes on ComfyUI (${elapsedSec}s)...`);
+      } else if (queueStatus.known && queueStatus.state === 'absent') {
+        // Re-check history once after seeing the job absent from /queue to avoid race on completion
+        const recheckHist = await fetchComfyHistoryOnly();
+        if (recheckHist.ok) {
+          const recheckParsed = extractComfyHistoryImages(recheckHist.data, promptId);
+          if (recheckParsed.error) {
+            throw new Error(recheckParsed.error);
+          }
+          if (recheckParsed.images.length > 0) {
+            outputRefs = recheckParsed.images;
+            break;
+          }
+          if (recheckParsed.completed && recheckParsed.images.length === 0) {
+            throw new Error(
+              'ComfyUI finished executing the workflow without saving any image outputs. Check that your workflow includes a SaveImage or PreviewImage node (SaveImageWebsocket-only graphs do not expose HTTP history outputs).'
+            );
+          }
+        }
+        consecutiveAbsentChecks += 1;
+        lastStateHint = 'missing from ComfyUI queue and history';
+        const absentThreshold = seenRunningOrPending ? 4 : 8;
+        if (consecutiveAbsentChecks >= absentThreshold) {
+          throw new Error(
+            'ComfyUI job is no longer present in the queue or history (execution may have been cancelled, cleared, or ComfyUI restarted).'
+          );
+        }
+      }
+
+      const progressFrac = Math.min(
+        0.92,
+        0.22 + ((Date.now() - pollStartedAt) / Math.max(activeTimeoutMs, 60_000)) * 0.68
+      );
+      callbacks.onProgress?.(progressFrac);
+
+      const adaptiveDelay =
+        callbacks.comfyPollIntervalMs ??
+        (elapsedSec < 15 ? 800 : elapsedSec < 90 ? 1200 : 1800);
+      const remainingMs = Math.min(execDeadline, hardDeadline) - Date.now();
+      if (remainingMs <= 0) break;
+      await sleepAbortable(Math.min(adaptiveDelay, remainingMs), callbacks.signal);
     }
 
     if (outputRefs.length === 0) {
-      throw new Error('Timed out waiting for ComfyUI workflow outputs.');
+      const waitedSec = Math.max(1, Math.round((Date.now() - pollStartedAt) / 1000));
+      throw new Error(
+        `Timed out waiting for ComfyUI workflow outputs after ${waitedSec}s (${lastStateHint}). Check ComfyUI logs if a heavy model load or sampler node stalled.`
+      );
     }
 
     callbacks.onStatus?.(`Fetching ${outputRefs.length} output image${outputRefs.length === 1 ? '' : 's'}...`);

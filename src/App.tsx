@@ -93,8 +93,10 @@ import {
   clearPausedArchiveStorage,
   clearPausedDirectSaveStorage,
   mergeWorkingTrayItems,
+  readCaptureShowPreviewsPreference,
   readPausedArchiveFromStorage,
   readPausedDirectSaveFromStorage,
+  writeCaptureShowPreviewsPreference,
   writePausedArchiveToStorage,
   writePausedDirectSaveToStorage,
 } from './utils/workspaceTransferHelpers';
@@ -256,6 +258,7 @@ export default function App() {
     archiveMeta?: ArchiveChecksumMeta | null;
     initialTab: 'manifest' | 'verify';
   } | null>(null);
+  const [showCapturePreviews, setShowCapturePreviews] = useState<boolean>(true);
 
   const directSaveAbortRef = useRef<AbortController | null>(null);
   const archiveAbortRef = useRef<AbortController | null>(null);
@@ -476,6 +479,8 @@ export default function App() {
     } catch {
       // ignore storage restrictions
     }
+
+    setShowCapturePreviews(readCaptureShowPreviewsPreference(window.localStorage));
 
     const initialPreset = getActiveExportPreset();
     if (initialPreset) {
@@ -1991,6 +1996,17 @@ export default function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
+  const handleToggleCapturePreviews = useCallback((nextValue?: boolean) => {
+    setShowCapturePreviews((prev) => {
+      const resolved = typeof nextValue === 'boolean' ? nextValue : !prev;
+      writeCaptureShowPreviewsPreference(
+        typeof window !== 'undefined' ? window.localStorage : null,
+        resolved
+      );
+      return resolved;
+    });
+  }, []);
+
   const handleStageInTray = useCallback(
     (targets: ScrapedImage[], customNotice?: string) => {
       if (!targets.length) return;
@@ -2190,6 +2206,8 @@ export default function App() {
                   onModeHandled={handleClearRequestedMode}
                   compactHeader={images.length > 0 || Boolean(nestedDiscovery)}
                   onSelectTab={handleSelectTab}
+                  showPreviews={showCapturePreviews}
+                  onToggleShowPreviews={handleToggleCapturePreviews}
                 />
 
                 {nestedDiscovery && nestedDiscovery.galleries.length > 0 && (
@@ -2278,6 +2296,8 @@ export default function App() {
                     onSendToImageGen={handleSendToImageGen}
                     onStageInTray={handleStageInTray}
                     onOpenChecksumVerifier={handleOpenGalleryChecksumVerifier}
+                    showPreviews={showCapturePreviews}
+                    onToggleShowPreviews={handleToggleCapturePreviews}
                   />
                 )}
               </div>

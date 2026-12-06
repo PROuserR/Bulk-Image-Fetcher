@@ -262,23 +262,57 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(uploadJson);
     }
 
-    if (action === 'comfy-history' && backend === 'comfyui') {
+    if ((action === 'comfy-history' || action === 'comfy-status') && backend === 'comfyui') {
       const promptId = String(body?.promptId || '').trim();
-      if (!promptId || !/^[a-zA-Z0-9_-]{4,128}$/.test(promptId)) {
+      if (!promptId || !/^[a-zA-Z0-9._:-]{4,128}$/.test(promptId)) {
         return NextResponse.json({ error: 'Invalid ComfyUI promptId.' }, { status: 400 });
       }
-      const histResp = await fetch(`${baseUrl}/history/${encodeURIComponent(promptId)}`, {
-        headers: { Accept: 'application/json', ...optionalAuth },
-        signal: req.signal ?? AbortSignal.timeout(10_000),
-      });
+
+      const timeoutSignal = AbortSignal.timeout(20_000);
+      const signal =
+        req.signal && typeof AbortSignal.any === 'function'
+          ? AbortSignal.any([req.signal, timeoutSignal])
+          : timeoutSignal;
+
+      if (action === 'comfy-history') {
+        const histResp = await fetch(`${baseUrl}/history/${encodeURIComponent(promptId)}`, {
+          headers: { Accept: 'application/json', ...optionalAuth },
+          signal,
+        });
+        if (!histResp.ok) {
+          return NextResponse.json(
+            { error: `ComfyUI history check failed (HTTP ${histResp.status})` },
+            { status: 502 }
+          );
+        }
+        const histJson = await histResp.json().catch(() => ({}));
+        return NextResponse.json(histJson);
+      }
+
+      const [histResp, queueResp] = await Promise.all([
+        fetch(`${baseUrl}/history/${encodeURIComponent(promptId)}`, {
+          headers: { Accept: 'application/json', ...optionalAuth },
+          signal,
+        }),
+        fetch(`${baseUrl}/queue`, {
+          headers: { Accept: 'application/json', ...optionalAuth },
+          signal,
+        }).catch(() => null),
+      ]);
+
       if (!histResp.ok) {
         return NextResponse.json(
           { error: `ComfyUI history check failed (HTTP ${histResp.status})` },
-          { status: 502 }
+          { status: histResp.status >= 400 && histResp.status < 600 ? histResp.status : 502 }
         );
       }
+
       const histJson = await histResp.json().catch(() => ({}));
-      return NextResponse.json(histJson);
+      const queueJson = queueResp && queueResp.ok ? await queueResp.json().catch(() => null) : null;
+      return NextResponse.json({
+        history: histJson,
+        queue: queueJson,
+      });
     }
 
     if (action === 'comfy-view' && backend === 'comfyui') {

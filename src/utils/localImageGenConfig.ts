@@ -1227,57 +1227,186 @@ export interface ComfyOutputImageRef {
   type: string;
 }
 
+const COMFY_IMAGE_EXT_RE = /\.(png|jpe?g|webp|bmp|gif)$/i;
+
+function formatComfyExecutionErrorMessage(messages: unknown[]): string {
+  const parts: string[] = [];
+  for (const msg of messages) {
+    if (!Array.isArray(msg)) continue;
+    const msgType = String(msg[0] || '');
+    const detail = msg[1] && typeof msg[1] === 'object' ? (msg[1] as Record<string, any>) : null;
+    if (msgType === 'execution_error' && detail) {
+      const nodeLabel = detail.node_type
+        ? `Node #${detail.node_id ?? '?'} (${detail.node_type})`
+        : detail.node_id
+          ? `Node #${detail.node_id}`
+          : 'ComfyUI node';
+      const exc = String(detail.exception_message || detail.exception_type || 'execution error').trim();
+      parts.push(`${nodeLabel}: ${exc.slice(0, 320)}`);
+    } else if (msgType === 'execution_interrupted') {
+      parts.push('ComfyUI execution was interrupted.');
+    } else if (detail) {
+      parts.push(JSON.stringify(detail).slice(0, 260));
+    }
+  }
+  return parts.join(' ').trim();
+}
+
 export function extractComfyHistoryImages(
   historyPayload: unknown,
   promptId: string
 ): {
   completed: boolean;
+  foundEntry?: boolean;
   error?: string;
   images: ComfyOutputImageRef[];
 } {
   if (!historyPayload || typeof historyPayload !== 'object') {
-    return { completed: false, images: [] };
+    return { completed: false, foundEntry: false, images: [] };
   }
 
   const root = historyPayload as Record<string, any>;
-  const entry = root[promptId] ?? (root.outputs || root.status ? root : null);
+  let entry = root[promptId];
+  if (!entry) {
+    const targetLower = promptId.trim().toLowerCase();
+    const matchedKey = Object.keys(root).find((k) => k.trim().toLowerCase() === targetLower);
+    if (matchedKey) {
+      entry = root[matchedKey];
+    } else if (root.outputs || root.status) {
+      entry = root;
+    }
+  }
   if (!entry || typeof entry !== 'object') {
-    return { completed: false, images: [] };
+    return { completed: false, foundEntry: false, images: [] };
   }
 
   const statusObj = entry.status;
-  if (statusObj?.status_str === 'error') {
-    const messages = Array.isArray(statusObj.messages) ? statusObj.messages : [];
-    const errDetail = messages
-      .map((m: unknown) => (Array.isArray(m) ? JSON.stringify(m[1] ?? m[0]) : String(m)))
-      .join(' ');
+  const messages = Array.isArray(statusObj?.messages) ? statusObj.messages : [];
+  const hasMessageError = messages.some(
+    (m: unknown) =>
+      Array.isArray(m) && (m[0] === 'execution_error' || m[0] === 'execution_interrupted')
+  );
+  if (statusObj?.status_str === 'error' || hasMessageError) {
+    const errDetail = formatComfyExecutionErrorMessage(messages);
     return {
       completed: true,
+      foundEntry: true,
       error: errDetail || 'ComfyUI execution failed.',
       images: [],
     };
   }
 
-  const images: ComfyOutputImageRef[] = [];
+  const outputImages: ComfyOutputImageRef[] = [];
+  const tempImages: ComfyOutputImageRef[] = [];
+  const seenKeys = new Set<string>();
+
+  const pushRef = (raw: any) => {
+    if (!raw || typeof raw !== 'object' || !raw.filename) return;
+    const filename = String(raw.filename).trim();
+    if (!filename) return;
+    const subfolder = String(raw.subfolder || '');
+    const type = String(raw.type || 'output');
+    const dedupKey = `${type}::${subfolder}::${filename}`;
+    if (seenKeys.has(dedupKey)) return;
+    seenKeys.add(dedupKey);
+    const ref: ComfyOutputImageRef = { filename, subfolder, type };
+    if (type === 'temp') {
+      tempImages.push(ref);
+    } else {
+      outputImages.push(ref);
+    }
+  };
+
   const outputs = entry.outputs;
   if (outputs && typeof outputs === 'object') {
     for (const nodeOutput of Object.values(outputs as Record<string, any>)) {
       if (!nodeOutput || typeof nodeOutput !== 'object') continue;
-      if (Array.isArray(nodeOutput.images)) {
-        for (const img of nodeOutput.images) {
-          if (!img || typeof img !== 'object' || !img.filename) continue;
-          images.push({
-            filename: String(img.filename),
-            subfolder: String(img.subfolder || ''),
-            type: String(img.type || 'output'),
-          });
+      const imageCandidates = [
+        ...(Array.isArray(nodeOutput.images) ? nodeOutput.images : []),
+        ...(Array.isArray(nodeOutput.ui?.images) ? nodeOutput.ui.images : []),
+      ];
+      for (const img of imageCandidates) {
+        pushRef(img);
+      }
+      if (Array.isArray(nodeOutput.gifs)) {
+        for (const gif of nodeOutput.gifs) {
+          if (gif && typeof gif === 'object' && COMFY_IMAGE_EXT_RE.test(String(gif.filename || ''))) {
+            pushRef(gif);
+          }
         }
       }
     }
   }
 
-  const completed = Boolean(statusObj?.completed) || images.length > 0;
-  return { completed, images };
+  const images = outputImages.length > 0 ? outputImages : tempImages;
+  const completed =
+    Boolean(statusObj?.completed) || statusObj?.status_str === 'success' || images.length > 0;
+  return { completed, foundEntry: true, images };
+}
+
+export interface ComfyQueueInspection {
+  known: boolean;
+  state: 'running' | 'pending' | 'absent';
+  pendingPosition?: number;
+  runningCount: number;
+  pendingCount: number;
+}
+
+function queueEntryMatchesPromptId(entry: unknown, targetPromptId: string): boolean {
+  if (Array.isArray(entry)) {
+    return typeof entry[1] === 'string' && entry[1].trim() === targetPromptId;
+  }
+  if (entry && typeof entry === 'object') {
+    const id = (entry as Record<string, unknown>).prompt_id;
+    return typeof id === 'string' && id.trim() === targetPromptId;
+  }
+  return false;
+}
+
+export function inspectComfyQueueStatus(
+  queuePayload: unknown,
+  promptId: string
+): ComfyQueueInspection {
+  if (!queuePayload || typeof queuePayload !== 'object') {
+    return { known: false, state: 'absent', runningCount: 0, pendingCount: 0 };
+  }
+  const rec = queuePayload as Record<string, unknown>;
+  const hasRunning = Array.isArray(rec.queue_running);
+  const hasPending = Array.isArray(rec.queue_pending);
+  if (!hasRunning && !hasPending) {
+    return { known: false, state: 'absent', runningCount: 0, pendingCount: 0 };
+  }
+
+  const running = hasRunning ? (rec.queue_running as unknown[]) : [];
+  const pending = hasPending ? (rec.queue_pending as unknown[]) : [];
+  const cleanId = promptId.trim();
+
+  if (running.some((entry) => queueEntryMatchesPromptId(entry, cleanId))) {
+    return {
+      known: true,
+      state: 'running',
+      runningCount: running.length,
+      pendingCount: pending.length,
+    };
+  }
+
+  const pendingIdx = pending.findIndex((entry) => queueEntryMatchesPromptId(entry, cleanId));
+  if (pendingIdx >= 0) {
+    return {
+      known: true,
+      state: 'pending',
+      pendingPosition: pendingIdx + 1,
+      runningCount: running.length,
+      pendingCount: pending.length,
+    };
+  }
+
+  return {
+    known: true,
+    state: 'absent',
+    runningCount: running.length,
+    pendingCount: pending.length,
+  };
 }
 
 export function extractImagesFromA1111Response(payload: unknown): {

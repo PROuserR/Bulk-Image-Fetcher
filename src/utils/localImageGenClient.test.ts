@@ -259,4 +259,196 @@ test('discoverImageGenModels falls back to browser-direct in Auto mode when remo
   }
 });
 
+test('ComfyUI polling fails immediately when workflow completes without saved output images', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === 'http://127.0.0.1:8188/prompt' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ prompt_id: 'comfy-empty-1' }), { status: 200 });
+      }
+      if (url === 'http://127.0.0.1:8188/history/comfy-empty-1') {
+        return new Response(
+          JSON.stringify({
+            'comfy-empty-1': {
+              status: { completed: true, status_str: 'success' },
+              outputs: {},
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    }) as typeof fetch;
 
+    await assert.rejects(
+      () =>
+        generateImagesWithLocalBackend(
+          {
+            backend: 'comfyui',
+            baseUrl: 'http://127.0.0.1:8188',
+            customEndpointPath: '',
+            model: 'sd.safetensors',
+            transport: 'auto',
+            comfyWorkflowTemplate: '',
+          },
+          BASE_PARAMS,
+          { comfyTimeoutMs: 5000, comfyPollIntervalMs: 5 }
+        ),
+      /without saving any image outputs/i
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('ComfyUI polling tracks pending/running queue state and detects jobs dropped from queue', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    let pollStep = 0;
+    const statuses: string[] = [];
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === 'http://127.0.0.1:8188/prompt' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ prompt_id: 'comfy-q-1' }), { status: 200 });
+      }
+      if (url === 'http://127.0.0.1:8188/history/comfy-q-1') {
+        pollStep += 1;
+        if (pollStep >= 3) {
+          return new Response(
+            JSON.stringify({
+              'comfy-q-1': {
+                status: { completed: true },
+                outputs: { '8': { images: [{ filename: 'done.png', subfolder: '', type: 'output' }] } },
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      if (url === 'http://127.0.0.1:8188/queue') {
+        if (pollStep === 1) {
+          return new Response(
+            JSON.stringify({
+              queue_running: [[1, 'other-job']],
+              queue_pending: [[2, 'comfy-q-1']],
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            queue_running: [[2, 'comfy-q-1']],
+            queue_pending: [],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.startsWith('http://127.0.0.1:8188/view?')) {
+        return new Response(pngBytes, { status: 200, headers: { 'Content-Type': 'image/png' } });
+      }
+      return new Response('Not found', { status: 404 });
+    }) as typeof fetch;
+
+    const out = await generateImagesWithLocalBackend(
+      {
+        backend: 'comfyui',
+        baseUrl: 'http://127.0.0.1:8188',
+        customEndpointPath: '',
+        model: 'sd.safetensors',
+        transport: 'auto',
+        comfyWorkflowTemplate: '',
+      },
+      BASE_PARAMS,
+      {
+        onStatus: (s) => statuses.push(s),
+        comfyTimeoutMs: 5000,
+        comfyPollIntervalMs: 5,
+      }
+    );
+    assert.equal(out.length, 1);
+    assert.ok(statuses.some((s) => /Queued in ComfyUI \(#1 in queue/i.test(s)));
+    assert.ok(statuses.some((s) => /Executing nodes on ComfyUI/i.test(s)));
+
+    // Now simulate a dropped/cleared job (absent from both history and queue)
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === 'http://127.0.0.1:8188/prompt' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ prompt_id: 'comfy-drop-1' }), { status: 200 });
+      }
+      if (url === 'http://127.0.0.1:8188/history/comfy-drop-1') {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      if (url === 'http://127.0.0.1:8188/queue') {
+        return new Response(JSON.stringify({ queue_running: [], queue_pending: [] }), { status: 200 });
+      }
+      return new Response('Not found', { status: 404 });
+    }) as typeof fetch;
+
+    await assert.rejects(
+      () =>
+        generateImagesWithLocalBackend(
+          {
+            backend: 'comfyui',
+            baseUrl: 'http://127.0.0.1:8188',
+            customEndpointPath: '',
+            model: 'sd.safetensors',
+            transport: 'auto',
+            comfyWorkflowTemplate: '',
+          },
+          BASE_PARAMS,
+          { comfyTimeoutMs: 5000, comfyPollIntervalMs: 2 }
+        ),
+      /no longer present in the queue or history/i
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('ComfyUI polling surfaces diagnostic timeout message with duration and state when execution stalls', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === 'http://127.0.0.1:8188/prompt' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ prompt_id: 'comfy-stall-1' }), { status: 200 });
+      }
+      if (url === 'http://127.0.0.1:8188/history/comfy-stall-1') {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      if (url === 'http://127.0.0.1:8188/queue') {
+        return new Response(
+          JSON.stringify({
+            queue_running: [[1, 'comfy-stall-1']],
+            queue_pending: [],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    }) as typeof fetch;
+
+    await assert.rejects(
+      () =>
+        generateImagesWithLocalBackend(
+          {
+            backend: 'comfyui',
+            baseUrl: 'http://127.0.0.1:8188',
+            customEndpointPath: '',
+            model: 'sd.safetensors',
+            transport: 'auto',
+            comfyWorkflowTemplate: '',
+          },
+          BASE_PARAMS,
+          { comfyTimeoutMs: 45, comfyPollIntervalMs: 10 }
+        ),
+      /Timed out waiting for ComfyUI workflow outputs after .*actively executing nodes on ComfyUI/i
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

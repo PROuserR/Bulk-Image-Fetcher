@@ -36,6 +36,8 @@ import {
   ChevronDown,
   FileJson,
   X,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
   ScrapedImage,
@@ -111,6 +113,8 @@ interface GalleryViewProps {
   onSendToImageGen?: (targetImages: ScrapedImage[]) => void;
   onStageInTray?: (targetImages: ScrapedImage[]) => void;
   onOpenChecksumVerifier?: (targetImages: ScrapedImage[]) => void;
+  showPreviews?: boolean;
+  onToggleShowPreviews?: (show?: boolean) => void;
 }
 
 interface GalleryCardProps {
@@ -119,12 +123,14 @@ interface GalleryCardProps {
   sourceUrl: string;
   isSelected: boolean;
   aspectMode: 'wide' | 'contact';
+  isPreviewEnabled?: boolean;
   previewInfo?: PreviewStateInfo;
   faceScan?: FaceScanResult;
   onToggleSelect: (id: string, e: React.MouseEvent) => void;
   onCardClick: (img: ScrapedImage, e: React.MouseEvent) => void;
   onSelectImage: (img: ScrapedImage) => void;
   onPreviewUpdate: (id: string, info: PreviewStateInfo) => void;
+  onRevealPreview?: (id: string) => void;
 }
 
 const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
@@ -133,14 +139,17 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
   sourceUrl,
   isSelected,
   aspectMode,
+  isPreviewEnabled = true,
   previewInfo,
   faceScan,
   onToggleSelect,
   onCardClick,
   onSelectImage,
   onPreviewUpdate,
+  onRevealPreview,
 }) => {
   const candidateUrls = useMemo(() => {
+    if (!isPreviewEnabled) return [];
     const urls: string[] = [];
     const addCandidate = (u?: string) => {
       if (u && !isBlankOrPlaceholderUrl(u) && !urls.includes(u)) {
@@ -171,16 +180,17 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
       if (!urls.includes(proxyUrl)) urls.push(proxyUrl);
     }
     return urls;
-  }, [img.thumbnailUrl, img.fullUrl, img.fallbackUrl, img.isUnshrunk, sourceUrl]);
+  }, [isPreviewEnabled, img.thumbnailUrl, img.fullUrl, img.fallbackUrl, img.isUnshrunk, sourceUrl]);
 
   const [candidateIdx, setCandidateIdx] = useState<number>(0);
 
   useEffect(() => {
     setCandidateIdx(0);
+    if (!isPreviewEnabled) return;
     if (candidateUrls.length === 0) {
       onPreviewUpdate(img.id, { status: 'broken' });
     }
-  }, [img.id, candidateUrls.length, onPreviewUpdate]);
+  }, [img.id, isPreviewEnabled, candidateUrls.length, onPreviewUpdate]);
 
   const activeSrc = candidateUrls[candidateIdx];
   const isBroken = candidateIdx >= candidateUrls.length || previewInfo?.status === 'broken';
@@ -222,51 +232,82 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
           aspectMode === 'wide' ? 'aspect-video' : 'aspect-[4/3]'
         } bg-[#EEEEEC] dark:bg-[#09090B] overflow-hidden flex items-center justify-center`}
       >
-        {!isBroken && !isLoaded && (
-          <div className="absolute inset-0 animate-pulse bg-zinc-200/80 dark:bg-zinc-800/60" />
-        )}
-
-        {!isBroken && activeSrc ? (
-          <img
-            data-face-img-id={img.id}
-            data-full-url={img.fullUrl}
-            src={activeSrc}
-            alt={img.altText}
-            draggable={false}
-            loading={cardIndex < 12 ? 'eager' : 'lazy'}
-            decoding="async"
-            fetchPriority={cardIndex < 8 ? 'high' : 'auto'}
-            referrerPolicy="no-referrer"
-            onLoad={(e) => {
-              const target = e.currentTarget;
-              if (target.naturalWidth <= 1 || target.naturalHeight <= 1) {
-                advanceFallback();
-                return;
-              }
-              if (activeSrc && (img.fullUrl || img.thumbnailUrl)) {
-                registerWorkingPreviewUrl(img.fullUrl || img.thumbnailUrl, activeSrc);
-                if (img.fullUrl) {
-                  void warmImageBlobCacheFromLoadedPreview(img.fullUrl, activeSrc);
-                }
-              }
-              onPreviewUpdate(img.id, {
-                status: 'loaded',
-                naturalWidth: target.naturalWidth,
-                naturalHeight: target.naturalHeight,
-              });
-            }}
-            onError={advanceFallback}
-            className={`w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out ${
-              isLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        ) : (
-          <div className="flex flex-col items-center justify-center p-4 text-center text-zinc-400 dark:text-zinc-500">
-            <ImageOff className="w-6 h-6 mb-1.5 opacity-70" />
-            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Preview unavailable
-            </span>
+        {!isPreviewEnabled ? (
+          <div className="flex flex-col items-center justify-center p-4 text-center gap-2">
+            <div className="w-9 h-9 rounded-full bg-zinc-200/80 dark:bg-zinc-800/80 flex items-center justify-center text-zinc-500 dark:text-zinc-400">
+              <EyeOff className="w-4 h-4" />
+            </div>
+            <div className="space-y-0.5">
+              <span className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                Preview Hidden · Data Saver
+              </span>
+              <span className="block text-[10px] font-mono uppercase text-zinc-500 dark:text-zinc-400">
+                {img.format} · {dims.width && dims.height ? `${dims.width}×${dims.height}` : dims.tier.toUpperCase()}
+              </span>
+            </div>
+            {onRevealPreview && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRevealPreview(img.id);
+                }}
+                className="relative z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] hover:border-blue-500 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer"
+              >
+                <Eye className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                <span>Load Preview</span>
+              </button>
+            )}
           </div>
+        ) : (
+          <>
+            {!isBroken && !isLoaded && (
+              <div className="absolute inset-0 animate-pulse bg-zinc-200/80 dark:bg-zinc-800/60" />
+            )}
+
+            {!isBroken && activeSrc ? (
+              <img
+                data-face-img-id={img.id}
+                data-full-url={img.fullUrl}
+                src={activeSrc}
+                alt={img.altText}
+                draggable={false}
+                loading={cardIndex < 12 ? 'eager' : 'lazy'}
+                decoding="async"
+                fetchPriority={cardIndex < 8 ? 'high' : 'auto'}
+                referrerPolicy="no-referrer"
+                onLoad={(e) => {
+                  const target = e.currentTarget;
+                  if (target.naturalWidth <= 1 || target.naturalHeight <= 1) {
+                    advanceFallback();
+                    return;
+                  }
+                  if (activeSrc && (img.fullUrl || img.thumbnailUrl)) {
+                    registerWorkingPreviewUrl(img.fullUrl || img.thumbnailUrl, activeSrc);
+                    if (img.fullUrl) {
+                      void warmImageBlobCacheFromLoadedPreview(img.fullUrl, activeSrc);
+                    }
+                  }
+                  onPreviewUpdate(img.id, {
+                    status: 'loaded',
+                    naturalWidth: target.naturalWidth,
+                    naturalHeight: target.naturalHeight,
+                  });
+                }}
+                onError={advanceFallback}
+                className={`w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out ${
+                  isLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+            ) : (
+              <div className="flex flex-col items-center justify-center p-4 text-center text-zinc-400 dark:text-zinc-500">
+                <ImageOff className="w-6 h-6 mb-1.5 opacity-70" />
+                <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  Preview unavailable
+                </span>
+              </div>
+            )}
+          </>
         )}
 
         {/* Top-left Select Checkbox */}
@@ -325,7 +366,14 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
                 ? `${dims.width}×${dims.height}`
                 : dims.tier.toUpperCase()}
             </span>
-            {isBroken ? (
+            {!isPreviewEnabled ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-amber-600 dark:text-amber-400 font-sans font-medium">
+                  Preview Off
+                </span>
+              </>
+            ) : isBroken ? (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="text-rose-600 dark:text-rose-400 font-sans font-medium">
@@ -480,10 +528,13 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
   onSendToImageGen,
   onStageInTray,
   onOpenChecksumVerifier,
+  showPreviews = true,
+  onToggleShowPreviews,
 }) => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<GalleryFilterState>(DEFAULT_GALLERY_FILTERS);
   const [previewMap, setPreviewMap] = useState<Record<string, PreviewStateInfo>>({});
+  const [revealedIds, setRevealedIds] = useState<Set<string>>(() => new Set());
   const [isLinksModalOpen, setIsLinksModalOpen] = useState<boolean>(false);
   const [aspectMode, setAspectMode] = useState<'wide' | 'contact'>('contact');
   const [groupByGallery, setGroupByGallery] = useState<boolean>(true);
@@ -492,6 +543,15 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
   const selectMenuRef = useRef<HTMLDivElement>(null);
   const studioMenuRef = useRef<HTMLDivElement>(null);
   const gridContainerRef = useRef<HTMLDivElement>(null);
+
+  const handleRevealSinglePreview = useCallback((id: string) => {
+    setRevealedIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     setCanPickFolder('showDirectoryPicker' in window && window.self === window.top);
@@ -522,9 +582,16 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
 
   useEffect(() => {
     setPreviewMap({});
+    setRevealedIds(new Set());
     setSelectedIds(new Set());
     setFilters((prev) => ({ ...prev, galleryId: 'all', onlyHumanFaces: false }));
   }, [sourceUrl]);
+
+  useEffect(() => {
+    if (showPreviews) {
+      setRevealedIds((prev) => (prev.size > 0 ? new Set() : prev));
+    }
+  }, [showPreviews]);
 
   useEffect(() => {
     const validIds = new Set(images.map((img) => img.id));
@@ -950,6 +1017,37 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
                 <RectangleHorizontal className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            {onToggleShowPreviews && (
+              <button
+                type="button"
+                data-testid="toggle-gallery-previews-btn"
+                onClick={() => onToggleShowPreviews(!showPreviews)}
+                aria-pressed={!showPreviews}
+                title={
+                  showPreviews
+                    ? 'Hide scraped image previews to save bandwidth and data'
+                    : 'Load and view scraped image previews in the grid'
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  !showPreviews
+                    ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
+                    : 'bg-[#EEEEEC] dark:bg-[#09090B] border-[#E2E2DF] dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-white/20'
+                }`}
+              >
+                {showPreviews ? (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
+                    <span>Hide Previews</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Show Previews</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
 
@@ -1449,6 +1547,32 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
         </div>
       </section>
 
+      {/* Data Saver Notice Banner */}
+      {!showPreviews && filteredImages.length > 0 && (
+        <div
+          data-testid="gallery-data-saver-banner"
+          className="fv-surface border border-blue-200 dark:border-blue-900/50 bg-blue-50/70 dark:bg-blue-950/25 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-center gap-2 text-blue-900 dark:text-blue-200">
+            <EyeOff className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>
+              <strong>Data Saver active:</strong> {filteredImages.length} image preview
+              {filteredImages.length === 1 ? ' is' : 's are'} hidden to save bandwidth. Selection, links export, and direct/ZIP downloads still work normally.
+            </span>
+          </div>
+          {onToggleShowPreviews && (
+            <button
+              type="button"
+              onClick={() => onToggleShowPreviews(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Load All Previews</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Contact-Sheet Grid (Grouped by Child Gallery or Flat) */}
       <div
         ref={gridContainerRef}
@@ -1533,6 +1657,7 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
                         cardIndex={sIdx === 0 ? itemIdx : 12 + itemIdx}
                         sourceUrl={img.galleryUrl || sourceUrl}
                         aspectMode={aspectMode}
+                        isPreviewEnabled={showPreviews || revealedIds.has(img.id)}
                         isSelected={selectedIds.has(img.id)}
                         previewInfo={previewMap[img.id]}
                         faceScan={faceScanMap?.[img.id]}
@@ -1540,6 +1665,7 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
                         onCardClick={handleCardClick}
                         onSelectImage={onSelectImage}
                         onPreviewUpdate={handlePreviewUpdate}
+                        onRevealPreview={handleRevealSinglePreview}
                       />
                     ))}
                   </div>
@@ -1556,6 +1682,7 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
                 cardIndex={idx}
                 sourceUrl={img.galleryUrl || sourceUrl}
                 aspectMode={aspectMode}
+                isPreviewEnabled={showPreviews || revealedIds.has(img.id)}
                 isSelected={selectedIds.has(img.id)}
                 previewInfo={previewMap[img.id]}
                 faceScan={faceScanMap?.[img.id]}
@@ -1563,6 +1690,7 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
                 onCardClick={handleCardClick}
                 onSelectImage={onSelectImage}
                 onPreviewUpdate={handlePreviewUpdate}
+                onRevealPreview={handleRevealSinglePreview}
               />
             ))}
           </div>

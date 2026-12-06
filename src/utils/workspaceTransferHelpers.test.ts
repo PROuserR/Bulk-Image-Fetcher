@@ -6,8 +6,10 @@ import {
   mergeWorkingTrayItems,
   PAUSED_ARCHIVE_STORAGE_KEY,
   PAUSED_DIRECT_STORAGE_KEY,
+  readCaptureShowPreviewsPreference,
   readPausedArchiveFromStorage,
   readPausedDirectSaveFromStorage,
+  writeCaptureShowPreviewsPreference,
   writePausedArchiveToStorage,
   writePausedDirectSaveToStorage,
 } from './workspaceTransferHelpers.ts';
@@ -180,3 +182,14 @@ test('paused archive storage roundtrips staged token metadata cleanly', () => {
   storage.setItem(PAUSED_ARCHIVE_STORAGE_KEY, '{bad-json');
   assert.equal(readPausedArchiveFromStorage(storage), null);
 });
+
+test('Capture Studio Data Saver preview preference defaults true and roundtrips cleanly', () => {
+  const storage = createMemoryStorage();
+  assert.equal(readCaptureShowPreviewsPreference(storage), true);
+  writeCaptureShowPreviewsPreference(storage, false);
+  assert.equal(readCaptureShowPreviewsPreference(storage), false);
+  writeCaptureShowPreviewsPreference(storage, true);
+  assert.equal(readCaptureShowPreviewsPreference(storage), true);
+  assert.equal(readCaptureShowPreviewsPreference(null), true);
+});
+

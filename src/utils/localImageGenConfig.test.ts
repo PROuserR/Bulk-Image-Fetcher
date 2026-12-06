@@ -16,6 +16,7 @@ import {
   getImageGenStudioTabForBackend,
   IMAGE_GEN_BACKEND_PRESETS,
   IMAGE_GEN_STUDIO_TABS,
+  inspectComfyQueueStatus,
   isOnlineImageGenBackend,
   loadImageGenSettings,
   LOCAL_IMAGE_GEN_SETTINGS_EVENT,
@@ -594,4 +595,101 @@ test('IMAGE_GEN_STUDIO_TABS organizes image generation into three tabs: ComfyUI,
   assert.equal(resolveBackendForStudioTab('gemini-rest', 'openai-images'), 'openai-images');
   assert.equal(GEMINI_REST_SUB_PROTOCOLS.length, 3);
 });
+
+test('extractComfyHistoryImages supports temp PreviewImage fallback, gifs image outputs, and execution_error messages', () => {
+  // Prefers final 'output' over intermediate 'temp' PreviewImage nodes
+  const preferOutput = extractComfyHistoryImages(
+    {
+      'pid-mix': {
+        status: { completed: true, status_str: 'success' },
+        outputs: {
+          '9': { images: [{ filename: 'preview.png', subfolder: '', type: 'temp' }] },
+          '12': { images: [{ filename: 'final.png', subfolder: 'sub', type: 'output' }] },
+        },
+      },
+    },
+    'pid-mix'
+  );
+  assert.equal(preferOutput.completed, true);
+  assert.deepEqual(preferOutput.images, [
+    { filename: 'final.png', subfolder: 'sub', type: 'output' },
+  ]);
+
+  // Falls back to temp PreviewImage or nodeOutput.gifs image files when no output type exists
+  const tempAndGif = extractComfyHistoryImages(
+    {
+      'pid-alt': {
+        status: { completed: true },
+        outputs: {
+          '5': { gifs: [{ filename: 'anim.webp', subfolder: '', type: 'output' }] },
+        },
+      },
+    },
+    'pid-alt'
+  );
+  assert.equal(tempAndGif.completed, true);
+  assert.equal(tempAndGif.images[0].filename, 'anim.webp');
+
+  // Extracts readable execution_error node diagnostics even when status_str is omitted
+  const execErr = extractComfyHistoryImages(
+    {
+      'pid-err': {
+        status: {
+          completed: false,
+          messages: [
+            [
+              'execution_error',
+              {
+                node_id: '10',
+                node_type: 'KSampler',
+                exception_message: 'CUDA out of memory',
+              },
+            ],
+          ],
+        },
+        outputs: {},
+      },
+    },
+    'pid-err'
+  );
+  assert.equal(execErr.completed, true);
+  assert.match(execErr.error || '', /Node #10 \(KSampler\): CUDA out of memory/);
+});
+
+test('inspectComfyQueueStatus identifies running, pending position, absent, and unknown queue payloads', () => {
+  const payload = {
+    queue_running: [[10, 'job-run']],
+    queue_pending: [
+      [11, 'job-wait-1'],
+      [12, 'job-wait-2'],
+    ],
+  };
+
+  assert.deepEqual(inspectComfyQueueStatus(payload, 'job-run'), {
+    known: true,
+    state: 'running',
+    runningCount: 1,
+    pendingCount: 2,
+  });
+  assert.deepEqual(inspectComfyQueueStatus(payload, 'job-wait-2'), {
+    known: true,
+    state: 'pending',
+    pendingPosition: 2,
+    runningCount: 1,
+    pendingCount: 2,
+  });
+  assert.deepEqual(inspectComfyQueueStatus(payload, 'job-gone'), {
+    known: true,
+    state: 'absent',
+    runningCount: 1,
+    pendingCount: 2,
+  });
+  assert.deepEqual(inspectComfyQueueStatus(null, 'job-run'), {
+    known: false,
+    state: 'absent',
+    runningCount: 0,
+    pendingCount: 0,
+  });
+});
+
 

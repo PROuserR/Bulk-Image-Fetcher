@@ -74,6 +74,8 @@ interface ScraperControlsProps {
   onModeHandled?: () => void;
   compactHeader?: boolean;
   onSelectTab?: (tab: WorkspaceTabId) => void;
+  showPreviews?: boolean;
+  onToggleShowPreviews?: (show?: boolean) => void;
 }
 
 export const ScraperControls: React.FC<ScraperControlsProps> = ({
@@ -95,6 +97,8 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
   requestedMode = null,
   onModeHandled,
   compactHeader = false,
+  showPreviews = true,
+  onToggleShowPreviews,
 }) => {
   const [mode, setMode] = useState<ExtractorMode>('url');
   const [url, setUrl] = useState(currentUrl);
@@ -435,18 +439,36 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
             {/* Mode: Webpage URL Options & Quick Test Presets */}
             {mode === 'url' && (
               <div className="pt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#E2E2DF] dark:border-white/[0.07] text-xs">
-                <label
-                  className="flex items-center gap-2 cursor-pointer select-none text-[#52525B] dark:text-[#A1A1AA] font-medium whitespace-nowrap"
-                  title="Resolves signed master links inside linked detail / photo subpages"
-                >
-                  <input
-                    type="checkbox"
-                    checked={followLinkedPages}
-                    onChange={(e) => setFollowLinkedPages(e.target.checked)}
-                    className="w-4 h-4 rounded border-[#D4D4D8] dark:border-white/[0.2] accent-[#2F6BFF] shrink-0 cursor-pointer"
-                  />
-                  <span>Follow Linked Detail Webpages</span>
-                </label>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <label
+                    className="flex items-center gap-2 cursor-pointer select-none text-[#52525B] dark:text-[#A1A1AA] font-medium whitespace-nowrap"
+                    title="Resolves signed master links inside linked detail / photo subpages"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={followLinkedPages}
+                      onChange={(e) => setFollowLinkedPages(e.target.checked)}
+                      className="w-4 h-4 rounded border-[#D4D4D8] dark:border-white/[0.2] accent-[#2F6BFF] shrink-0 cursor-pointer"
+                    />
+                    <span>Follow Linked Detail Webpages</span>
+                  </label>
+
+                  {onToggleShowPreviews && (
+                    <label
+                      className="flex items-center gap-2 cursor-pointer select-none text-[#52525B] dark:text-[#A1A1AA] font-medium whitespace-nowrap"
+                      title="Skip loading scraped image previews in the contact sheet to save mobile data and bandwidth"
+                    >
+                      <input
+                        type="checkbox"
+                        data-testid="scraper-data-saver-toggle"
+                        checked={!showPreviews}
+                        onChange={(e) => onToggleShowPreviews(!e.target.checked)}
+                        className="w-4 h-4 rounded border-[#D4D4D8] dark:border-white/[0.2] accent-[#2F6BFF] shrink-0 cursor-pointer"
+                      />
+                      <span>Save Data (Hide Previews)</span>
+                    </label>
+                  )}
+                </div>
 
                 <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
                   <span className="text-[#71717A] whitespace-nowrap">Try sample:</span>
@@ -506,6 +528,21 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
                       />
                       <span>Same domain only</span>
                     </label>
+
+                    {onToggleShowPreviews && (
+                      <label
+                        className="flex items-center gap-2 cursor-pointer select-none text-[#52525B] dark:text-[#A1A1AA] font-medium whitespace-nowrap"
+                        title="Skip loading scraped image previews in the contact sheet to save bandwidth"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={!showPreviews}
+                          onChange={(e) => onToggleShowPreviews(!e.target.checked)}
+                          className="w-4 h-4 rounded border-[#D4D4D8] dark:border-white/[0.2] accent-[#2F6BFF] shrink-0 cursor-pointer"
+                        />
+                        <span>Save Data (Hide Previews)</span>
+                      </label>
+                    )}
                   </div>
 
                   <button
@@ -689,10 +726,26 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#71717A] dark:text-[#A1A1AA]">
-                  <span>
-                    Tip: If your server IP hits an Instagram rate limit, run the IG Harvester script in your logged-in tab and paste its JSON.
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#71717A] dark:text-[#A1A1AA]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {onToggleShowPreviews && (
+                      <label
+                        className="flex items-center gap-2 cursor-pointer select-none text-[#52525B] dark:text-[#A1A1AA] font-medium whitespace-nowrap"
+                        title="Skip loading scraped image previews in the contact sheet to save data"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={!showPreviews}
+                          onChange={(e) => onToggleShowPreviews(!e.target.checked)}
+                          className="w-4 h-4 rounded border-[#D4D4D8] dark:border-white/[0.2] accent-[#2F6BFF] shrink-0 cursor-pointer"
+                        />
+                        <span>Save Data (Hide Previews)</span>
+                      </label>
+                    )}
+                    <span>
+                      Tip: If your server IP hits an Instagram rate limit, run the IG Harvester script in your logged-in tab and paste its JSON.
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setMode('paste')}
@@ -773,22 +826,38 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
             {/* Mode: Paste Previews / HTML / JSON */}
             {mode === 'paste' && (
               <div className="pt-3.5 border-t border-[#E2E2DF] dark:border-white/[0.07] space-y-2 animate-fadeIn">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <label
                     htmlFor="custom-html-textarea"
                     className="block text-xs font-medium text-[#52525B] dark:text-[#A1A1AA]"
                   >
                     Paste Preview Image URLs (one per line), Raw HTML Source, or Harvester JSON Manifest
                   </label>
-                  {customHtml && (
-                    <button
-                      type="button"
-                      onClick={() => setCustomHtml('')}
-                      className="text-xs text-[#71717A] hover:text-[#111113] dark:hover:text-[#F4F4F6] cursor-pointer"
-                    >
-                      Clear paste box
-                    </button>
-                  )}
+                  <div className="flex items-center gap-3 shrink-0">
+                    {onToggleShowPreviews && (
+                      <label
+                        className="flex items-center gap-2 cursor-pointer select-none text-xs text-[#52525B] dark:text-[#A1A1AA] font-medium whitespace-nowrap"
+                        title="Skip loading scraped image previews in the contact sheet to save bandwidth"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={!showPreviews}
+                          onChange={(e) => onToggleShowPreviews(!e.target.checked)}
+                          className="w-4 h-4 rounded border-[#D4D4D8] dark:border-white/[0.2] accent-[#2F6BFF] shrink-0 cursor-pointer"
+                        />
+                        <span>Save Data (Hide Previews)</span>
+                      </label>
+                    )}
+                    {customHtml && (
+                      <button
+                        type="button"
+                        onClick={() => setCustomHtml('')}
+                        className="text-xs text-[#71717A] hover:text-[#111113] dark:hover:text-[#F4F4F6] cursor-pointer"
+                      >
+                        Clear paste box
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <textarea
                   id="custom-html-textarea"
