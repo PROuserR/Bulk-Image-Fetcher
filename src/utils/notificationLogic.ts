@@ -5,12 +5,20 @@
 
 export type NotificationVariant = 'success' | 'error' | 'warning' | 'info';
 
+export interface NotificationAction {
+  id: string;
+  label: string;
+  onClick: () => void;
+  variant?: 'primary' | 'default';
+}
+
 export interface NotificationInput {
   message: string;
   variant?: NotificationVariant;
   title?: string;
   durationMs?: number;
   sticky?: boolean;
+  actions?: NotificationAction[];
 }
 
 export interface NotificationItem {
@@ -22,6 +30,7 @@ export interface NotificationItem {
   durationMs: number;
   sticky: boolean;
   count: number;
+  actions?: NotificationAction[];
 }
 
 export const MAX_VISIBLE_NOTIFICATIONS = 4;
@@ -122,6 +131,7 @@ export function enqueueNotification(
       durationMs,
       sticky,
       count: existing.count + 1,
+      actions: normalized.actions ?? existing.actions,
     };
     const withoutExisting = queue.filter((_, idx) => idx !== existingIndex);
     return [...withoutExisting, updated].slice(-maxItems);
@@ -136,6 +146,7 @@ export function enqueueNotification(
     durationMs,
     sticky,
     count: 1,
+    actions: normalized.actions,
   };
 
   return [...queue, nextItem].slice(-maxItems);

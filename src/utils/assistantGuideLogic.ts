@@ -49,7 +49,7 @@ export const STUDIO_DIRECTORY_META: Record<
     keyActions: [
       'Click Pick Folder to load local photos safely in the browser',
       'Adjust grid zoom, sort order, or view photos full-screen',
-      'Send selected photos to Photo Editor, Face Sort, GIF89a, Img2Img, or AI Assistant',
+      'Send selected photos to Photo Editor, Face Sort, GIF89a, AI Edit, or AI Assistant',
     ],
   },
   editor: {
@@ -82,11 +82,11 @@ export const STUDIO_DIRECTORY_META: Record<
   generate: {
     name: 'AI Image Gen',
     summary:
-      'Generate or transform images (Text-to-Image and Img2Img) with Online Gemini AI or local SD WebUI / Forge, ComfyUI, OpenAI-compatible Images API, and custom REST servers.',
+      'Generate or transform images (Text to Image and AI Edit) with Online Gemini AI or local SD WebUI / Forge, ComfyUI, OpenAI-compatible Images API, and custom REST servers.',
     keyActions: [
       'Stack up to 3 Prompt Styles (Cinema, Illustration, 3D Craft, Print) and adjust Style Strength',
       'Click Surprise Mix to pair a creative prompt with matching artistic styles',
-      'Switch to Image to Image to restyle or edit an existing photo',
+      'Switch to AI Edit to restyle or edit an existing photo',
     ],
   },
   docs: {
@@ -190,8 +190,8 @@ export function getAssistantQuickPrompts(
         },
         {
           id: 'gen-img2img',
-          label: 'Restyle an existing photo (Img2Img)',
-          prompt: 'How do I load an image into Image-to-Image and transform its style?',
+          label: 'Restyle or edit a photo (AI Edit)',
+          prompt: 'How do I load an image into AI Edit and transform its style?',
         },
       ];
     case 'docs':
@@ -225,11 +225,11 @@ export function buildAssistantSystemPrompt(ctx: AssistantAppContext): string {
     directoryLines,
     'Shortcuts & cross-studio features:',
     '- Press Cmd/Ctrl+K anytime to open Quick Jump Command Palette, or keys 1-7 to switch studios.',
-    '- Working Tray stages selected images so you can pass them between Folder Gallery, Photo Editor, GIF89a Motion, Face & ID Sort, AI Image Gen (Img2Img), and the AI Assistant.',
+    '- Working Tray stages selected images so you can pass them between Folder Gallery, Photo Editor, GIF89a Motion, Face & ID Sort, AI Image Gen (AI Edit), and the AI Assistant.',
     '- Capture Studio supports lossless verified .ZIP and direct folder downloads with SHA-256 verification and automatic missing-file retries.',
     '- AI Engines in the top header lets users pick Online Gemini AI, Ollama, or OpenAI-compatible endpoints.',
     `- AI Image Gen supports mixing visual style presets (${IMAGE_GEN_STYLES.map((s) => s.name).join(', ')}). When the user asks you to write or improve an image generation prompt (or attaches an image to restyle), format your answer with crisp "Prompt:" and "Negative:" lines and optionally name 1-2 matching style presets so they can click "Use in AI Image Gen" right away.`,
-    'Always give clear, step-by-step guidance referencing exact studio and button names. If the user attaches images, analyze them directly and suggest helpful next studios (e.g., Photo Editor, Img2Img, GIF89a).',
+    'Always give clear, step-by-step guidance referencing exact studio and button names. If the user attaches images, analyze them directly and suggest helpful next studios (e.g., Photo Editor, AI Edit, GIF89a).',
   ].join('\n');
 }
 
@@ -250,7 +250,7 @@ const APP_GUIDE_RULES: GuideRule[] = [
       '3. **Photo Editor**: One unified canvas for **Rotate & Flip**, **Paint & Erase**, **Text**, **Stickers & Images**, **Crop & Resize**, and **Filters & AR Lenses**.',
       '4. **GIF89a Motion**: Turn video clips or photo sequences into crisp looping animated GIFs.',
       '5. **Face & ID Sort**: Filter out landscapes to keep only human portraits and cluster recurring faces.',
-      '6. **AI Image Gen**: Create images from text or restyle photos (**Img2Img**) with **Prompt Styles**, **Surprise Mix**, Online Gemini AI, ComfyUI, or SD WebUI.',
+      '6. **AI Image Gen**: Create images from text or restyle photos (**AI Edit**) with **Prompt Styles**, **Surprise Mix**, Online Gemini AI, ComfyUI, or SD WebUI.',
       '7. **Setup & Runtime**: API docs and connection details. Use **⌘K** (or **Ctrl+K**) anytime to jump studios!',
     ].join('\n'),
   },
@@ -275,12 +275,12 @@ const APP_GUIDE_RULES: GuideRule[] = [
   },
   {
     id: 'image-gen',
-    keywords: /\b(style|styles|surprise mix|image gen|generate|img2img|comfy|a1111|webui|forge|prompt|cfg|seed|banana)\b/i,
+    keywords: /\b(style|styles|surprise mix|image gen|generate|ai edit|img2img|comfy|a1111|webui|forge|prompt|cfg|seed|banana)\b/i,
     reply: [
       'In **AI Image Gen**, you can synthesize or restyle images online or locally:',
       '- **Prompt Styles**: Click up to **3 styles** across **Cinema**, **Illustration**, **3D Craft**, and **Print** to fuse aesthetics together, choose **Subtle / Balanced / Bold** strength, or preview the compiled prompt before generating.',
       '- **Surprise Mix**: Click **Surprise Mix** above the Prompt box to load an inventive scene paired with complementary styles.',
-      '- **Image to Image**: Switch Mode to **Image to Image** (or click **Img2Img** on any photo) and drop or paste (`Ctrl+V`) a reference photo.',
+      '- **AI Edit**: Switch Mode to **AI Edit** (or click **AI Edit** on any photo) and drop or paste (`Ctrl+V`) a reference photo.',
     ].join('\n'),
   },
   {
@@ -438,7 +438,7 @@ export function suggestAssistantActions(
       description: 'Filter & cluster portraits',
     });
   }
-  if (/\b(ai image gen|prompt style|surprise mix|img2img|comfyui|webui|generate)\b/.test(hay) && activeTab !== 'generate') {
+  if (/\b(ai image gen|prompt style|surprise mix|ai edit|img2img|comfyui|webui|generate)\b/.test(hay) && activeTab !== 'generate') {
     add({
       id: 'go-generate',
       label: 'Open AI Image Gen',

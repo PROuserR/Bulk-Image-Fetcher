@@ -38,6 +38,8 @@ import {
   X,
   Eye,
   EyeOff,
+  Columns2,
+  Star,
 } from 'lucide-react';
 import {
   ScrapedImage,
@@ -53,6 +55,20 @@ import {
   getFilterFacetCounts,
   getEffectiveDimensions,
 } from '../utils/scraperLogic';
+import {
+  canCompareSelection,
+  computeNextWindowLimit,
+  computeTriageCounts,
+  estimateImageByteSizeLabel,
+  filterImagesByTriage,
+  GALLERY_WINDOW_INITIAL,
+  GALLERY_WINDOW_STEP,
+  sliceWindowedItems,
+  type RatingMap,
+  type TriageFilterMode,
+  type TriageFlag,
+  type TriageMap,
+} from '../utils/galleryTriageLogic';
 import type { NestedGallerySummary } from '../utils/nestedGalleryLogic';
 import {
   downloadFileToDisk,
@@ -75,6 +91,10 @@ import { MarqueeSelectionBox } from './MarqueeSelectionBox';
 
 const FullImageLinksModal = dynamic(
   () => import('./FullImageLinksModal').then((m) => m.FullImageLinksModal),
+  { ssr: false }
+);
+const CompareImagesModal = dynamic(
+  () => import('./CompareImagesModal').then((m) => m.CompareImagesModal),
   { ssr: false }
 );
 
@@ -115,6 +135,10 @@ interface GalleryViewProps {
   onOpenChecksumVerifier?: (targetImages: ScrapedImage[]) => void;
   showPreviews?: boolean;
   onToggleShowPreviews?: (show?: boolean) => void;
+  triageMap?: TriageMap;
+  ratingMap?: RatingMap;
+  onSetTriage?: (ids: string[], flag: TriageFlag) => void;
+  onSetRating?: (ids: string[], rating: number) => void;
 }
 
 interface GalleryCardProps {
@@ -126,11 +150,14 @@ interface GalleryCardProps {
   isPreviewEnabled?: boolean;
   previewInfo?: PreviewStateInfo;
   faceScan?: FaceScanResult;
+  triageFlag?: TriageFlag;
+  starRating?: number;
   onToggleSelect: (id: string, e: React.MouseEvent) => void;
   onCardClick: (img: ScrapedImage, e: React.MouseEvent) => void;
   onSelectImage: (img: ScrapedImage) => void;
   onPreviewUpdate: (id: string, info: PreviewStateInfo) => void;
   onRevealPreview?: (id: string) => void;
+  onQuickTriage?: (id: string, flag: TriageFlag) => void;
 }
 
 const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
@@ -142,11 +169,14 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
   isPreviewEnabled = true,
   previewInfo,
   faceScan,
+  triageFlag = null,
+  starRating = 0,
   onToggleSelect,
   onCardClick,
   onSelectImage,
   onPreviewUpdate,
   onRevealPreview,
+  onQuickTriage,
 }) => {
   const candidateUrls = useMemo(() => {
     if (!isPreviewEnabled) return [];
@@ -197,6 +227,7 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
   const isLoaded = previewInfo?.status === 'loaded';
   const dims = getEffectiveDimensions(img, previewInfo);
   const isMaster = isMasterImage(img, previewInfo);
+  const sizeEstimate = estimateImageByteSizeLabel(img, previewInfo);
 
   const advanceFallback = () => {
     if (candidateIdx + 1 < candidateUrls.length) {
@@ -219,11 +250,16 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
       whileHover={{ y: -2 }}
       data-selectable-id={img.id}
       data-selected={isSelected ? 'true' : 'false'}
+      data-triage={triageFlag || 'none'}
       onClick={(e) => onCardClick(img, e)}
       className={`fv-card-contain group fv-surface border rounded-xl overflow-hidden transition-colors duration-150 flex flex-col cursor-pointer select-none ${
         isSelected
           ? 'border-blue-600 ring-2 ring-blue-600/20 shadow-sm'
-          : 'border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-400 dark:hover:border-white/20'
+          : triageFlag === 'reject'
+            ? 'border-rose-500/40 opacity-75 hover:opacity-100'
+            : triageFlag === 'keep'
+              ? 'border-emerald-500/50 hover:border-emerald-500'
+              : 'border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-400 dark:hover:border-white/20'
       }`}
     >
       {/* Thumbnail Viewport */}
@@ -243,6 +279,7 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
               </span>
               <span className="block text-[10px] font-mono uppercase text-zinc-500 dark:text-zinc-400">
                 {img.format} · {dims.width && dims.height ? `${dims.width}×${dims.height}` : dims.tier.toUpperCase()}
+                {sizeEstimate ? ` · ${sizeEstimate}` : ''}
               </span>
             </div>
             {onRevealPreview && (
@@ -329,8 +366,56 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
           )}
         </button>
 
+        {/* Top-right Quick Triage Micro-Buttons (visible on hover or when tagged) */}
+        {onQuickTriage && (
+          <div
+            className={`absolute top-2.5 right-2.5 z-10 flex items-center gap-1 transition-opacity duration-150 ${
+              triageFlag ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onQuickTriage(img.id, triageFlag === 'keep' ? null : 'keep');
+              }}
+              aria-label={`Mark ${img.filename} as Keeper (K)`}
+              aria-pressed={triageFlag === 'keep'}
+              title="Mark Keeper (K)"
+              className={`w-6 h-6 rounded-md backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer ${
+                triageFlag === 'keep'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-zinc-950/65 text-zinc-100 hover:bg-emerald-600'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onQuickTriage(img.id, triageFlag === 'reject' ? null : 'reject');
+              }}
+              aria-label={`Mark ${img.filename} as Rejected (X)`}
+              aria-pressed={triageFlag === 'reject'}
+              title="Mark Rejected (X)"
+              className={`w-6 h-6 rounded-md backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer ${
+                triageFlag === 'reject'
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-zinc-950/65 text-zinc-100 hover:bg-rose-600'
+              }`}
+            >
+              <X className="w-3.5 h-3.5 stroke-[2.5]" />
+            </button>
+          </div>
+        )}
+
         {/* Measured Hover Scrim */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-end justify-end p-2.5">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-end justify-between p-2.5">
+          <span className="text-[10px] font-mono tabular-nums text-white/90 truncate">
+            {dims.width && dims.height ? `${dims.width}×${dims.height}` : dims.tier.toUpperCase()}
+            {sizeEstimate ? ` · ${sizeEstimate}` : ''}
+          </span>
           <button
             type="button"
             onClick={(e) => {
@@ -366,6 +451,12 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
                 ? `${dims.width}×${dims.height}`
                 : dims.tier.toUpperCase()}
             </span>
+            {sizeEstimate && !isPreviewEnabled && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{sizeEstimate}</span>
+              </>
+            )}
             {!isPreviewEnabled ? (
               <>
                 <span aria-hidden="true">·</span>
@@ -388,6 +479,29 @@ const GalleryCard: React.FC<GalleryCardProps> = React.memo(({
                 </span>
               </>
             ) : null}
+            {triageFlag && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span
+                  className={`font-sans font-semibold ${
+                    triageFlag === 'keep'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {triageFlag === 'keep' ? 'Keep' : 'Reject'}
+                </span>
+              </>
+            )}
+            {starRating > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-0.5 text-amber-500 dark:text-amber-400 font-semibold">
+                  <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                  <span>{starRating}</span>
+                </span>
+              </>
+            )}
             {faceScan && !faceScan.error && (
               <>
                 <span aria-hidden="true">·</span>
@@ -530,12 +644,22 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
   onOpenChecksumVerifier,
   showPreviews = true,
   onToggleShowPreviews,
+  triageMap: externalTriageMap,
+  ratingMap: externalRatingMap,
+  onSetTriage: externalSetTriage,
+  onSetRating: externalSetRating,
 }) => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<GalleryFilterState>(DEFAULT_GALLERY_FILTERS);
+  const [triageFilter, setTriageFilter] = useState<TriageFilterMode>('all');
+  const [localTriageMap, setLocalTriageMap] = useState<TriageMap>({});
+  const [localRatingMap, setLocalRatingMap] = useState<RatingMap>({});
   const [previewMap, setPreviewMap] = useState<Record<string, PreviewStateInfo>>({});
   const [revealedIds, setRevealedIds] = useState<Set<string>>(() => new Set());
   const [isLinksModalOpen, setIsLinksModalOpen] = useState<boolean>(false);
+  const [isCompareModalOpen, setIsCompareModalOpen] = useState<boolean>(false);
+  const [visibleLimit, setVisibleLimit] = useState<number>(GALLERY_WINDOW_INITIAL);
+  const [isToolbarVisible, setIsToolbarVisible] = useState<boolean>(true);
   const [aspectMode, setAspectMode] = useState<'wide' | 'contact'>('contact');
   const [groupByGallery, setGroupByGallery] = useState<boolean>(true);
   const [canPickFolder, setCanPickFolder] = useState<boolean>(false);
@@ -543,6 +667,56 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
   const selectMenuRef = useRef<HTMLDivElement>(null);
   const studioMenuRef = useRef<HTMLDivElement>(null);
   const gridContainerRef = useRef<HTMLDivElement>(null);
+  const batchToolbarRef = useRef<HTMLElement>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
+
+  const triageMap = externalTriageMap ?? localTriageMap;
+  const ratingMap = externalRatingMap ?? localRatingMap;
+
+  const applyTriageFlag = useCallback(
+    (ids: string[], flag: TriageFlag) => {
+      if (ids.length === 0) return;
+      if (externalSetTriage) {
+        externalSetTriage(ids, flag);
+        return;
+      }
+      setLocalTriageMap((prev) => {
+        const next = { ...prev };
+        for (const id of ids) {
+          if (!flag) delete next[id];
+          else next[id] = flag;
+        }
+        return next;
+      });
+    },
+    [externalSetTriage]
+  );
+
+  const applyStarRating = useCallback(
+    (ids: string[], rating: number) => {
+      if (ids.length === 0) return;
+      if (externalSetRating) {
+        externalSetRating(ids, rating);
+        return;
+      }
+      setLocalRatingMap((prev) => {
+        const next = { ...prev };
+        for (const id of ids) {
+          if (rating <= 0) delete next[id];
+          else next[id] = rating;
+        }
+        return next;
+      });
+    },
+    [externalSetRating]
+  );
+
+  const handleQuickCardTriage = useCallback(
+    (id: string, flag: TriageFlag) => {
+      applyTriageFlag([id], flag);
+    },
+    [applyTriageFlag]
+  );
 
   const handleRevealSinglePreview = useCallback((id: string) => {
     setRevealedIds((prev) => {
@@ -584,8 +758,12 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
     setPreviewMap({});
     setRevealedIds(new Set());
     setSelectedIds(new Set());
+    setTriageFilter('all');
+    setVisibleLimit(GALLERY_WINDOW_INITIAL);
+    if (!externalSetTriage) setLocalTriageMap({});
+    if (!externalSetRating) setLocalRatingMap({});
     setFilters((prev) => ({ ...prev, galleryId: 'all', onlyHumanFaces: false }));
-  }, [sourceUrl]);
+  }, [sourceUrl, externalSetTriage, externalSetRating]);
 
   useEffect(() => {
     if (showPreviews) {
@@ -728,6 +906,7 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
 
   const resetFilters = () => {
     setFilters(DEFAULT_GALLERY_FILTERS);
+    setTriageFilter('all');
   };
 
   const facets = useMemo(
@@ -735,17 +914,76 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
     [images, previewMap, faceScanMap]
   );
 
-  const filteredImages = useMemo(
+  const baseFilteredImages = useMemo(
     () => filterScrapedImages(images, filters, previewMap, faceScanMap),
     [images, filters, previewMap, faceScanMap]
   );
 
-  const activeFilterCount = useMemo(() => countActiveFilters(filters), [filters]);
+  const triageCounts = useMemo(
+    () => computeTriageCounts(baseFilteredImages, triageMap, ratingMap),
+    [baseFilteredImages, triageMap, ratingMap]
+  );
+
+  const filteredImages = useMemo(
+    () => filterImagesByTriage(baseFilteredImages, triageFilter, triageMap, ratingMap),
+    [baseFilteredImages, triageFilter, triageMap, ratingMap]
+  );
+
+  const {
+    visibleItems: windowedImages,
+    hasMore: hasMoreWindowedImages,
+    remainingCount: remainingWindowedCount,
+  } = useMemo(() => sliceWindowedItems(filteredImages, visibleLimit), [filteredImages, visibleLimit]);
+
+  useEffect(() => {
+    setVisibleLimit(GALLERY_WINDOW_INITIAL);
+  }, [filters, triageFilter]);
+
+  useEffect(() => {
+    const target = batchToolbarRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsToolbarVisible(entry.isIntersecting);
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [images.length]);
+
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || !hasMoreWindowedImages || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisibleLimit((prev) =>
+            computeNextWindowLimit(prev, filteredImages.length, GALLERY_WINDOW_STEP)
+          );
+        }
+      },
+      { rootMargin: '320px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreWindowedImages, filteredImages.length]);
+
+  const activeFilterCount = useMemo(
+    () => countActiveFilters(filters) + (triageFilter !== 'all' ? 1 : 0),
+    [filters, triageFilter]
+  );
 
   const filteredMasters = useMemo(
     () => filteredImages.filter((img) => isMasterImage(img, previewMap[img.id])),
     [filteredImages, previewMap]
   );
+
+  const selectedImagesList = useMemo(
+    () => images.filter((img) => selectedIds.has(img.id)),
+    [images, selectedIds]
+  );
+  const canCompare = canCompareSelection(selectedImagesList.length);
 
   const selectedInViewCount = useMemo(
     () => filteredImages.filter((img) => selectedIds.has(img.id)).length,
@@ -788,7 +1026,7 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
       return null;
     }
     const bucket = new Map<string, ScrapedImage[]>();
-    for (const img of filteredImages) {
+    for (const img of windowedImages) {
       const key = img.galleryId || 'other';
       const arr = bucket.get(key) || [];
       arr.push(img);
@@ -811,7 +1049,62 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
       });
     }
     return sections;
-  }, [groupByGallery, hasMultipleNestedGalleries, filters.galleryId, filteredImages, nestedGalleries, sourceUrl]);
+  }, [groupByGallery, hasMultipleNestedGalleries, filters.galleryId, windowedImages, nestedGalleries, sourceUrl]);
+
+  // Keyboard shortcuts for selected gallery items (K keep, X reject, U clear, 1-5 stars, C compare)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isCompareModalOpen || isLinksModalOpen) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (selectedIds.size === 0) return;
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      // Skip if any modal dialog is currently open on screen
+      if (document.querySelector('[role="dialog"]')) return;
+
+      const key = e.key.toLowerCase();
+      const targetIds = Array.from(selectedIds);
+      if (key === 'k') {
+        e.preventDefault();
+        applyTriageFlag(targetIds, 'keep');
+      } else if (key === 'x') {
+        e.preventDefault();
+        applyTriageFlag(targetIds, 'reject');
+      } else if (key === 'u') {
+        e.preventDefault();
+        applyTriageFlag(targetIds, null);
+      } else if (/^[1-5]$/.test(key)) {
+        e.preventDefault();
+        applyStarRating(targetIds, Number(key));
+      } else if (key === '0') {
+        e.preventDefault();
+        applyStarRating(targetIds, 0);
+      } else if (key === 'c' && canCompare) {
+        e.preventDefault();
+        setIsCompareModalOpen(true);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    selectedIds,
+    canCompare,
+    isCompareModalOpen,
+    isLinksModalOpen,
+    applyTriageFlag,
+    applyStarRating,
+  ]);
 
   const handleToggleSelectGalleryGroup = (items: ScrapedImage[]) => {
     const allChecked = items.length > 0 && items.every((i) => selectedIds.has(i.id));
@@ -1078,6 +1371,39 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
               {isCleanStackActive && <Check className="w-3.5 h-3.5" />}
             </button>
 
+            <span aria-hidden="true" className="hidden sm:inline-block h-4 w-px bg-zinc-200 dark:bg-white/[0.08] mx-0.5" />
+
+            {/* Triage Filter Switch */}
+            <div
+              role="group"
+              aria-label="Filter by triage status"
+              data-testid="gallery-triage-filter"
+              className="inline-flex items-center p-0.5 rounded-lg bg-[#EEEEEC] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]"
+            >
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'keep', label: `Keepers (${triageCounts.keep})` },
+                  { id: 'reject', label: `Rejected (${triageCounts.reject})` },
+                  { id: 'rated', label: `Rated (${triageCounts.rated})` },
+                ] as Array<{ id: TriageFilterMode; label: string }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={triageFilter === opt.id}
+                  onClick={() => setTriageFilter(opt.id)}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    triageFilter === opt.id
+                      ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
             {activeFilterCount > 0 && (
               <button
                 type="button"
@@ -1196,7 +1522,10 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
       </section>
 
       {/* Batch Action Toolbar */}
-      <section className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-colors">
+      <section
+        ref={batchToolbarRef}
+        className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-colors"
+      >
         {/* Left Group: Selection */}
         <div className="flex items-center gap-2 flex-wrap">
           <button
@@ -1293,7 +1622,7 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
           </div>
 
           <span
-            title="File Explorer shortcuts: Drag box to select · Shift+Click for range · Ctrl+Click to toggle · Ctrl+A to select matching · Esc to clear"
+            title="Shortcuts: K Keep · X Reject · 1-5 Rate · C Compare (2-4) · Drag box to select · Shift+Click range · Ctrl+A matching"
             className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 pl-2 border-l border-zinc-200 dark:border-zinc-800 flex items-center gap-1"
           >
             <span className="font-semibold text-zinc-900 dark:text-white">{selectedIds.size}</span>
@@ -1304,13 +1633,30 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
               </span>
             )}
             <span className="hidden 2xl:inline text-[11px] text-zinc-400 dark:text-zinc-500 ml-1.5">
-              · Drag box · Shift/Ctrl · Ctrl+A
+              · K Keep · X Reject · C Compare
             </span>
           </span>
         </div>
 
-        {/* Right Group: Primary Downloads & Send to Studio Menu */}
+        {/* Right Group: Compare, Primary Downloads & Send to Studio Menu */}
         <div className="flex items-center gap-2 flex-wrap">
+          {selectedIds.size >= 2 && (
+            <button
+              type="button"
+              data-testid="gallery-compare-btn"
+              onClick={() => setIsCompareModalOpen(true)}
+              disabled={!canCompare}
+              title={
+                canCompare
+                  ? 'Compare 2–4 selected images side-by-side (Shortcut: C)'
+                  : 'Select between 2 and 4 images to compare side-by-side'
+              }
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              <span className="tabular-nums">Compare ({selectedIds.size})</span>
+            </button>
+          )}
           {onDownloadIndividually && (() => {
             const directSaveTargets =
               selectedIds.size > 0
@@ -1505,7 +1851,7 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
                     >
                       <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>
-                        {studioTargets.length > 1 ? 'Batch AI Img2Img' : 'AI Img2Img Edit'}
+                        {studioTargets.length > 1 ? 'Batch AI Edit' : 'AI Edit'}
                       </span>
                     </button>
                   )}
@@ -1661,11 +2007,14 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
                         isSelected={selectedIds.has(img.id)}
                         previewInfo={previewMap[img.id]}
                         faceScan={faceScanMap?.[img.id]}
+                        triageFlag={triageMap[img.id] || null}
+                        starRating={ratingMap[img.id] || 0}
                         onToggleSelect={toggleSelect}
                         onCardClick={handleCardClick}
                         onSelectImage={onSelectImage}
                         onPreviewUpdate={handlePreviewUpdate}
                         onRevealPreview={handleRevealSinglePreview}
+                        onQuickTriage={handleQuickCardTriage}
                       />
                     ))}
                   </div>
@@ -1675,7 +2024,7 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
-            {filteredImages.map((img, idx) => (
+            {windowedImages.map((img, idx) => (
               <GalleryCard
                 key={img.id}
                 img={img}
@@ -1686,13 +2035,44 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
                 isSelected={selectedIds.has(img.id)}
                 previewInfo={previewMap[img.id]}
                 faceScan={faceScanMap?.[img.id]}
+                triageFlag={triageMap[img.id] || null}
+                starRating={ratingMap[img.id] || 0}
                 onToggleSelect={toggleSelect}
                 onCardClick={handleCardClick}
                 onSelectImage={onSelectImage}
                 onPreviewUpdate={handlePreviewUpdate}
                 onRevealPreview={handleRevealSinglePreview}
+                onQuickTriage={handleQuickCardTriage}
               />
             ))}
+          </div>
+        )}
+
+        {/* Incremental Virtual Windowing Sentinel & Explicit Expand Controls */}
+        {hasMoreWindowedImages && (
+          <div
+            ref={loadMoreSentinelRef}
+            data-testid="gallery-window-footer"
+            className="pt-5 flex flex-wrap items-center justify-center gap-2.5 text-xs"
+          >
+            <button
+              type="button"
+              onClick={() =>
+                setVisibleLimit((prev) =>
+                  computeNextWindowLimit(prev, filteredImages.length, GALLERY_WINDOW_STEP)
+                )
+              }
+              className="px-4 py-2 rounded-lg fv-surface border border-[#E2E2DF] dark:border-white/[0.1] font-semibold text-[#111113] dark:text-[#F4F4F6] hover:border-blue-500 transition-colors cursor-pointer"
+            >
+              Load +{Math.min(GALLERY_WINDOW_STEP, remainingWindowedCount)} More ({remainingWindowedCount} remaining)
+            </button>
+            <button
+              type="button"
+              onClick={() => setVisibleLimit(filteredImages.length)}
+              className="px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+            >
+              Show All ({filteredImages.length})
+            </button>
           </div>
         )}
       </div>
@@ -1727,6 +2107,95 @@ export const GalleryView: React.FC<GalleryViewProps> = React.memo(({
             )}
           </button>
         </div>
+      )}
+
+      {/* Sticky Bottom Selection Dock (appears cleanly when scrolled away from main toolbar) */}
+      {selectedIds.size > 0 && !isToolbarVisible && (
+        <aside
+          aria-label="Active selection quick actions"
+          data-testid="gallery-sticky-dock"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 bg-white/95 dark:bg-[#141418]/95 backdrop-blur-md border border-[#E2E2DF] dark:border-white/[0.14] rounded-xl px-3.5 py-2 shadow-2xl flex items-center gap-2 max-w-[95vw] overflow-x-auto"
+        >
+          <span className="font-mono text-xs tabular-nums font-bold text-[#111113] dark:text-white whitespace-nowrap pr-1.5 border-r border-[#E2E2DF] dark:border-white/[0.1]">
+            {selectedIds.size} selected
+          </span>
+
+          {canCompare && (
+            <button
+              type="button"
+              onClick={() => setIsCompareModalOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              <span>Compare</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => applyTriageFlag(Array.from(selectedIds), 'keep')}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] hover:border-emerald-500 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap cursor-pointer"
+          >
+            <Check className="w-3.5 h-3.5" />
+            <span>Keep</span>
+          </button>
+
+          {onDownloadIndividually && (
+            <button
+              type="button"
+              onClick={() => onDownloadIndividually(selectedImagesList)}
+              disabled={isDownloadingZip || isDirectSaving}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] hover:border-blue-500 text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] whitespace-nowrap cursor-pointer disabled:opacity-45"
+            >
+              <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Direct Save</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleBatchDownload}
+            disabled={isDownloadingZip}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-45"
+          >
+            <FileArchive className="w-3.5 h-3.5" />
+            <span>.ZIP</span>
+          </button>
+
+          {onSendToImageEditor && (
+            <button
+              type="button"
+              onClick={() => onSendToImageEditor(selectedImagesList)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-semibold text-[#111113] dark:text-zinc-200 whitespace-nowrap cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Editor</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setSelectedIds(new Set())}
+            aria-label="Clear selection"
+            className="p-1 rounded-lg text-zinc-500 hover:text-rose-500 transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </aside>
+      )}
+
+      {/* Side-by-Side Image Compare Modal (2–4 selected) */}
+      {isCompareModalOpen && canCompare && (
+        <CompareImagesModal
+          isOpen={isCompareModalOpen}
+          images={selectedImagesList}
+          sourceUrl={sourceUrl}
+          triageMap={triageMap}
+          ratingMap={ratingMap}
+          onSetTriage={(id, flag) => applyTriageFlag([id], flag)}
+          onSetRating={(id, stars) => applyStarRating([id], stars)}
+          onClose={() => setIsCompareModalOpen(false)}
+        />
       )}
 
       {/* Full Links Modal & Exporter */}

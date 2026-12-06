@@ -13,6 +13,7 @@ import {
   ImagePlus,
   Images,
   Layers,
+  ListOrdered,
   Loader2,
   Maximize2,
   RotateCcw,
@@ -27,6 +28,11 @@ import {
   STARTER_IMAGE_PROMPTS,
   type GeneratedImageArtifact,
 } from '../utils/localImageGenConfig';
+import {
+  IMAGE_GEN_QUICK_RECIPES,
+  type ImageGenQuickRecipe,
+  type QueuedGenJob,
+} from '../utils/imageGenUxLogic';
 import type { ScrapedImage } from '../utils/scraperLogic';
 
 interface ImageGenOutputStageProps {
@@ -37,6 +43,9 @@ interface ImageGenOutputStageProps {
   onCompareModeChange: React.Dispatch<React.SetStateAction<boolean>>;
   onSelectArtifactId: (id: string) => void;
   onApplyStarterPrompt: (prompt: string, negative: string) => void;
+  onApplyRecipe?: (recipe: ImageGenQuickRecipe) => void;
+  queuedJobs?: QueuedGenJob[];
+  onCancelQueuedJob?: (jobId: string) => void;
   onDownloadSingle: (artifact: GeneratedImageArtifact) => void;
   onUseAsImg2Img: (artifact: GeneratedImageArtifact) => void;
   onReuseParameters: (artifact: GeneratedImageArtifact) => void;
@@ -61,6 +70,9 @@ export const ImageGenOutputStage: React.FC<ImageGenOutputStageProps> = React.mem
     onCompareModeChange,
     onSelectArtifactId,
     onApplyStarterPrompt,
+    onApplyRecipe,
+    queuedJobs = [],
+    onCancelQueuedJob,
     onDownloadSingle,
     onUseAsImg2Img,
     onReuseParameters,
@@ -89,6 +101,39 @@ export const ImageGenOutputStage: React.FC<ImageGenOutputStageProps> = React.mem
 
     return (
       <>
+        {queuedJobs.length > 0 && (
+          <div
+            data-testid="img-gen-queue-strip"
+            className="fv-surface border border-blue-600/30 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold text-blue-700 dark:text-blue-300">
+              <ListOrdered className="w-3.5 h-3.5 shrink-0" />
+              <span>Up Next ({queuedJobs.length})</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {queuedJobs.map((job, idx) => (
+                <div
+                  key={job.id}
+                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-[11px] text-[#111113] dark:text-zinc-200 max-w-[200px]"
+                >
+                  <span className="font-mono text-[10px] text-zinc-400">#{idx + 1}</span>
+                  <span className="truncate">{job.label}</span>
+                  {onCancelQueuedJob && (
+                    <button
+                      type="button"
+                      onClick={() => onCancelQueuedJob(job.id)}
+                      aria-label={`Remove queued job ${job.label}`}
+                      className="text-zinc-400 hover:text-red-500 cursor-pointer shrink-0"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {showStage && (
           <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl overflow-hidden">
             {activeArtifact ? (
@@ -209,7 +254,7 @@ export const ImageGenOutputStage: React.FC<ImageGenOutputStageProps> = React.mem
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:border-zinc-300 dark:hover:border-white/20 text-xs font-semibold text-[#111113] dark:text-zinc-200 transition-colors cursor-pointer"
                     >
                       <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>Use for Img2Img</span>
+                      <span>Use in AI Edit</span>
                     </button>
 
                     <button
@@ -293,8 +338,39 @@ export const ImageGenOutputStage: React.FC<ImageGenOutputStageProps> = React.mem
                   </p>
                 </div>
 
-                <div className="w-full max-w-xl space-y-2 text-left">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-1">
+                {onApplyRecipe && (
+                  <div className="w-full max-w-2xl space-y-2 text-left">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 px-1">
+                      Quick Workflow Recipes
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {IMAGE_GEN_QUICK_RECIPES.map((recipe) => (
+                        <button
+                          key={recipe.id}
+                          type="button"
+                          data-testid={`img-gen-recipe-${recipe.id}`}
+                          onClick={() => onApplyRecipe(recipe)}
+                          className="p-3 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] hover:border-blue-500/45 text-left transition-colors cursor-pointer space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
+                              {recipe.title}
+                            </span>
+                            <span className="font-mono text-[10px] font-semibold text-blue-600 dark:text-blue-400 shrink-0">
+                              {recipe.badge}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                            {recipe.description}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="w-full max-w-2xl space-y-2 text-left">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 px-1">
                     Starter Prompts
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">

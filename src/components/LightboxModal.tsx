@@ -14,8 +14,10 @@ import {
   Maximize,
   Sparkles,
   ExternalLink,
+  Star,
 } from 'lucide-react';
 import { ScrapedImage, classifyResolution } from '../utils/scraperLogic';
+import type { TriageFlag } from '../utils/galleryTriageLogic';
 import {
   downloadFileToDisk,
   buildViewImageUrl,
@@ -33,6 +35,10 @@ interface LightboxModalProps {
   image: ScrapedImage | null;
   images: ScrapedImage[];
   sourcePageUrl?: string;
+  triageFlag?: TriageFlag;
+  starRating?: number;
+  onSetTriage?: (id: string, flag: TriageFlag) => void;
+  onSetRating?: (id: string, rating: number) => void;
   onClose: () => void;
   onNavigate: (direction: number) => void;
   onDeepResolve?: (image: ScrapedImage) => void;
@@ -42,6 +48,10 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   image,
   images,
   sourcePageUrl,
+  triageFlag = null,
+  starRating = 0,
+  onSetTriage,
+  onSetRating,
   onClose,
   onNavigate,
   onDeepResolve,
@@ -75,17 +85,49 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
     return urls;
   }, [image, sourcePageUrl]);
 
-  // Keyboard navigation
+  // Keyboard navigation + quick triage (K/X/U/1-5)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowRight') onNavigate(1);
-      if (e.key === 'ArrowLeft') onNavigate(-1);
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        onNavigate(1);
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        onNavigate(-1);
+        return;
+      }
+      if (!image || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      const lower = e.key.toLowerCase();
+      if (lower === 'k' && onSetTriage) {
+        e.preventDefault();
+        onSetTriage(image.id, triageFlag === 'keep' ? null : 'keep');
+      } else if (lower === 'x' && onSetTriage) {
+        e.preventDefault();
+        onSetTriage(image.id, triageFlag === 'reject' ? null : 'reject');
+      } else if (lower === 'u' && onSetTriage) {
+        e.preventDefault();
+        onSetTriage(image.id, null);
+      } else if (/^[0-5]$/.test(lower) && onSetRating) {
+        e.preventDefault();
+        const num = Number(lower);
+        onSetRating(image.id, num === starRating ? 0 : num);
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, onNavigate]);
+  }, [image, onClose, onNavigate, onSetTriage, onSetRating, triageFlag, starRating]);
 
   // Reset state on image change without triggering a duplicate network probe
   useEffect(() => {
@@ -292,6 +334,73 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
           {/* Sidebar Metadata */}
           <div className="w-full lg:w-84 bg-white dark:bg-[#111114] border-t lg:border-t-0 lg:border-l border-[#E2E2DF] dark:border-white/[0.08] p-5 flex flex-col justify-between overflow-y-auto">
             <div className="space-y-5">
+              {(onSetTriage || onSetRating) && (
+                <div className="pb-4 border-b border-[#E2E2DF]/70 dark:border-white/[0.06] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Quick Triage
+                    </h4>
+                    <span className="font-mono text-[10px] text-zinc-400">K / X / 1-5</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    {onSetTriage && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onSetTriage(image.id, triageFlag === 'keep' ? null : 'keep')}
+                          aria-pressed={triageFlag === 'keep'}
+                          className={`h-7 px-2.5 rounded-md border text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                            triageFlag === 'keep'
+                              ? 'border-emerald-600 bg-emerald-600 text-white'
+                              : 'border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-200 hover:border-emerald-500'
+                          }`}
+                        >
+                          <Check className="w-3 h-3" />
+                          <span>Keep</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSetTriage(image.id, triageFlag === 'reject' ? null : 'reject')
+                          }
+                          aria-pressed={triageFlag === 'reject'}
+                          className={`h-7 px-2.5 rounded-md border text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                            triageFlag === 'reject'
+                              ? 'border-rose-600 bg-rose-600 text-white'
+                              : 'border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#18181D] text-zinc-700 dark:text-zinc-200 hover:border-rose-500'
+                          }`}
+                        >
+                          <X className="w-3 h-3" />
+                          <span>Reject</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {onSetRating && (
+                      <div className="flex items-center gap-0.5" aria-label="Star rating">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => onSetRating(image.id, starRating === star ? 0 : star)}
+                            aria-label={`Rate ${star} stars`}
+                            className="p-0.5 cursor-pointer"
+                          >
+                            <Star
+                              className={`w-3.5 h-3.5 ${
+                                star <= starRating
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-zinc-400 dark:text-zinc-600 hover:text-amber-400'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-3">
                   Resolution &amp; Geometry

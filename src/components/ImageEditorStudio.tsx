@@ -18,6 +18,7 @@ import {
   Crop,
   Download,
   Eraser,
+  Eye,
   FlipHorizontal2,
   FlipVertical2,
   ImagePlus,
@@ -78,6 +79,7 @@ import { OutputFormat, buildOutputFilename, formatBytesCompact } from '../utils/
 import { triggerBlobDownload } from '../utils/downloader';
 import { ScrapedImage, classifyResolution } from '../utils/scraperLogic';
 import { resolveSeededPreviewUrl } from '../utils/folderGalleryLogic';
+import { PHOTO_EDITOR_RECIPES } from '../utils/imageGenUxLogic';
 
 interface EditorQueueItem {
   id: string;
@@ -215,6 +217,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
 
   // Ephemeral working document while actively dragging/painting so 60fps gestures don't flood history
   const [liveDraftDoc, setLiveDraftDoc] = useState<EditorDocumentState | null>(null);
+  const [isComparingOriginal, setIsComparingOriginal] = useState<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const paintScratchRef = useRef<HTMLCanvasElement | null>(null);
@@ -403,7 +406,7 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
     };
   }, [activeItem, currentDoc.elements]);
 
-  // Render preview canvas whenever document, selection, or decoded image updates
+  // Render preview canvas whenever document, selection, compare state, or decoded image updates
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !activeItem) return;
@@ -414,13 +417,17 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
       paintScratchRef.current = document.createElement('canvas');
     }
 
-    renderEditorDocumentToCanvas(baseImg, canvas, currentDoc, {
+    const docToRender = isComparingOriginal ? createDefaultEditorDocument() : currentDoc;
+    renderEditorDocumentToCanvas(baseImg, canvas, docToRender, {
       maxEdge: 1400,
-      selectedElementId: toolMode === 'brush' || toolMode === 'eraser' ? null : selectedElementId,
+      selectedElementId:
+        isComparingOriginal || toolMode === 'brush' || toolMode === 'eraser'
+          ? null
+          : selectedElementId,
       overlayImages: overlayImageCacheRef.current,
       paintScratchCanvas: paintScratchRef.current,
     });
-  }, [activeItem, currentDoc, selectedElementId, toolMode, decodedImageVersion]);
+  }, [activeItem, currentDoc, selectedElementId, toolMode, decodedImageVersion, isComparingOriginal]);
 
   // Keyboard shortcuts (Ctrl+Z, Ctrl+Shift+Z, Delete) inside studio
   useEffect(() => {
@@ -1138,6 +1145,33 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                 <span>Try With Studio Portraits</span>
               </button>
             </div>
+
+            <div className="pt-4 border-t border-[#E2E2DF] dark:border-white/[0.08] text-left space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                Quick Recipes
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {PHOTO_EDITOR_RECIPES.map((recipe) => (
+                  <button
+                    key={recipe.id}
+                    type="button"
+                    data-testid={`editor-recipe-${recipe.id}`}
+                    onClick={() => {
+                      handleLoadSamplePhotos();
+                      setToolMode(recipe.presetAction === 'sample-crop' ? 'brush' : 'text');
+                    }}
+                    className="p-3 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] hover:border-blue-500/45 text-left transition-colors cursor-pointer space-y-1"
+                  >
+                    <div className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
+                      {recipe.title}
+                    </div>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                      {recipe.subtitle}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       ) : (
@@ -1348,9 +1382,14 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                     aria-label="Undo"
                     disabled={!canUndo}
                     onClick={handleUndo}
-                    className="w-8 h-8 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-[#EEEEEC] dark:hover:bg-[#18181D] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                    className="h-8 px-2 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-center gap-1 text-zinc-600 dark:text-zinc-300 hover:bg-[#EEEEEC] dark:hover:bg-[#18181D] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <Undo2 className="w-3.5 h-3.5" />
+                    {activeHistory.past.length > 0 && (
+                      <span className="font-mono text-[10px] tabular-nums">
+                        {activeHistory.past.length}
+                      </span>
+                    )}
                   </button>
                   <button
                     type="button"
@@ -1361,6 +1400,34 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
                   >
                     <Redo2 className="w-3.5 h-3.5" />
                   </button>
+
+                  {activeEditsCount > 0 && (
+                    <button
+                      type="button"
+                      data-testid="editor-hold-compare-btn"
+                      onPointerDown={() => setIsComparingOriginal(true)}
+                      onPointerUp={() => setIsComparingOriginal(false)}
+                      onPointerLeave={() => setIsComparingOriginal(false)}
+                      onPointerCancel={() => setIsComparingOriginal(false)}
+                      onKeyDown={(e) => {
+                        if (e.key === ' ' || e.key === 'Enter') {
+                          e.preventDefault();
+                          setIsComparingOriginal(true);
+                        }
+                      }}
+                      onKeyUp={() => setIsComparingOriginal(false)}
+                      onBlur={() => setIsComparingOriginal(false)}
+                      title="Press and hold to peek at the unedited original"
+                      className={`px-2.5 h-8 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap select-none cursor-pointer ${
+                        isComparingOriginal
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#EEEEEC] dark:bg-[#18181D] text-[#111113] dark:text-zinc-200 hover:border-blue-500/40'
+                      }`}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Hold to Compare</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -1375,6 +1442,11 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
 
               {/* Calibrated Darkroom Canvas Surface */}
               <div className="relative bg-[#09090B] min-h-[360px] sm:min-h-[480px] flex items-center justify-center p-4 sm:p-6 overflow-hidden select-none">
+                {isComparingOriginal && (
+                  <div className="pointer-events-none absolute top-3 left-3 z-10 px-2.5 py-1 rounded-md bg-black/75 border border-white/15 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
+                    Original Preview
+                  </div>
+                )}
                 <div className="relative inline-flex items-center justify-center max-w-full">
                   <canvas
                     ref={canvasRef}

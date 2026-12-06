@@ -107,11 +107,11 @@ export const WorkingTrayBar: React.FC<WorkingTrayBarProps> = ({
                 <button
                   type="button"
                   onClick={() => onSendToImageGen(items)}
-                  title="Send staged tray images to Img2Img (single or Batch Queue)"
+                  title="Send staged tray images to AI Edit (single or Batch Queue)"
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.09] bg-white/75 dark:bg-[#18181D] hover:border-[#3B6CFF]/45 text-xs font-semibold text-[#111113] dark:text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <ImagePlus className="w-3 h-3 text-[#2F6BFF] dark:text-[#5B85FF]" />
-                  <span>{items.length > 1 ? 'Batch Img2Img' : 'Img2Img'}</span>
+                  <span>{items.length > 1 ? 'Batch AI Edit' : 'AI Edit'}</span>
                 </button>
               )}
 

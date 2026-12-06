@@ -56,6 +56,7 @@ import { formatBytesCompact } from '../utils/imageTransformLogic';
 import { resolveSeededPreviewUrl } from '../utils/folderGalleryLogic';
 import { triggerBlobDownload } from '../utils/downloader';
 import { ScrapedImage } from '../utils/scraperLogic';
+import { GIF_MAKER_RECIPES } from '../utils/imageGenUxLogic';
 
 interface GifStudioFrameItem {
   id: string;
@@ -996,6 +997,37 @@ export const GifMakerStudio: React.FC<GifMakerStudioProps> = ({
                 <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Try 6-Frame Sample</span>
               </button>
+            </div>
+
+            <div className="w-full mt-6 pt-5 border-t border-[#E2E2DF] dark:border-white/[0.08] text-left space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                Quick Motion Recipe
+              </div>
+              {GIF_MAKER_RECIPES.map((recipe) => (
+                <button
+                  key={recipe.id}
+                  type="button"
+                  data-testid={`gif-recipe-${recipe.id}`}
+                  onClick={() => {
+                    updateConfig('playbackOrder', 'boomerang');
+                    updateConfig('fps', 12);
+                    handleLoadSampleSequence();
+                  }}
+                  className="w-full p-3 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] hover:border-blue-500/45 text-left transition-colors cursor-pointer space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
+                      {recipe.title}
+                    </span>
+                    <span className="font-mono text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                      12 fps · Boomerang
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                    {recipe.subtitle}
+                  </p>
+                </button>
+              ))}
             </div>
           </div>
         </section>

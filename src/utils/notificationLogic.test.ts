@@ -59,3 +59,27 @@ test('dismissNotification and clearNotificationsByVariant remove targeted items'
   assert.equal(queue.length, 1);
   assert.equal(queue[0].variant, 'warning');
 });
+
+test('enqueueNotification preserves optional action chips for smart studio handoffs', () => {
+  let called = false;
+  const queue = enqueueNotification([], {
+    variant: 'success',
+    message: 'Extracted 12 images',
+    actions: [
+      {
+        id: 'to-editor',
+        label: 'Photo Editor',
+        variant: 'primary',
+        onClick: () => {
+          called = true;
+        },
+      },
+    ],
+  });
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].actions?.length, 1);
+  assert.equal(queue[0].actions?.[0].label, 'Photo Editor');
+  queue[0].actions?.[0].onClick();
+  assert.equal(called, true);
+});
+

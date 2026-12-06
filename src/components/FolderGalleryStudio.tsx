@@ -1479,11 +1479,11 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                       }
                     }}
                     disabled={actionTargets.length === 0}
-                    title="Send selected or visible photos to Img2Img (single or Batch Queue)"
+                    title="Send selected or visible photos to AI Edit (single or Batch Queue)"
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/20 text-[#111113] dark:text-[#F4F4F6] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40"
                   >
                     <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>{actionTargets.length > 1 ? 'Batch Img2Img' : 'Img2Img'}</span>
+                    <span>{actionTargets.length > 1 ? 'Batch AI Edit' : 'AI Edit'}</span>
                   </button>
                 )}
               </div>

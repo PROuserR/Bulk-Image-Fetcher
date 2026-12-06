@@ -338,12 +338,12 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                 onClose();
                 onSendToImageGen(item);
               }}
-              aria-label="Use as Img2Img reference in AI Image Gen"
-              title="Use as Img2Img Reference"
+              aria-label="Send to AI Edit in AI Image Gen"
+              title="Send to AI Edit"
               className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.12] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <ImagePlus className="w-3.5 h-3.5 text-blue-400" />
-              <span>Img2Img</span>
+              <span>AI Edit</span>
             </button>
           )}
 
@@ -732,7 +732,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                       className="col-span-2 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-xs font-semibold text-blue-200 cursor-pointer"
                     >
                       <ImagePlus className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                      <span>Use as Img2Img Reference</span>
+                      <span>Send to AI Edit</span>
                     </button>
                   )}
                 </div>

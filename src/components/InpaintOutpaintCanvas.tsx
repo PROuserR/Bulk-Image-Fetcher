@@ -18,8 +18,11 @@ import {
   Brush,
   Eraser,
   FlipHorizontal2,
+  Minus,
   PaintBucket,
+  Plus,
   Redo2,
+  RotateCcw,
   Square,
   Trash2,
   Undo2,
@@ -29,12 +32,14 @@ import {
   clampOutpaintPad,
   computeAlphaMaskCoverageStats,
   computeOutpaintGeometry,
+  computeOutpaintPresetPadding,
   type Img2ImgEditSubMode,
   type InpaintTool,
   mapClientPointToImageCoords,
   type MaskCoverageStats,
   normalizeDragRect,
   type NormalizedRect,
+  OUTPAINT_PRESET_BUTTONS,
   type OutpaintGeometry,
   type OutpaintPadding,
   type OutpaintSettings,
@@ -833,7 +838,7 @@ export const InpaintOutpaintCanvas = forwardRef<
         </div>
 
         {/* Interactive Stage Surface */}
-        <div className="relative bg-[#141418] flex items-center justify-center p-5 sm:p-7 min-h-[380px] select-none overflow-hidden">
+        <div className="relative bg-[#141418] flex items-center justify-center p-5 pb-16 sm:p-7 sm:pb-16 min-h-[410px] select-none overflow-hidden">
           <div className="relative inline-flex items-center justify-center max-w-full">
             <canvas
               ref={displayCanvasRef}
@@ -917,6 +922,154 @@ export const InpaintOutpaintCanvas = forwardRef<
               <div className="pointer-events-none absolute top-2.5 left-2.5 px-2 py-1 rounded bg-black/75 text-white font-mono text-[11px] tabular-nums">
                 {liveRectLabel}
               </div>
+            )}
+          </div>
+
+          {/* Floating Canvas Micro-Toolbar */}
+          <div
+            data-testid="canvas-floating-micro-toolbar"
+            className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[95%] overflow-x-auto rounded-xl border border-white/[0.14] bg-[#111114]/92 backdrop-blur-md px-2 py-1 shadow-xl flex items-center gap-1"
+          >
+            {subMode === 'inpaint' ? (
+              <>
+                {(
+                  [
+                    { id: 'brush', label: 'Brush', icon: Brush },
+                    { id: 'rect', label: 'Box', icon: Square },
+                    { id: 'eraser-brush', label: 'Erase', icon: Eraser },
+                  ] as Array<{ id: InpaintTool; label: string; icon: React.ComponentType<{ className?: string }> }>
+                ).map((item) => {
+                  const Icon = item.icon;
+                  const active = tool === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onToolChange(item.id)}
+                      title={item.label}
+                      className={`h-7 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-blue-600 text-white'
+                          : 'text-zinc-300 hover:text-white hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <Icon className="w-3 h-3" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+
+                <span aria-hidden="true" className="w-px h-4 bg-white/[0.12] mx-0.5 shrink-0" />
+
+                <button
+                  type="button"
+                  onClick={() => onBrushSizeChange(clampInpaintBrushSize(brushSize - 10))}
+                  aria-label="Decrease brush size"
+                  className="w-6 h-7 rounded-md text-zinc-300 hover:text-white hover:bg-white/[0.08] flex items-center justify-center cursor-pointer"
+                >
+                  <Minus className="w-3 h-3" />
+                </button>
+                <span className="font-mono text-[10px] tabular-nums text-zinc-200 w-9 text-center shrink-0">
+                  {brushSize}px
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onBrushSizeChange(clampInpaintBrushSize(brushSize + 10))}
+                  aria-label="Increase brush size"
+                  className="w-6 h-7 rounded-md text-zinc-300 hover:text-white hover:bg-white/[0.08] flex items-center justify-center cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                </button>
+
+                <span aria-hidden="true" className="w-px h-4 bg-white/[0.12] mx-0.5 shrink-0" />
+
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={!canUndo}
+                  aria-label="Undo brush stroke"
+                  className="w-7 h-7 rounded-lg text-zinc-300 hover:text-white hover:bg-white/[0.08] flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={!canRedo}
+                  aria-label="Redo brush stroke"
+                  className="w-7 h-7 rounded-lg text-zinc-300 hover:text-white hover:bg-white/[0.08] flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onInvertMaskChange(!invertMask)}
+                  aria-pressed={invertMask}
+                  className={`h-7 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
+                    invertMask
+                      ? 'bg-emerald-600 text-white'
+                      : 'text-zinc-300 hover:text-white hover:bg-white/[0.08]'
+                  }`}
+                >
+                  <FlipHorizontal2 className="w-3 h-3" />
+                  <span>Invert</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearMask}
+                  aria-label="Clear mask"
+                  className="w-7 h-7 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-white/[0.08] flex items-center justify-center cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                {OUTPAINT_PRESET_BUTTONS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      if (!naturalSize.width || !naturalSize.height) return;
+                      onOutpaintPaddingChange(
+                        computeOutpaintPresetPadding(
+                          naturalSize.width,
+                          naturalSize.height,
+                          preset.id
+                        )
+                      );
+                    }}
+                    className="h-7 px-2 rounded-lg text-[11px] font-mono font-semibold text-zinc-200 hover:text-white hover:bg-blue-600/80 whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+                <span aria-hidden="true" className="w-px h-4 bg-white/[0.12] mx-0.5 shrink-0" />
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOutpaintPaddingChange({
+                      top: clampOutpaintPad(outpaintSettings.padding.top + 64),
+                      bottom: clampOutpaintPad(outpaintSettings.padding.bottom + 64),
+                      left: clampOutpaintPad(outpaintSettings.padding.left + 64),
+                      right: clampOutpaintPad(outpaintSettings.padding.right + 64),
+                    })
+                  }
+                  className="h-7 px-2 rounded-lg text-[11px] font-semibold text-blue-300 hover:bg-white/[0.08] whitespace-nowrap cursor-pointer"
+                >
+                  +64 All
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOutpaintPaddingChange({ top: 0, bottom: 0, left: 0, right: 0 })
+                  }
+                  className="h-7 px-2 rounded-lg text-[11px] font-medium text-zinc-300 hover:text-white hover:bg-white/[0.08] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset</span>
+                </button>
+              </>
             )}
           </div>
         </div>

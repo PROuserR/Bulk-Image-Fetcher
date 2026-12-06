@@ -742,7 +742,7 @@ export async function generateImagesWithLocalBackend(
     const payload = buildA1111Payload(effectiveParams, settings.model);
 
     callbacks.onStatus?.(
-      isImg2Img ? 'Running Img2Img diffusion pass...' : 'Generating with SD WebUI...'
+      isImg2Img ? 'Running AI Edit diffusion pass...' : 'Generating with SD WebUI...'
     );
     callbacks.onProgress?.(0.08);
 

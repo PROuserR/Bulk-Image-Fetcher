@@ -100,6 +100,11 @@ import {
   writePausedArchiveToStorage,
   writePausedDirectSaveToStorage,
 } from './utils/workspaceTransferHelpers';
+import {
+  readSidebarCollapsedPreference,
+  writeSidebarCollapsedPreference,
+} from './utils/imageGenUxLogic';
+import type { RatingMap, TriageFlag, TriageMap } from './utils/galleryTriageLogic';
 
 const StudioChunkLoadingFallback = () => (
   <div className="fv-surface rounded-2xl p-6 min-h-[340px] flex items-center justify-center">
@@ -259,6 +264,9 @@ export default function App() {
     initialTab: 'manifest' | 'verify';
   } | null>(null);
   const [showCapturePreviews, setShowCapturePreviews] = useState<boolean>(true);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [triageMap, setTriageMap] = useState<TriageMap>({});
+  const [ratingMap, setRatingMap] = useState<RatingMap>({});
 
   const directSaveAbortRef = useRef<AbortController | null>(null);
   const archiveAbortRef = useRef<AbortController | null>(null);
@@ -285,6 +293,16 @@ export default function App() {
   const discoverNestedRef = useRef<
     ((url: string, options: NestedDiscoverOptions) => Promise<void>) | null
   >(null);
+
+  const quickHandoffRef = useRef<{
+    toEditor: (items: ScrapedImage[]) => void;
+    toGif: (items: ScrapedImage[]) => void;
+    toImageGen: (items: ScrapedImage[]) => void;
+  }>({
+    toEditor: () => {},
+    toGif: () => {},
+    toImageGen: () => {},
+  });
 
   useEffect(() => {
     faceScanMapRef.current = faceScanMap;
@@ -481,6 +499,7 @@ export default function App() {
     }
 
     setShowCapturePreviews(readCaptureShowPreviewsPreference(window.localStorage));
+    setIsSidebarCollapsed(readSidebarCollapsedPreference(window.localStorage));
 
     const initialPreset = getActiveExportPreset();
     if (initialPreset) {
@@ -589,6 +608,8 @@ export default function App() {
       setUnshrunkCount(data.stats?.unshrunkCount || 0);
       setIsGeoBlocked(Boolean(data.geoBlocked));
       setGeoNotice(data.notice || null);
+      setTriageMap({});
+      setRatingMap({});
       if (data.sessionExpired || data.loginRequired) {
         setIsInstagramLoginRequired(true);
       }
@@ -607,9 +628,30 @@ export default function App() {
       }
 
       if (nextImages.length > 0 && !data.sessionExpired) {
+        const handoffSlice = nextImages.slice(0, 12);
         showToast(
           successLabel ||
-            `Successfully extracted ${nextImages.length} images (${data.stats?.unshrunkCount || 0} upgraded to master full-res)!`
+            `Successfully extracted ${nextImages.length} images (${data.stats?.unshrunkCount || 0} upgraded to master full-res)!`,
+          {
+            actions: [
+              {
+                id: 'handoff-editor',
+                label: 'Photo Editor',
+                variant: 'primary',
+                onClick: () => quickHandoffRef.current.toEditor(handoffSlice),
+              },
+              {
+                id: 'handoff-gif',
+                label: 'GIF89a',
+                onClick: () => quickHandoffRef.current.toGif(handoffSlice),
+              },
+              {
+                id: 'handoff-ai-edit',
+                label: 'AI Edit',
+                onClick: () => quickHandoffRef.current.toImageGen(handoffSlice),
+              },
+            ],
+          }
         );
       }
     },
@@ -2007,6 +2049,39 @@ export default function App() {
     });
   }, []);
 
+  const handleToggleSidebarCollapse = useCallback(() => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      writeSidebarCollapsedPreference(
+        typeof window !== 'undefined' ? window.localStorage : null,
+        next
+      );
+      return next;
+    });
+  }, []);
+
+  const handleSetTriage = useCallback((ids: string[], flag: TriageFlag) => {
+    setTriageMap((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        if (!flag) delete next[id];
+        else next[id] = flag;
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSetRating = useCallback((ids: string[], rating: number) => {
+    setRatingMap((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        if (rating <= 0) delete next[id];
+        else next[id] = rating;
+      }
+      return next;
+    });
+  }, []);
+
   const handleStageInTray = useCallback(
     (targets: ScrapedImage[], customNotice?: string) => {
       if (!targets.length) return;
@@ -2079,6 +2154,16 @@ export default function App() {
     [handleSelectTab]
   );
 
+  quickHandoffRef.current = {
+    toEditor: handleSendToEditor,
+    toGif: handleSendToGif,
+    toImageGen: handleSendToImageGen,
+  };
+
+  const handleOpenSetupDocs = useCallback(() => {
+    handleSelectTab('docs');
+  }, [handleSelectTab]);
+
   const handleOpenChatForPrompt = useCallback(
     (seedPrompt: string, initImageDataUrl?: string) => {
       setSeededChatPrompt({
@@ -2149,6 +2234,8 @@ export default function App() {
           onPrefetchTab={prefetchStudioChunk}
           onOpenCommandPalette={handleOpenCommandPalette}
           extractedCount={images.length}
+          collapsed={isSidebarCollapsed}
+          onToggleCollapse={handleToggleSidebarCollapse}
         />
 
         {/* Right Fluid Workspace Column */}
@@ -2298,6 +2385,10 @@ export default function App() {
                     onOpenChecksumVerifier={handleOpenGalleryChecksumVerifier}
                     showPreviews={showCapturePreviews}
                     onToggleShowPreviews={handleToggleCapturePreviews}
+                    triageMap={triageMap}
+                    ratingMap={ratingMap}
+                    onSetTriage={handleSetTriage}
+                    onSetRating={handleSetRating}
                   />
                 )}
               </div>
@@ -2397,6 +2488,7 @@ export default function App() {
                     onSendToGifMaker={handleSendToGif}
                     onSendToGemmaCaptioner={handleSendToVision}
                     onStageInTray={handleStageInTray}
+                    onOpenSetupDocs={handleOpenSetupDocs}
                   />
                 )}
               </div>
@@ -2418,6 +2510,10 @@ export default function App() {
               image={selectedImage}
               images={images}
               sourcePageUrl={sourceUrl}
+              triageFlag={triageMap[selectedImage.id] || null}
+              starRating={ratingMap[selectedImage.id] || 0}
+              onSetTriage={(id, flag) => handleSetTriage([id], flag)}
+              onSetRating={(id, stars) => handleSetRating([id], stars)}
               onClose={handleCloseLightbox}
               onNavigate={handleNavigateLightbox}
               onDeepResolve={handleDeepResolve}

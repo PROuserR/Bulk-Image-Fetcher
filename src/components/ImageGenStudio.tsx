@@ -12,6 +12,7 @@ import {
   AlertCircle,
   ArrowRightLeft,
   Bookmark,
+  BookOpen,
   Brush,
   CheckCircle2,
   ChevronDown,
@@ -26,11 +27,13 @@ import {
   FileJson,
   FolderOpen,
   Globe,
+  History,
   ImagePlus,
   Loader2,
   Lock,
   MessageCircle,
   Palette,
+  Plus,
   RefreshCw,
   RotateCcw,
   Search,
@@ -158,6 +161,17 @@ import {
 } from '../utils/batchImageGenLogic';
 import type { InpaintOutpaintCanvasHandle } from './InpaintOutpaintCanvas';
 import { ImageGenOutputStage } from './ImageGenOutputStage';
+import {
+  type ImageGenQuickRecipe,
+  type ImageGenUiMode,
+  type PromptHistoryEntry,
+  pushPromptHistoryEntry,
+  type QueuedGenJob,
+  readImageGenUiMode,
+  readPromptHistory,
+  writeImageGenUiMode,
+  writePromptHistory,
+} from '../utils/imageGenUxLogic';
 
 const InpaintOutpaintCanvas = dynamic(
   () => import('./InpaintOutpaintCanvas').then((m) => m.InpaintOutpaintCanvas),
@@ -189,6 +203,7 @@ interface ImageGenStudioProps {
   pendingPromptDraft?: ImageGenPromptDraft | null;
   onClearPendingPromptDraft?: () => void;
   onOpenChatForPrompt?: (seedPrompt: string, initImageDataUrl?: string) => void;
+  onOpenSetupDocs?: () => void;
   onNotify?: (message: string) => void;
   onStageInTray?: (targets: ScrapedImage[]) => void;
   onSendToImageEditor?: (targets: ScrapedImage[]) => void;
@@ -266,6 +281,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   pendingPromptDraft = null,
   onClearPendingPromptDraft,
   onOpenChatForPrompt,
+  onOpenSetupDocs,
   onNotify,
   onStageInTray,
   onSendToImageEditor,
@@ -275,6 +291,12 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [settings, setSettings] = useState<ImageGenEndpointSettings>(() =>
     loadImageGenSettings()
   );
+  const [uiMode, setUiMode] = useState<ImageGenUiMode>('pro');
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState<boolean>(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
+  const [promptHistory, setPromptHistory] = useState<PromptHistoryEntry[]>([]);
+  const [queuedJobs, setQueuedJobs] = useState<QueuedGenJob[]>([]);
+  const queuedJobsRef = useRef<QueuedGenJob[]>([]);
   const [isConnectorOpen, setIsConnectorOpen] = useState<boolean>(true);
   const [showComfyWorkflowEditor, setShowComfyWorkflowEditor] = useState<boolean>(false);
 
@@ -406,6 +428,15 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
   const isOnlineBackend = isOnlineImageGenBackend(settings.backend);
   const effectiveTransport = resolveImageGenTransport(settings);
+
+  useEffect(() => {
+    setUiMode(readImageGenUiMode(window.localStorage));
+    setPromptHistory(readPromptHistory(window.localStorage));
+  }, []);
+
+  useEffect(() => {
+    queuedJobsRef.current = queuedJobs;
+  }, [queuedJobs]);
 
   useEffect(() => {
     const onSettingsChanged = (event: Event) => {
@@ -567,10 +598,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         if (cancelled) return;
         setInitImageDataUrl(dataUrl);
         autoMatchImageDimensions(dataUrl);
-        onNotify?.(`Loaded "${seededInitImage.filename || 'reference image'}" into Img2Img.`);
+        onNotify?.(`Loaded "${seededInitImage.filename || 'reference image'}" into AI Edit.`);
       } catch {
         if (!cancelled) {
-          setGenError('Could not load selected reference image for Img2Img.');
+          setGenError('Could not load selected reference image for AI Edit.');
         }
       } finally {
         if (!cancelled) {
@@ -797,7 +828,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const readInitImageFile = useCallback(
     (file: File) => {
       if (!file.type.startsWith('image/')) {
-        setGenError('Please upload an image file (PNG, JPG, WebP) for Image-to-Image.');
+        setGenError('Please upload an image file (PNG, JPG, WebP) for AI Edit.');
         return;
       }
       const reader = new FileReader();
@@ -963,7 +994,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         void readBatchImageFiles(imageFiles);
       } else {
         readInitImageFile(imageFiles[0]);
-        onNotify?.('Pasted image from clipboard into Image-to-Image');
+        onNotify?.('Pasted image from clipboard into AI Edit');
       }
     };
     window.addEventListener('paste', handleGlobalPaste);
@@ -994,7 +1025,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
           await readBatchImageFiles(pastedFiles);
         } else {
           readInitImageFile(pastedFiles[0]);
-          onNotify?.('Pasted image from clipboard into Image-to-Image');
+          onNotify?.('Pasted image from clipboard into AI Edit');
         }
         return;
       }
@@ -1194,38 +1225,35 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     onNotify?.('Restored previous prompt.');
   };
 
-  const handleGenerate = async () => {
-    if (isGenerating) return;
+  const buildSingleGenerateRequest = (): {
+    reqParams: ImageGenRequestParams;
+    rawPrompt: string;
+    styleIds: string[];
+    styleIntensityValue?: ImageGenStyleIntensity;
+    isSingleCanvasEdit: boolean;
+  } | null => {
     if (!prompt.trim()) {
       setGenError('Enter a prompt describing the image you want to generate.');
-      return;
+      return null;
     }
     if (mode === 'img2img' && !initImageDataUrl) {
-      setGenError('Upload, drop, or Ctrl+V paste a reference image for Image-to-Image.');
-      return;
+      setGenError('Upload, drop, or Ctrl+V paste a reference image for AI Edit.');
+      return null;
     }
     if (mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'inpaint') {
       if (!inpaintMaskDataUrl) {
         setGenError('Paint with Brush or draw a Box / Rect on the image canvas to create an Inpaint mask.');
         setStageViewMode('editor');
-        return;
+        return null;
       }
     }
     if (mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'outpaint') {
       if (!outpaintGeo?.hasExpansion || !outpaintCompositeDataUrl || !outpaintMaskDataUrl) {
         setGenError('Expand at least one edge (Top, Bottom, Left, or Right) or click an Outpaint preset first.');
         setStageViewMode('editor');
-        return;
+        return null;
       }
     }
-
-    setGenError(null);
-    setIsGenerating(true);
-    setGenStatus('Sending request to model API...');
-    setGenProgress(0.06);
-
-    const controller = new AbortController();
-    abortRef.current = controller;
 
     const effectivePrompt = compiledPrompt || prompt.trim();
     const effectiveNegative = compiledNegativePrompt || negativePrompt.trim();
@@ -1311,8 +1339,55 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         : undefined,
     };
 
+    return {
+      reqParams,
+      rawPrompt: prompt.trim(),
+      styleIds: [...selectedStyleIds],
+      styleIntensityValue: selectedStyleIds.length > 0 ? styleIntensity : undefined,
+      isSingleCanvasEdit: isSingleInpaint || isSingleOutpaint,
+    };
+  };
+
+  const recordPromptHistory = (
+    rawPromptValue: string,
+    negPromptValue: string,
+    styleIdsValue: string[],
+    intensityValue: ImageGenStyleIntensity,
+    usedSeed: number,
+    usedMode: ImageGenGenerationMode
+  ) => {
+    setPromptHistory((prev) => {
+      const next = pushPromptHistoryEntry(prev, {
+        prompt: rawPromptValue,
+        negativePrompt: negPromptValue,
+        styleIds: styleIdsValue,
+        styleIntensity: intensityValue,
+        seed: usedSeed,
+        mode: usedMode,
+        backend: settings.backend,
+      });
+      writePromptHistory(window.localStorage, next);
+      return next;
+    });
+  };
+
+  const executeSingleGenRequest = async (payload: {
+    reqParams: ImageGenRequestParams;
+    rawPrompt: string;
+    styleIds: string[];
+    styleIntensityValue?: ImageGenStyleIntensity;
+    isSingleCanvasEdit?: boolean;
+  }) => {
+    setGenError(null);
+    setIsGenerating(true);
+    setGenStatus('Sending request to model API...');
+    setGenProgress(0.06);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
-      const results = await generateImagesWithLocalBackend(settings, reqParams, {
+      const results = await generateImagesWithLocalBackend(settings, payload.reqParams, {
         signal: controller.signal,
         onStatus: setGenStatus,
         onProgress: setGenProgress,
@@ -1321,14 +1396,23 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
       const decoratedResults: GeneratedImageArtifact[] = results.map((artifact) => ({
         ...artifact,
-        rawPrompt: prompt.trim(),
-        appliedStyleIds: selectedStyleIds.length > 0 ? [...selectedStyleIds] : undefined,
-        appliedStyleIntensity: selectedStyleIds.length > 0 ? styleIntensity : undefined,
+        rawPrompt: payload.rawPrompt,
+        appliedStyleIds: payload.styleIds.length > 0 ? [...payload.styleIds] : undefined,
+        appliedStyleIntensity: payload.styleIntensityValue,
       }));
+
+      recordPromptHistory(
+        payload.rawPrompt,
+        payload.reqParams.negativePrompt,
+        payload.styleIds,
+        payload.styleIntensityValue || 'balanced',
+        decoratedResults[0]?.seed ?? payload.reqParams.seed,
+        payload.reqParams.mode
+      );
 
       setHistory((prev) => [...decoratedResults, ...prev]);
       setSelectedArtifactId(decoratedResults[0].id);
-      if (isSingleInpaint || isSingleOutpaint) {
+      if (payload.isSingleCanvasEdit) {
         setStageViewMode('output');
       }
       setGenStatus('');
@@ -1346,11 +1430,63 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       }
     } finally {
       abortRef.current = null;
-      setIsGenerating(false);
+      const nextQueued = queuedJobsRef.current[0];
+      if (nextQueued) {
+        const remaining = queuedJobsRef.current.slice(1);
+        queuedJobsRef.current = remaining;
+        setQueuedJobs(remaining);
+        void executeSingleGenRequest({
+          reqParams: nextQueued.reqParams,
+          rawPrompt: nextQueued.rawPrompt,
+          styleIds: nextQueued.selectedStyleIds,
+          styleIntensityValue: nextQueued.styleIntensity,
+        });
+      } else {
+        setIsGenerating(false);
+      }
     }
   };
 
+  const handleGenerate = async () => {
+    if (isGenerating) return;
+    const payload = buildSingleGenerateRequest();
+    if (!payload) return;
+    await executeSingleGenRequest(payload);
+  };
+
+  const handleEnqueueCurrentJob = () => {
+    const payload = buildSingleGenerateRequest();
+    if (!payload) return;
+    const job: QueuedGenJob = {
+      id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      label: payload.rawPrompt.slice(0, 36),
+      createdAt: Date.now(),
+      reqParams: payload.reqParams,
+      rawPrompt: payload.rawPrompt,
+      selectedStyleIds: payload.styleIds,
+      styleIntensity: payload.styleIntensityValue,
+    };
+    setQueuedJobs((prev) => {
+      const next = [...prev, job];
+      queuedJobsRef.current = next;
+      return next;
+    });
+    onNotify?.('Added render job to queue');
+  };
+
+  const handleCancelQueuedJob = useCallback((jobId: string) => {
+    setQueuedJobs((prev) => {
+      const next = prev.filter((j) => j.id !== jobId);
+      queuedJobsRef.current = next;
+      return next;
+    });
+  }, []);
+
   const handleCancelGeneration = () => {
+    if (queuedJobsRef.current.length > 0) {
+      queuedJobsRef.current = [];
+      setQueuedJobs([]);
+    }
     abortRef.current?.abort();
   };
 
@@ -1541,7 +1677,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     setInitImageDataUrl(artifact.dataUrl);
     setMode('img2img');
     autoMatchImageDimensions(artifact.dataUrl);
-    onNotify?.('Loaded generated image into Image-to-Image input');
+    onNotify?.('Loaded generated image into AI Edit input');
   };
 
   const handleReuseParameters = (artifact: GeneratedImageArtifact) => {
@@ -1564,6 +1700,39 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     setPrompt(starterPrompt);
     setNegativePrompt(starterNegative);
   }, []);
+
+  const handleApplyQuickRecipe = useCallback(
+    (recipe: ImageGenQuickRecipe) => {
+      setMode(recipe.mode);
+      if (recipe.mode === 'img2img') {
+        setImg2imgInputMode('single');
+        setImg2imgSubMode(recipe.subMode || 'standard');
+      }
+      setPrompt(recipe.prompt);
+      setNegativePrompt(recipe.negativePrompt);
+      setWidth(recipe.width);
+      setHeight(recipe.height);
+      setSelectedStyleIds(recipe.styleIds);
+      onNotify?.(`Loaded recipe "${recipe.title}"`);
+    },
+    [onNotify]
+  );
+
+  const handleRestoreHistoryEntry = (entry: PromptHistoryEntry) => {
+    setPrompt(entry.prompt);
+    setNegativePrompt(entry.negativePrompt);
+    setSelectedStyleIds([...entry.styleIds]);
+    setStyleIntensity(entry.styleIntensity);
+    setSeed(entry.seed);
+    setMode(entry.mode);
+    setIsHistoryOpen(false);
+    onNotify?.('Restored prompt & seed from history');
+  };
+
+  const handleToggleUiMode = (nextMode: ImageGenUiMode) => {
+    setUiMode(nextMode);
+    writeImageGenUiMode(window.localStorage, nextMode);
+  };
 
   const handleClearHistory = useCallback(() => {
     setHistory([]);
@@ -1667,14 +1836,69 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {((isOnlineBackend && onlineConfigured === true) ||
-              (!isOnlineBackend && connectionState.status === 'ok')) && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isOnlineBackend ? (
+              onlineConfigured === true ? (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Online Ready</span>
+                </span>
+              ) : onlineConfigured === false ? (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  <span>Missing GEMINI_API_KEY</span>
+                </span>
+              ) : null
+            ) : connectionState.status === 'ok' ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{isOnlineBackend ? 'Online Ready' : 'Connected'}</span>
+                <span>Connected</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                <AlertCircle className="w-3.5 h-3.5" />
+                <span>Not Connected</span>
               </span>
             )}
+
+            {onOpenSetupDocs &&
+              ((isOnlineBackend && onlineConfigured === false) ||
+                (!isOnlineBackend && connectionState.status !== 'ok')) && (
+                <button
+                  type="button"
+                  data-testid="img-gen-setup-guide-btn"
+                  onClick={onOpenSetupDocs}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/15 text-xs font-semibold text-amber-800 dark:text-amber-200 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Setup Guide</span>
+                </button>
+              )}
+
+            <div
+              role="radiogroup"
+              aria-label="Interface Complexity"
+              data-testid="img-gen-ui-mode-toggle"
+              className="inline-flex p-0.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]"
+            >
+              {(['simple', 'pro'] as ImageGenUiMode[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={uiMode === m}
+                  onClick={() => handleToggleUiMode(m)}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold capitalize transition-colors cursor-pointer ${
+                    uiMode === m
+                      ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+
             <button
               type="button"
               onClick={() => setIsConnectorOpen((prev) => !prev)}
@@ -2538,7 +2762,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                     : 'text-zinc-500 dark:text-zinc-400'
                 }`}
               >
-                Image to Image
+                AI Edit
               </button>
             </div>
           </div>
@@ -2668,7 +2892,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   {/* Single Img2Img Edit Operation Switch: Standard vs Inpaint vs Outpaint */}
                   <div
                     role="tablist"
-                    aria-label="Img2Img Operation"
+                    aria-label="AI Edit Operation"
                     className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
                   >
                     {(
@@ -2717,7 +2941,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={initImageDataUrl}
-                          alt="Image to image reference"
+                          alt="AI Edit reference"
                           className="w-16 h-16 rounded-lg object-cover border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#09090B] shrink-0"
                         />
                         {isOnlineBackend ||
@@ -3626,7 +3850,17 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               >
                 Prompt
               </label>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="relative flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="img-gen-history-btn"
+                  onClick={() => setIsHistoryOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
+                  title="Restore recent prompts & seeds"
+                >
+                  <History className="w-3 h-3" />
+                  <span>History{promptHistory.length > 0 ? ` (${promptHistory.length})` : ''}</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleSurpriseMix}
@@ -3660,6 +3894,51 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   >
                     Clear
                   </button>
+                )}
+
+                {isHistoryOpen && (
+                  <div
+                    data-testid="img-gen-history-popover"
+                    className="absolute right-0 top-full mt-1.5 z-30 w-80 max-w-[90vw] bg-white dark:bg-[#141418] border border-[#E2E2DF] dark:border-white/[0.14] rounded-xl shadow-2xl p-2.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-1">
+                      <span className="text-[11px] font-bold text-[#111113] dark:text-[#F4F4F6]">
+                        Recent Prompts &amp; Seeds
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsHistoryOpen(false)}
+                        aria-label="Close prompt history"
+                        className="text-zinc-400 hover:text-[#111113] dark:hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {promptHistory.length === 0 ? (
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 px-1 py-2">
+                        Generated prompts and seeds appear here automatically for 1-click recall.
+                      </p>
+                    ) : (
+                      <div className="max-h-60 overflow-y-auto space-y-1">
+                        {promptHistory.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleRestoreHistoryEntry(item)}
+                            className="w-full text-left p-2 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] hover:border-blue-500/45 transition-colors cursor-pointer space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
+                              <span>{item.mode === 'img2img' ? 'AI Edit' : 'Text to Image'}</span>
+                              <span>Seed {item.seed}</span>
+                            </div>
+                            <div className="text-[11px] text-[#111113] dark:text-zinc-200 line-clamp-2 leading-snug">
+                              {item.prompt}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -3698,7 +3977,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       data-testid="llm-enhance-prompt-btn"
                       onClick={() => void handleRunPromptArchitect('expand')}
                       disabled={isGenerating}
-                      title="Expand your idea (or Img2Img reference photo) into an art-directed prompt + matching styles via the linked Chat LLM"
+                      title="Expand your idea (or AI Edit reference photo) into an art-directed prompt + matching styles via the linked Chat LLM"
                       className="h-7 px-2.5 rounded-lg bg-[#111113] hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
                     >
                       <Wand2 className="w-3 h-3" />
@@ -4028,23 +4307,42 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             )}
           </div>
 
-          {/* Negative Prompt */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="img-gen-negative-prompt"
-              className="block text-xs font-semibold text-[#111113] dark:text-zinc-200"
+          {/* Negative Prompt & Advanced Controls Disclosure in Simple Mode */}
+          {uiMode === 'simple' && (
+            <button
+              type="button"
+              data-testid="img-gen-advanced-toggle"
+              aria-expanded={isAdvancedOpen}
+              onClick={() => setIsAdvancedOpen((prev) => !prev)}
+              className="w-full px-3 py-2 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] flex items-center justify-between text-xs font-semibold text-[#111113] dark:text-zinc-200 hover:border-blue-500/40 cursor-pointer"
             >
-              {isOnlineBackend ? 'Avoid Elements (Optional)' : 'Negative Prompt'}
-            </label>
-            <textarea
-              id="img-gen-negative-prompt"
-              rows={2}
-              value={negativePrompt}
-              onChange={(e) => setNegativePrompt(e.target.value)}
-              placeholder="Things to avoid (blurry, watermark, artifacts...)"
-              className="w-full p-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs leading-relaxed text-[#111113] dark:text-zinc-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
-            />
-          </div>
+              <span>Advanced Settings (Negative, Steps, CFG, Seed)</span>
+              {isAdvancedOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
+
+          {(uiMode === 'pro' || isAdvancedOpen) && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="img-gen-negative-prompt"
+                className="block text-xs font-semibold text-[#111113] dark:text-zinc-200"
+              >
+                {isOnlineBackend ? 'Avoid Elements (Optional)' : 'Negative Prompt'}
+              </label>
+              <textarea
+                id="img-gen-negative-prompt"
+                rows={2}
+                value={negativePrompt}
+                onChange={(e) => setNegativePrompt(e.target.value)}
+                placeholder="Things to avoid (blurry, watermark, artifacts...)"
+                className="w-full p-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs leading-relaxed text-[#111113] dark:text-zinc-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
+              />
+            </div>
+          )}
 
           {/* Output Resolution: Original vs Custom + Aspect Presets + Exact WxH */}
           {(() => {
@@ -4249,7 +4547,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
           {/* Sampling Parameters Grid */}
           <div className="grid grid-cols-2 gap-3 pt-1">
-            {!isOnlineBackend && (
+            {!isOnlineBackend && (uiMode === 'pro' || isAdvancedOpen) && (
               <>
                 <div>
                   <div className="flex items-center justify-between text-[11px] mb-1">
@@ -4339,7 +4637,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               </>
             )}
 
-            <div className={isOnlineBackend ? 'col-span-2' : ''}>
+            <div className={isOnlineBackend || (uiMode === 'simple' && !isAdvancedOpen) ? 'col-span-2' : ''}>
               <div className="flex items-center justify-between mb-1">
                 <label
                   htmlFor="img-gen-batch"
@@ -4385,7 +4683,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
           </div>
 
           {/* Sampler Selector */}
-          {!isOnlineBackend && supportsSampler && (
+          {!isOnlineBackend && supportsSampler && (uiMode === 'pro' || isAdvancedOpen) && (
             <div>
               <label
                 htmlFor="img-gen-sampler"
@@ -4452,14 +4750,26 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               </div>
             ) : isGenerating ? (
               <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={handleCancelGeneration}
-                  className="w-full h-10 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Cancel Generation</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCancelGeneration}
+                    className="flex-1 h-10 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Cancel</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="img-gen-queue-add-btn"
+                    onClick={handleEnqueueCurrentJob}
+                    title="Queue another prompt to auto-run next"
+                    className="h-10 px-3.5 rounded-xl border border-blue-600/35 bg-blue-600/10 hover:bg-blue-600/15 text-blue-700 dark:text-blue-300 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Queue</span>
+                  </button>
+                </div>
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
                     <span className="truncate">{genStatus || 'Generating...'}</span>
@@ -4609,6 +4919,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             onCompareModeChange={setCompareMode}
             onSelectArtifactId={setSelectedArtifactId}
             onApplyStarterPrompt={handleApplyStarterPrompt}
+            onApplyRecipe={handleApplyQuickRecipe}
+            queuedJobs={queuedJobs}
+            onCancelQueuedJob={handleCancelQueuedJob}
             onDownloadSingle={(art) => void handleDownloadSingle(art)}
             onUseAsImg2Img={handleUseAsImg2Img}
             onReuseParameters={handleReuseParameters}

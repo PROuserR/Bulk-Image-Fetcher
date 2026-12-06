@@ -16,6 +16,8 @@ import {
   ImagePlus,
   BookOpen,
   Command,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { WorkspaceTabId } from './Header';
 import { FrameVaultLogo } from './FrameVaultLogo';
@@ -109,6 +111,8 @@ interface StudioSidebarProps {
   onPrefetchTab?: (tab: WorkspaceTabId) => void;
   onOpenCommandPalette: () => void;
   extractedCount: number;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
 export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
@@ -117,49 +121,101 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
   onPrefetchTab,
   onOpenCommandPalette,
   extractedCount,
+  collapsed = false,
+  onToggleCollapse,
 }) => {
   return (
     <aside
       aria-label="FrameVault Studios"
-      className="hidden md:flex md:w-[232px] lg:w-[248px] shrink-0 flex-col bg-[#F6F6F4]/95 dark:bg-[#0B0B0E]/95 backdrop-blur-xl border-r border-[#E2E2DF] dark:border-white/[0.07] sticky top-0 h-screen select-none transition-colors"
+      data-collapsed={collapsed ? 'true' : 'false'}
+      className={`hidden md:flex shrink-0 flex-col bg-[#F6F6F4]/95 dark:bg-[#0B0B0E]/95 backdrop-blur-xl border-r border-[#E2E2DF] dark:border-white/[0.07] sticky top-0 h-screen select-none transition-[width,background-color,border-color] duration-200 ${
+        collapsed ? 'md:w-[68px]' : 'md:w-[232px] lg:w-[248px]'
+      }`}
     >
-      {/* Top Brand Lockup — crisp 1-line wordmark */}
-      <div className="h-14 px-4 flex items-center justify-between gap-2 border-b border-[#E2E2DF] dark:border-white/[0.07]">
+      {/* Top Brand Lockup & Collapse Toggle */}
+      <div
+        className={`h-14 flex items-center border-b border-[#E2E2DF] dark:border-white/[0.07] ${
+          collapsed ? 'justify-center px-2' : 'justify-between gap-2 px-3.5'
+        }`}
+      >
         <button
           type="button"
           onClick={() => onSelectTab('scraper')}
           className="flex items-center gap-2.5 text-[#111113] dark:text-[#F4F4F6] hover:opacity-85 transition-opacity cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6CFF] rounded-md min-w-0"
           aria-label="FrameVault Home"
+          title="FrameVault Home"
         >
-          <FrameVaultLogo className="w-7 h-7" />
-          <span className="font-display font-bold text-[15px] tracking-tight whitespace-nowrap">
-            FrameVault
-          </span>
+          <FrameVaultLogo className="w-7 h-7 shrink-0" />
+          {!collapsed && (
+            <span className="font-display font-bold text-[15px] tracking-tight whitespace-nowrap">
+              FrameVault
+            </span>
+          )}
         </button>
 
-        {extractedCount > 0 && (
-          <span className="text-[11px] font-mono tabular-nums text-[#2F6BFF] dark:text-[#668FFF] font-semibold shrink-0">
-            {extractedCount} img
-          </span>
+        {!collapsed && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            {extractedCount > 0 && (
+              <span className="text-[11px] font-mono tabular-nums text-[#2F6BFF] dark:text-[#668FFF] font-semibold">
+                {extractedCount} img
+              </span>
+            )}
+            {onToggleCollapse && (
+              <button
+                type="button"
+                id="sidebar-collapse-btn"
+                data-testid="sidebar-collapse-btn"
+                onClick={onToggleCollapse}
+                aria-label="Collapse studio sidebar"
+                title="Collapse sidebar to icon rail"
+                className="p-1.5 rounded-lg text-[#64646D] dark:text-[#8E909C] hover:text-[#111113] dark:hover:text-white hover:bg-[#EEEEEC] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+              >
+                <PanelLeftClose className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         )}
       </div>
 
+      {/* Expand Trigger (shown cleanly in collapsed rail) */}
+      {collapsed && onToggleCollapse && (
+        <div className="px-2.5 pt-2.5 flex justify-center">
+          <button
+            type="button"
+            id="sidebar-collapse-btn"
+            data-testid="sidebar-collapse-btn"
+            onClick={onToggleCollapse}
+            aria-label="Expand studio sidebar"
+            title="Expand studio sidebar"
+            className="w-10 h-8 rounded-lg flex items-center justify-center text-[#64646D] dark:text-[#989AA6] hover:text-[#111113] dark:hover:text-white hover:bg-[#EEEEEC] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+          >
+            <PanelLeftOpen className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Spotlight Command Trigger */}
-      <div className="px-3 pt-3.5 pb-1.5">
+      <div className={collapsed ? 'px-2.5 pt-2.5 pb-1' : 'px-3 pt-3.5 pb-1.5'}>
         <motion.button
           type="button"
           onClick={onOpenCommandPalette}
+          aria-label="Open quick jump command palette"
+          title="Quick jump (⌘K)"
           whileTap={{ scale: 0.985 }}
           transition={{ duration: 0.1 }}
-          className="w-full h-9 flex items-center justify-between gap-2 px-3 rounded-xl bg-white dark:bg-[#141418] border border-[#E2E2DF] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] text-xs text-[#64646D] dark:text-[#989AA6] hover:border-[#C8C8C4] dark:hover:border-white/20 hover:text-[#111113] dark:hover:text-white transition-colors cursor-pointer"
+          className={`w-full h-9 flex items-center rounded-xl bg-white dark:bg-[#141418] border border-[#E2E2DF] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] text-xs text-[#64646D] dark:text-[#989AA6] hover:border-[#C8C8C4] dark:hover:border-white/20 hover:text-[#111113] dark:hover:text-white transition-colors cursor-pointer ${
+            collapsed ? 'justify-center px-0' : 'justify-between gap-2 px-3'
+          }`}
         >
           <span className="flex items-center gap-2 truncate">
             <Command className="w-3.5 h-3.5 opacity-75 shrink-0" />
-            <span className="truncate font-medium">Quick jump...</span>
+            {!collapsed && <span className="truncate font-medium">Quick jump...</span>}
           </span>
-          <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#EEEEEC] dark:bg-white/[0.06] text-[#64646D] dark:text-[#8E909C] shrink-0">
-            ⌘K
-          </kbd>
+          {!collapsed && (
+            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#EEEEEC] dark:bg-white/[0.06] text-[#64646D] dark:text-[#8E909C] shrink-0">
+              ⌘K
+            </kbd>
+          )}
         </motion.button>
       </div>
 
@@ -167,7 +223,9 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
       <nav
         role="tablist"
         aria-label="Primary Workspace Studios"
-        className="flex-1 overflow-y-auto px-3 py-3 space-y-3.5"
+        className={`flex-1 overflow-y-auto space-y-3.5 ${
+          collapsed ? 'px-2.5 py-2.5' : 'px-3 py-3'
+        }`}
       >
         {SIDEBAR_PARTITION_GROUPS.map((group, groupIdx) => {
           const items = STUDIO_NAV_ITEMS.filter((it) => it.group === group);
@@ -177,13 +235,17 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
               data-testid={`sidebar-partition-${group.toLowerCase().replace(/\s+/g, '-')}`}
               className={
                 groupIdx > 0
-                  ? 'pt-3 border-t border-[#E2E2DF]/75 dark:border-white/[0.06] space-y-1'
+                  ? collapsed
+                    ? 'pt-2.5 border-t border-[#E2E2DF]/75 dark:border-white/[0.06] space-y-1'
+                    : 'pt-3 border-t border-[#E2E2DF]/75 dark:border-white/[0.06] space-y-1'
                   : 'space-y-1'
               }
             >
-              <div className="px-2.5 pb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.04em] text-[#7A7A84] dark:text-[#787A86]">
-                <span>{group}</span>
-              </div>
+              {!collapsed && (
+                <div className="px-2.5 pb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.04em] text-[#7A7A84] dark:text-[#787A86]">
+                  <span>{group}</span>
+                </div>
+              )}
 
               {items.map((item) => {
                 const Icon = item.icon;
@@ -196,13 +258,20 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
                     id={`tab-rail-${item.id}`}
                     aria-selected={isActive}
                     aria-controls={`tabpanel-${item.id}`}
-                    title={item.subtitle}
+                    aria-label={item.label}
+                    title={
+                      collapsed
+                        ? `${item.label} (⌘/${item.shortcut}) — ${item.subtitle}`
+                        : item.subtitle
+                    }
                     onClick={() => onSelectTab(item.id)}
                     onMouseEnter={() => onPrefetchTab?.(item.id)}
                     onFocus={() => onPrefetchTab?.(item.id)}
                     whileTap={{ scale: 0.985 }}
                     transition={{ duration: 0.1 }}
-                    className={`group relative w-full h-9 flex items-center justify-between gap-2.5 px-2.5 rounded-lg text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6CFF] ${
+                    className={`group relative w-full h-9 flex items-center rounded-lg text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6CFF] ${
+                      collapsed ? 'justify-center px-0' : 'justify-between gap-2.5 px-2.5'
+                    } ${
                       isActive
                         ? 'text-[#111113] dark:text-white'
                         : 'text-[#52525B] dark:text-[#989AA6] hover:bg-[#EEEEEC]/75 dark:hover:bg-white/[0.04] hover:text-[#111113] dark:hover:text-[#F4F4F6]'
@@ -223,20 +292,24 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
                             : 'text-[#71717A] dark:text-[#7E808D] group-hover:text-[#111113] dark:group-hover:text-slate-200'
                         }`}
                       />
-                      <span className="text-[13px] font-semibold leading-tight truncate whitespace-nowrap">
-                        {item.label}
-                      </span>
+                      {!collapsed && (
+                        <span className="text-[13px] font-semibold leading-tight truncate whitespace-nowrap">
+                          {item.label}
+                        </span>
+                      )}
                     </div>
 
-                    <span
-                      className={`relative z-10 text-[10px] font-mono tabular-nums shrink-0 hidden lg:inline transition-opacity ${
-                        isActive
-                          ? 'text-[#2F6BFF] dark:text-[#668FFF] opacity-90'
-                          : 'text-[#8E909C] dark:text-[#565863] opacity-60 group-hover:opacity-100'
-                      }`}
-                    >
-                      {item.shortcut}
-                    </span>
+                    {!collapsed && (
+                      <span
+                        className={`relative z-10 text-[10px] font-mono tabular-nums shrink-0 hidden lg:inline transition-opacity ${
+                          isActive
+                            ? 'text-[#2F6BFF] dark:text-[#668FFF] opacity-90'
+                            : 'text-[#8E909C] dark:text-[#565863] opacity-60 group-hover:opacity-100'
+                        }`}
+                      >
+                        {item.shortcut}
+                      </span>
+                    )}
                   </motion.button>
                 );
               })}
@@ -246,12 +319,25 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
       </nav>
 
       {/* Minimal Footer Summary */}
-      <div className="px-4 py-3 border-t border-[#E2E2DF] dark:border-white/[0.07] text-[11px] text-[#64646D] dark:text-[#7A7C88] flex items-center justify-between">
-        <span>Obsidian Atelier</span>
-        <span className="font-mono tabular-nums">{STUDIO_NAV_ITEMS.length} studios</span>
+      <div
+        className={`py-3 border-t border-[#E2E2DF] dark:border-white/[0.07] text-[11px] text-[#64646D] dark:text-[#7A7C88] flex items-center ${
+          collapsed ? 'justify-center px-2' : 'justify-between px-4'
+        }`}
+      >
+        {collapsed ? (
+          <span className="font-mono tabular-nums" title="7 FrameVault studios">
+            {extractedCount > 0 ? extractedCount : `${STUDIO_NAV_ITEMS.length}`}
+          </span>
+        ) : (
+          <>
+            <span>Obsidian Atelier</span>
+            <span className="font-mono tabular-nums">{STUDIO_NAV_ITEMS.length} studios</span>
+          </>
+        )}
       </div>
     </aside>
   );
 });
 
 StudioSidebar.displayName = 'StudioSidebar';
+

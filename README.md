@@ -62,10 +62,10 @@ Seven integrated darkroom tools sharing one queue without leaving your active wo
 Organized cleanly into **three engine tabs**:
 1. **`ComfyUI`**: Zero-JSON automatic workflow builder for **Qwen 2.1 / Qwen-Image** (`UNETLoader` + `TextEncodeQwenImageEditPlus` + `AuraFlow`), **Flux / UNET**, and **SDXL / SD1.5**, plus automatic **Custom JSON (API Format)** drag-and-drop node mapping without placeholder editing.
 2. **`Online Gemini / Custom REST`**: Compact protocol sub-switcher for **Online Gemini** (1K/2K/4K resolution tiers), **Custom REST** endpoints (with custom `/generate` path & `Browser Direct` / `Server Proxy` routing), and **OpenAI Images API**.
-3. **`SD WebUI / Forge`**: Automatic1111 / Forge checkpoint discovery, sampler/CFG controls, and Img2Img denoise control.
-- **Resolution Mode**: Toggle between **Keep Original Image Resolution** (auto-matching your Img2Img/inpaint canvas dimensions cleanly) and **Custom Resolution / Aspect Presets**.
+3. **`SD WebUI / Forge`**: Automatic1111 / Forge checkpoint discovery, sampler/CFG controls, and AI Edit denoise control.
+- **Resolution Mode**: Toggle between **Keep Original Image Resolution** (auto-matching your AI Edit / Inpaint canvas dimensions cleanly) and **Custom Resolution / Aspect Presets**.
 - **Interactive Brush & Rectangle Inpaint + Outpaint** (`InpaintOutpaintCanvas.tsx`): Paint feathered brush masks or drag rectangular regions for diffusion inpainting, or expand canvas padding (top/right/bottom/left) for outpainting—synced seamlessly to ComfyUI, SD WebUI, and Online Gemini.
-- **Prompt Styles, Surprise Mix & Linked AI Assistant**: Mix up to 3 of 35 curated visual styles with adjustable intensity, inspect Img2Img renders with a **Before/After split slider**, or collaborate with the floating **AI Assistant** (`Local Gemma 4 E2B`, **Online Gemini**, **Ollama**, or any **OpenAI-compatible** endpoint).
+- **Prompt Styles, Surprise Mix & Linked AI Assistant**: Mix up to 3 of 35 curated visual styles with adjustable intensity, inspect AI Edit renders with a **Before/After split slider**, or collaborate with the floating **AI Assistant** (`Local Gemma 4 E2B`, **Online Gemini**, **Ollama**, or any **OpenAI-compatible** endpoint).
 
 ---
 
@@ -135,7 +135,7 @@ Inspect **`GET /api/openapi.json`** or open the in-app **Setup & Runtime** studi
 | `GET` | `/api/openapi.json` | Machine-readable OpenAPI 3.1.0 specification. |
 | `GET/POST` | `/api/process` | Stateless image crop, resize, studio preset / 14-slider color grade, and optional face check. |
 | `GET/POST` | `/api/convert` | Converts images across PNG/JPEG/WebP/AVIF/TIFF/ICO/BMP/GIF with Original or Custom resolution & metadata options. |
-| `GET/POST` | `/api/ai/gemini/image-gen` | Server-side Online Gemini Txt2Img, Img2Img, Inpaint, and Outpaint generation (1K/2K/4K). |
+| `GET/POST` | `/api/ai/gemini/image-gen` | Server-side Online Gemini Text to Image, AI Edit, Inpaint, and Outpaint generation (1K/2K/4K). |
 | `POST` | `/api/ai/local-image-gen` | Server proxy bridge for local ComfyUI, SD WebUI / Forge, OpenAI Images API, and Custom REST endpoints. |
 | `POST` | `/api/scrape` | Scrapes webpage URLs, Picazor galleries, Instagram profiles, raw HTML, or Harvester manifests. |
 | `POST` | `/api/scrape/discover-galleries` | Discovers and ranks child galleries on hub/category pages (with pagination). |

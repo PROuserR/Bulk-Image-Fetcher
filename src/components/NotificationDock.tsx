@@ -173,6 +173,27 @@ const ToastCard: React.FC<ToastCardProps> = ({ item, onDismiss }) => {
           <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-200 break-words">
             {item.message}
           </p>
+          {item.actions && item.actions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+              {item.actions.map((action) => (
+                <button
+                  key={action.id}
+                  type="button"
+                  onClick={() => {
+                    action.onClick();
+                    onDismiss(item.id);
+                  }}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    action.variant === 'primary'
+                      ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                      : 'bg-[#EEEEEC] dark:bg-white/[0.08] hover:bg-zinc-200 dark:hover:bg-white/[0.14] text-[#111113] dark:text-zinc-100 border border-[#E2E2DF] dark:border-white/[0.1]'
+                  }`}
+                >
+                  {action.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <button

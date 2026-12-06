@@ -390,7 +390,7 @@ export function buildGeminiImageGenerationParts(params: {
   if (params.mode === 'img2img') {
     if (!params.initImageDataUrl) {
       throw new GeminiOnlineError(
-        'Upload or select a reference image for Image-to-Image generation.',
+        'Upload or select a reference image for AI Edit.',
         400
       );
     }

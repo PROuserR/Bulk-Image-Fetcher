@@ -592,7 +592,7 @@ open("framevault_archive.zip", "wb").write(archive.content)`;
                 id: 'api-image-gen',
                 method: 'POST',
                 path: '/api/ai/gemini/image-gen',
-                desc: 'Server-side Gemini Txt2Img, Img2Img, Brush/Rect Inpaint, and Outpaint synthesis with 1K/2K/4K resolution control.',
+                desc: 'Server-side Gemini Text to Image, AI Edit, Brush/Rect Inpaint, and Outpaint synthesis with 1K/2K/4K resolution control.',
                 code: imageGenSnippet,
               },
               {

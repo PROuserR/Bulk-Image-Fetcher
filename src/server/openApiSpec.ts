@@ -282,7 +282,7 @@ export function buildOpenApiDocument(serverUrl = 'http://localhost:3000') {
         },
         post: {
           tags: ['AI Vision'],
-          summary: 'Generate or edit images (Txt2Img, Img2Img, Inpaint, Outpaint) via Online Gemini with Original or Custom resolution tiers',
+          summary: 'Generate or edit images (Text to Image, AI Edit, Inpaint, Outpaint) via Online Gemini with Original or Custom resolution tiers',
           requestBody: {
             required: true,
             content: {
