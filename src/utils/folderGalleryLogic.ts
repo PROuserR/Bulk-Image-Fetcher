@@ -483,3 +483,61 @@ export function buildPresetAwareFolderArchivePaths(
   return buildUniqueFolderArchivePaths(mapped);
 }
 
+export interface GallerySelectionStats {
+  count: number;
+  totalBytes: number;
+}
+
+/** Summarizes total count and cumulative byte weight for selected (or target) gallery items. */
+export function summarizeSelectionStats(
+  items: Array<Pick<FolderGalleryItem, 'id' | 'sizeBytes'>>,
+  selectedIds: Set<string>
+): GallerySelectionStats {
+  let count = 0;
+  let totalBytes = 0;
+  for (const item of items) {
+    if (selectedIds.has(item.id)) {
+      count += 1;
+      totalBytes += Math.max(0, Number(item.sizeBytes || 0));
+    }
+  }
+  return { count, totalBytes };
+}
+
+/** Returns true when any non-default search, subfolder, format, orientation, star, or face filter is applied. */
+export function hasActiveGalleryFilters(options: {
+  query: string;
+  subfolder: string;
+  formatFilter?: string;
+  orientation: GalleryOrientationFilter;
+  favoritesOnly: boolean;
+  onlyHumanFaces?: boolean;
+}): boolean {
+  if ((options.query || '').trim().length > 0) return true;
+  if (options.subfolder && options.subfolder !== 'all') return true;
+  if (options.formatFilter && options.formatFilter.toLowerCase() !== 'all') return true;
+  if (options.orientation && options.orientation !== 'all') return true;
+  if (Boolean(options.favoritesOnly)) return true;
+  if (Boolean(options.onlyHumanFaces)) return true;
+  return false;
+}
+
+/** Computes the next sort field & direction when clicking a sortable List View column header. */
+export function toggleListSortColumn(
+  currentField: GallerySortField,
+  currentDirection: GallerySortDirection,
+  clickedField: GallerySortField
+): { field: GallerySortField; direction: GallerySortDirection } {
+  if (currentField === clickedField) {
+    return {
+      field: clickedField,
+      direction: currentDirection === 'asc' ? 'desc' : 'asc',
+    };
+  }
+  const defaultDesc =
+    clickedField === 'size' || clickedField === 'resolution' || clickedField === 'date';
+  return {
+    field: clickedField,
+    direction: defaultDesc ? 'desc' : 'asc',
+  };
+}

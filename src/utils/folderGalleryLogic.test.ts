@@ -322,5 +322,61 @@ test('resolveTransformedDimensions and buildPresetAwareFolderArchivePaths apply 
   ]);
 });
 
+import {
+  hasActiveGalleryFilters,
+  summarizeSelectionStats,
+  toggleListSortColumn,
+} from './folderGalleryLogic';
 
+test('summarizeSelectionStats, hasActiveGalleryFilters, and toggleListSortColumn work deterministically', () => {
+  const stats = summarizeSelectionStats(SAMPLE_ITEMS, new Set(['1', '3', 'missing']));
+  assert.deepEqual(stats, { count: 2, totalBytes: 600_000 });
+
+  assert.equal(
+    hasActiveGalleryFilters({
+      query: '',
+      subfolder: 'all',
+      formatFilter: 'all',
+      orientation: 'all',
+      favoritesOnly: false,
+      onlyHumanFaces: false,
+    }),
+    false
+  );
+  assert.equal(
+    hasActiveGalleryFilters({
+      query: '  ',
+      subfolder: 'Portraits',
+      formatFilter: 'all',
+      orientation: 'all',
+      favoritesOnly: false,
+    }),
+    true
+  );
+  assert.equal(
+    hasActiveGalleryFilters({
+      query: '',
+      subfolder: 'all',
+      formatFilter: 'PNG',
+      orientation: 'all',
+      favoritesOnly: false,
+    }),
+    true
+  );
+
+  // Clicking a numeric/date column starts descending, clicking again flips ascending
+  assert.deepEqual(toggleListSortColumn('name', 'asc', 'size'), {
+    field: 'size',
+    direction: 'desc',
+  });
+  assert.deepEqual(toggleListSortColumn('size', 'desc', 'size'), {
+    field: 'size',
+    direction: 'asc',
+  });
+  // Clicking a text column starts ascending
+  assert.deepEqual(toggleListSortColumn('size', 'desc', 'folder'), {
+    field: 'folder',
+    direction: 'asc',
+  });
+});
 

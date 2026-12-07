@@ -26,6 +26,7 @@ import {
   Sparkles,
   ImagePlus,
   Layers,
+  Check,
 } from 'lucide-react';
 import {
   FolderGalleryItem,
@@ -38,12 +39,16 @@ import {
 import { formatBytesCompact } from '../utils/imageTransformLogic';
 import type { FaceScanResult } from '../utils/scraperLogic';
 
+type LightboxMatte = 'obsidian' | 'slate' | 'paper';
+
 interface FolderLightboxModalProps {
   item: FolderGalleryItem | null;
   items: FolderGalleryItem[];
+  selectedIds?: Set<string>;
   faceScan?: FaceScanResult;
   onClose: () => void;
   onSelectItem: (item: FolderGalleryItem) => void;
+  onToggleSelect?: (id: string) => void;
   onToggleStar: (id: string) => void;
   onRotateItem: (id: string) => void;
   onSendToImageEditor?: (item: FolderGalleryItem) => void;
@@ -57,9 +62,11 @@ interface FolderLightboxModalProps {
 export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
   item,
   items,
+  selectedIds,
   faceScan,
   onClose,
   onSelectItem,
+  onToggleSelect,
   onToggleStar,
   onRotateItem,
   onSendToImageEditor,
@@ -74,9 +81,11 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [showInfo, setShowInfo] = useState<boolean>(false);
   const [isSlideshow, setIsSlideshow] = useState<boolean>(false);
+  const [matte, setMatte] = useState<LightboxMatte>('obsidian');
   const [stageBounds, setStageBounds] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const activeThumbRef = useRef<HTMLButtonElement | null>(null);
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
 
   const currentIndex = item ? items.findIndex((i) => i.id === item.id) : -1;
@@ -109,10 +118,15 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
     onSelectItem(items[nextIdx]);
   };
 
-  // Reset zoom & pan whenever active item changes, and preload adjacent slides
+  // Reset zoom & pan whenever active item changes, center filmstrip thumb, and preload neighbors
   useEffect(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
+    activeThumbRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'center',
+    });
     if (!item || items.length <= 1 || typeof Image === 'undefined') return;
     const idx = items.findIndex((i) => i.id === item.id);
     if (idx === -1) return;
@@ -177,6 +191,9 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
         setPan({ x: 0, y: 0 });
       } else if (e.key === '1') {
         e.preventDefault();
+        setZoom(1.5);
+      } else if (e.key === '2') {
+        e.preventDefault();
         setZoom(2);
       } else if (e.key === ' ') {
         e.preventDefault();
@@ -187,6 +204,9 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
       } else if (e.key.toLowerCase() === 'f') {
         e.preventDefault();
         onToggleStar(item.id);
+      } else if (e.key.toLowerCase() === 's' && onToggleSelect) {
+        e.preventDefault();
+        onToggleSelect(item.id);
       } else if (e.key.toLowerCase() === 'i') {
         e.preventDefault();
         setShowInfo((s) => !s);
@@ -285,6 +305,24 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
           <span className="text-xs font-mono tabular-nums text-slate-400 mr-1">
             {currentIndex + 1} / {items.length}
           </span>
+
+          {onToggleSelect && (
+            <button
+              type="button"
+              onClick={() => onToggleSelect(item.id)}
+              aria-label={selectedIds?.has(item.id) ? 'Deselect current photo' : 'Select current photo'}
+              aria-pressed={Boolean(selectedIds?.has(item.id))}
+              title="Toggle batch selection (S)"
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                selectedIds?.has(item.id)
+                  ? 'bg-blue-600 border-blue-500 text-white'
+                  : 'bg-white/[0.06] border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.12]'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>{selectedIds?.has(item.id) ? 'Selected' : 'Select'}</span>
+            </button>
+          )}
 
           {onStageInTray && (
             <button
@@ -396,7 +434,13 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onDoubleClick={handleDoubleClick}
-          className={`relative flex-1 min-w-0 min-h-0 flex items-center justify-center overflow-hidden p-4 sm:p-6 pb-20 sm:pb-20 ${
+          className={`relative flex-1 min-w-0 min-h-0 flex items-center justify-center overflow-hidden p-4 sm:p-6 pb-20 sm:pb-20 transition-colors duration-200 ${
+            matte === 'paper'
+              ? 'bg-[#ECECE8]'
+              : matte === 'slate'
+                ? 'bg-[#202026]'
+                : 'bg-[#09090B]'
+          } ${
             zoom > 1.01 ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
           }`}
         >
@@ -520,17 +564,39 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                 }}
                 aria-label="Fit image to screen"
                 title="Fit to screen (0)"
-                className="px-2 py-1 rounded-lg text-xs font-medium text-slate-200 hover:bg-white/[0.08] cursor-pointer whitespace-nowrap"
+                className={`px-2 py-1 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                  Math.abs(zoom - 1) < 0.05
+                    ? 'bg-white/15 text-white'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.08]'
+                }`}
               >
                 Fit
               </button>
 
               <button
                 type="button"
+                onClick={() => setZoom(1.5)}
+                aria-label="Zoom to 150 percent"
+                title="150% inspection (1)"
+                className={`px-2 py-1 rounded-lg text-xs font-mono tabular-nums font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                  Math.abs(zoom - 1.5) < 0.05
+                    ? 'bg-white/15 text-white'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.08]'
+                }`}
+              >
+                150%
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setZoom(2)}
                 aria-label="Zoom to 200 percent"
-                title="200% detail (1)"
-                className="px-2 py-1 rounded-lg text-xs font-mono tabular-nums font-medium text-slate-200 hover:bg-white/[0.08] cursor-pointer whitespace-nowrap"
+                title="200% detail (2)"
+                className={`px-2 py-1 rounded-lg text-xs font-mono tabular-nums font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                  Math.abs(zoom - 2) < 0.05
+                    ? 'bg-white/15 text-white'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.08]'
+                }`}
               >
                 200%
               </button>
@@ -544,6 +610,37 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
               >
                 <RotateCw className="w-4 h-4" />
               </button>
+
+              <div className="h-4 w-px bg-white/15 mx-1" />
+
+              {/* Backdrop Matte Selector for Color & Highlight Inspection */}
+              <div
+                role="group"
+                aria-label="Viewer backdrop matte"
+                className="inline-flex items-center gap-1 px-1"
+              >
+                {(
+                  [
+                    { id: 'obsidian', label: 'Obsidian matte', swatch: 'bg-[#09090B]' },
+                    { id: 'slate', label: 'Neutral gray matte', swatch: 'bg-[#2C2C34]' },
+                    { id: 'paper', label: 'Daylight paper matte', swatch: 'bg-[#ECECE8]' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMatte(m.id)}
+                    aria-label={m.label}
+                    aria-pressed={matte === m.id}
+                    title={m.label}
+                    className={`w-4 h-4 rounded-full border transition-transform cursor-pointer ${m.swatch} ${
+                      matte === m.id
+                        ? 'border-blue-500 ring-2 ring-blue-500/40 scale-110'
+                        : 'border-white/30 hover:scale-105'
+                    }`}
+                  />
+                ))}
+              </div>
 
               {items.length > 1 && (
                 <>
@@ -743,7 +840,7 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
               <div>Wheel / Pinch · Zoom 25%–600%</div>
               <div>Drag · Pan zoomed image</div>
               <div>← / → · Previous / Next</div>
-              <div>R · Rotate · F · Favorite</div>
+              <div>S · Select · R · Rotate · F · Star</div>
             </div>
             </motion.aside>
           )}
@@ -755,9 +852,11 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
         <div className="h-20 px-4 border-t border-white/[0.08] bg-[#0D0D10]/95 backdrop-blur-md flex items-center gap-2 overflow-x-auto shrink-0">
           {items.map((thumb) => {
             const active = thumb.id === item.id;
+            const thumbSelected = Boolean(selectedIds?.has(thumb.id));
             return (
               <button
                 key={thumb.id}
+                ref={active ? activeThumbRef : undefined}
                 type="button"
                 onClick={() => {
                   setIsSlideshow(false);
@@ -767,7 +866,9 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                 className={`relative w-14 h-14 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
                   active
                     ? 'border-blue-500 scale-105 opacity-100'
-                    : 'border-transparent opacity-55 hover:opacity-90'
+                    : thumbSelected
+                      ? 'border-blue-500/60 opacity-85 hover:opacity-100'
+                      : 'border-transparent opacity-55 hover:opacity-90'
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -779,6 +880,14 @@ export const FolderLightboxModal: React.FC<FolderLightboxModalProps> = ({
                   decoding="async"
                   className="w-full h-full object-cover"
                 />
+                {thumbSelected && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1 left-1 w-3.5 h-3.5 rounded bg-blue-600 text-white flex items-center justify-center"
+                  >
+                    <Check className="w-2.5 h-2.5" />
+                  </span>
+                )}
               </button>
             );
           })}
