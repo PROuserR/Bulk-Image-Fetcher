@@ -209,7 +209,7 @@ export const FolderGalleryCard = React.memo<FolderGalleryCardProps>(
                   className={
                     faceScan.hasHumanFace
                       ? ' text-emerald-600 dark:text-emerald-400 font-semibold'
-                      : ' text-zinc-400 dark:text-zinc-500'
+                      : ' text-zinc-500 dark:text-zinc-400'
                   }
                 >
                   {faceScan.hasHumanFace

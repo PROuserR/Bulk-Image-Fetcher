@@ -36,7 +36,7 @@ const TAB_LABELS: Record<WorkspaceTabId, string> = {
   gif: 'GIF89a Motion',
   classifier: 'Face & ID Sort',
   generate: 'AI Image Gen',
-  docs: 'Setup & Runtime',
+  docs: 'User Manual & Docs',
 };
 
 const MOBILE_TABS: { id: WorkspaceTabId; label: string }[] = [
@@ -46,7 +46,7 @@ const MOBILE_TABS: { id: WorkspaceTabId; label: string }[] = [
   { id: 'gif', label: 'GIF89a' },
   { id: 'classifier', label: 'Face Sort' },
   { id: 'generate', label: 'Image Gen' },
-  { id: 'docs', label: 'Setup' },
+  { id: 'docs', label: 'Manual' },
 ];
 
 export const Header: React.FC<HeaderProps> = React.memo(({

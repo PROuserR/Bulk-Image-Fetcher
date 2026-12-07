@@ -172,6 +172,11 @@ import {
   writeImageGenUiMode,
   writePromptHistory,
 } from '../utils/imageGenUxLogic';
+import {
+  formatAutoTunedSummary,
+  QUICK_LOCAL_MODEL_SUGGESTIONS,
+  resolveRecommendedModelSettings,
+} from '../utils/imageGenModelPresets';
 
 const InpaintOutpaintCanvas = dynamic(
   () => import('./InpaintOutpaintCanvas').then((m) => m.InpaintOutpaintCanvas),
@@ -291,13 +296,18 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [settings, setSettings] = useState<ImageGenEndpointSettings>(() =>
     loadImageGenSettings()
   );
-  const [uiMode, setUiMode] = useState<ImageGenUiMode>('pro');
-  const [isAdvancedOpen, setIsAdvancedOpen] = useState<boolean>(false);
+  const initialModelProfile = resolveRecommendedModelSettings({
+    backend: settings.backend,
+    model: settings.model,
+    comfyPipeline: settings.comfyPipeline,
+  });
+  const [uiMode, setUiMode] = useState<ImageGenUiMode>('simple');
+  const [isAutoTuned, setIsAutoTuned] = useState<boolean>(true);
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
   const [promptHistory, setPromptHistory] = useState<PromptHistoryEntry[]>([]);
   const [queuedJobs, setQueuedJobs] = useState<QueuedGenJob[]>([]);
   const queuedJobsRef = useRef<QueuedGenJob[]>([]);
-  const [isConnectorOpen, setIsConnectorOpen] = useState<boolean>(true);
+  const [isConnectorOpen, setIsConnectorOpen] = useState<boolean>(false);
   const [showComfyWorkflowEditor, setShowComfyWorkflowEditor] = useState<boolean>(false);
 
   const [discoveredModels, setDiscoveredModels] = useState<DiscoveredImageGenModel[]>([]);
@@ -323,7 +333,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     transport?: 'browser-direct' | 'server-proxy';
   }>({ status: 'idle', message: '' });
 
-  // Generation parameters
+  // Generation parameters (seeded from active model's optimal defaults)
   const [mode, setMode] = useState<ImageGenGenerationMode>('txt2img');
   const [prompt, setPrompt] = useState<string>('');
   const [negativePrompt, setNegativePrompt] = useState<string>(
@@ -335,19 +345,19 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   const [styleSearchQuery, setStyleSearchQuery] = useState<string>('');
   const [quickEditCategory, setQuickEditCategory] = useState<QuickEditCategory>('all');
   const [activeQuickEditId, setActiveQuickEditId] = useState<string | null>(null);
-  const [width, setWidth] = useState<number>(1024);
-  const [height, setHeight] = useState<number>(1024);
+  const [width, setWidth] = useState<number>(initialModelProfile.recommendedWidth || 1024);
+  const [height, setHeight] = useState<number>(initialModelProfile.recommendedHeight || 1024);
   const [img2imgResolutionMode, setImg2imgResolutionMode] =
     useState<ImageGenResolutionMode>('original');
   const [enforceCustomExactPixels, setEnforceCustomExactPixels] = useState<boolean>(true);
-  const [steps, setSteps] = useState<number>(28);
-  const [cfgScale, setCfgScale] = useState<number>(7);
-  const [sampler, setSampler] = useState<string>(
-    DEFAULT_SAMPLERS_BY_BACKEND[settings.backend][0] || 'euler'
-  );
+  const [steps, setSteps] = useState<number>(initialModelProfile.steps);
+  const [cfgScale, setCfgScale] = useState<number>(initialModelProfile.cfgScale);
+  const [sampler, setSampler] = useState<string>(initialModelProfile.sampler);
   const [seed, setSeed] = useState<number>(-1);
   const [batchCount, setBatchCount] = useState<number>(1);
-  const [denoisingStrength, setDenoisingStrength] = useState<number>(0.65);
+  const [denoisingStrength, setDenoisingStrength] = useState<number>(
+    initialModelProfile.denoisingStrength
+  );
   const [initImageDataUrl, setInitImageDataUrl] = useState<string>('');
   const [extraReferences, setExtraReferences] = useState<ReferenceImageSlot[]>([]);
   const [img2imgInputMode, setImg2imgInputMode] = useState<'single' | 'batch'>('single');
@@ -620,6 +630,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     let cancelled = false;
     setMode('img2img');
     setImg2imgInputMode('batch');
+    setUiMode('pro');
     setGenError(null);
 
     void (async () => {
@@ -664,6 +675,88 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     setSettings(saved);
   }, []);
 
+  const applyRecommendedSettings = useCallback(
+    (
+      targetSettings: ImageGenEndpointSettings,
+      samplersOverride?: string[],
+      capsOverride?: Partial<ComfyServerCapabilities> | null
+    ) => {
+      const profile = resolveRecommendedModelSettings({
+        backend: targetSettings.backend,
+        model: targetSettings.model,
+        comfyPipeline: targetSettings.comfyPipeline,
+        availableSamplers: samplersOverride ?? availableSamplers,
+        comfyCapabilities: capsOverride ?? comfyCapabilities,
+      });
+      setSteps(profile.steps);
+      setCfgScale(profile.cfgScale);
+      setSampler(profile.sampler);
+      setDenoisingStrength(profile.denoisingStrength);
+      setWidth((prevW) =>
+        mode === 'txt2img' &&
+        ((prevW === 512 && profile.recommendedWidth === 1024) ||
+          (prevW === 1024 && profile.recommendedWidth === 512))
+          ? profile.recommendedWidth
+          : prevW
+      );
+      setHeight((prevH) =>
+        mode === 'txt2img' &&
+        ((prevH === 512 && profile.recommendedHeight === 1024) ||
+          (prevH === 1024 && profile.recommendedHeight === 512))
+          ? profile.recommendedHeight
+          : prevH
+      );
+      setIsAutoTuned(true);
+      return profile;
+    },
+    [availableSamplers, comfyCapabilities, mode]
+  );
+
+  const applyModelSelectionWithAutoTuning = useCallback(
+    (nextModel: string, baseSettings: ImageGenEndpointSettings = settings) => {
+      const provisionalProfile = resolveRecommendedModelSettings({
+        backend: baseSettings.backend,
+        model: nextModel,
+        comfyPipeline: baseSettings.comfyPipeline,
+        availableSamplers,
+        comfyCapabilities,
+      });
+      let nextSettings: ImageGenEndpointSettings = {
+        ...baseSettings,
+        model: nextModel,
+      };
+      if (
+        baseSettings.backend === 'comfyui' &&
+        baseSettings.comfyPipeline !== 'custom-json' &&
+        provisionalProfile.isExplicitMatch &&
+        provisionalProfile.comfyPipeline
+      ) {
+        const pipe = provisionalProfile.comfyPipeline;
+        nextSettings = {
+          ...nextSettings,
+          comfyPipeline: baseSettings.comfyPipeline === 'auto' ? 'auto' : pipe,
+          ...(comfyCapabilities && (pipe === 'qwen-image' || pipe === 'flux-unet')
+            ? {
+                comfyClipModel: pickBestClipForPipeline(
+                  pipe,
+                  comfyCapabilities.clipModels,
+                  baseSettings.comfyClipModel
+                ),
+                comfyVaeModel: pickBestVaeForPipeline(
+                  pipe,
+                  comfyCapabilities.vaeModels,
+                  baseSettings.comfyVaeModel
+                ),
+              }
+            : {}),
+        };
+      }
+      updateSettings(nextSettings);
+      return applyRecommendedSettings(nextSettings);
+    },
+    [applyRecommendedSettings, availableSamplers, comfyCapabilities, settings, updateSettings]
+  );
+
   const handleSelectBackend = (backend: ImageGenBackendType) => {
     const preset = IMAGE_GEN_BACKEND_PRESETS.find((p) => p.backend === backend);
     const defaultUrl = getDefaultBaseUrlForBackend(backend);
@@ -696,11 +789,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     setDiscoveredModels([]);
     const samplersForBackend = DEFAULT_SAMPLERS_BY_BACKEND[backend];
     setAvailableSamplers(samplersForBackend);
-    setSampler(preset?.defaultSampler || samplersForBackend[0] || 'euler');
-    if (preset) {
-      setSteps(preset.defaultSteps);
-      setCfgScale(preset.defaultCfg);
-    }
+    applyRecommendedSettings(nextSettings, samplersForBackend);
     if (backend === 'gemini') {
       setOnlineConfigured(null);
       void discoverImageGenModels(nextSettings).then((res) => {
@@ -741,11 +830,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     if (res.comfyCapabilities) {
       setComfyCapabilities(res.comfyCapabilities);
     }
+    const nextSamplers = res.samplers.length > 0 ? res.samplers : availableSamplers;
     if (res.samplers.length > 0) {
       setAvailableSamplers(res.samplers);
-      if (!res.samplers.includes(sampler)) {
-        setSampler(res.samplers[0]);
-      }
     }
 
     const firstModelId = res.models[0]?.id;
@@ -756,6 +843,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         ? firstModelId
         : normalizedSettings.model;
 
+    let finalSettings = normalizedSettings;
     if (settings.backend === 'comfyui' && res.comfyCapabilities) {
       const caps = res.comfyCapabilities;
       const effectivePipe =
@@ -772,15 +860,19 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         effectivePipe === 'qwen-image' || effectivePipe === 'flux-unet'
           ? pickBestVaeForPipeline(effectivePipe, caps.vaeModels, normalizedSettings.comfyVaeModel)
           : normalizedSettings.comfyVaeModel;
-      updateSettings({
+      finalSettings = {
         ...normalizedSettings,
         model: nextModel,
         comfyClipModel: bestClip,
         comfyVaeModel: bestVae,
-      });
+      };
+      updateSettings(finalSettings);
     } else if (nextModel !== normalizedSettings.model) {
-      updateSettings({ ...normalizedSettings, model: nextModel });
+      finalSettings = { ...normalizedSettings, model: nextModel };
+      updateSettings(finalSettings);
     }
+
+    applyRecommendedSettings(finalSettings, nextSamplers, res.comfyCapabilities ?? comfyCapabilities);
 
     const viaLabel =
       res.resolvedTransport === 'browser-direct' ? 'Browser Direct (Offline)' : 'Server Proxy';
@@ -808,8 +900,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     setDiscoveredModels([]);
     setComfyCapabilities(null);
     setConnectionState({ status: 'idle', message: '' });
-    setAvailableSamplers(DEFAULT_SAMPLERS_BY_BACKEND[DEFAULT_IMAGE_GEN_SETTINGS.backend]);
+    const defaultSamplers = DEFAULT_SAMPLERS_BY_BACKEND[DEFAULT_IMAGE_GEN_SETTINGS.backend];
+    setAvailableSamplers(defaultSamplers);
     updateSettings({ ...DEFAULT_IMAGE_GEN_SETTINGS });
+    applyRecommendedSettings({ ...DEFAULT_IMAGE_GEN_SETTINGS }, defaultSamplers, null);
   };
 
   const handleSelectAspectPreset = (presetWidth: number, presetHeight: number) => {
@@ -1240,14 +1334,25 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       setGenError('Upload, drop, or Ctrl+V paste a reference image for AI Edit.');
       return null;
     }
-    if (mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'inpaint') {
+    const isPromptOnlyMode = uiMode === 'simple';
+    if (
+      !isPromptOnlyMode &&
+      mode === 'img2img' &&
+      img2imgInputMode === 'single' &&
+      img2imgSubMode === 'inpaint'
+    ) {
       if (!inpaintMaskDataUrl) {
         setGenError('Paint with Brush or draw a Box / Rect on the image canvas to create an Inpaint mask.');
         setStageViewMode('editor');
         return null;
       }
     }
-    if (mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'outpaint') {
+    if (
+      !isPromptOnlyMode &&
+      mode === 'img2img' &&
+      img2imgInputMode === 'single' &&
+      img2imgSubMode === 'outpaint'
+    ) {
       if (!outpaintGeo?.hasExpansion || !outpaintCompositeDataUrl || !outpaintMaskDataUrl) {
         setGenError('Expand at least one edge (Top, Bottom, Left, or Right) or click an Outpaint preset first.');
         setStageViewMode('editor');
@@ -1255,19 +1360,29 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       }
     }
 
-    const effectivePrompt = compiledPrompt || prompt.trim();
-    const effectiveNegative = compiledNegativePrompt || negativePrompt.trim();
+    const effectivePrompt = isPromptOnlyMode
+      ? prompt.trim()
+      : compiledPrompt || prompt.trim();
+    const effectiveNegative = isPromptOnlyMode
+      ? ''
+      : compiledNegativePrompt || negativePrompt.trim();
 
     const isSingleInpaint =
-      mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'inpaint';
+      !isPromptOnlyMode &&
+      mode === 'img2img' &&
+      img2imgInputMode === 'single' &&
+      img2imgSubMode === 'inpaint';
     const isSingleOutpaint =
-      mode === 'img2img' && img2imgInputMode === 'single' && img2imgSubMode === 'outpaint';
+      !isPromptOnlyMode &&
+      mode === 'img2img' &&
+      img2imgInputMode === 'single' &&
+      img2imgSubMode === 'outpaint';
 
     const resolvedDims = resolveImageGenTargetDimensions({
       mode,
-      img2imgInputMode,
-      img2imgSubMode,
-      resolutionMode: img2imgResolutionMode,
+      img2imgInputMode: isPromptOnlyMode ? 'single' : img2imgInputMode,
+      img2imgSubMode: isPromptOnlyMode ? 'standard' : img2imgSubMode,
+      resolutionMode: isPromptOnlyMode ? 'original' : img2imgResolutionMode,
       sourceNaturalSize,
       outpaintTargetSize:
         isSingleOutpaint && outpaintGeo
@@ -1290,7 +1405,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
     const reqParams: ImageGenRequestParams = {
       mode,
-      img2imgSubMode: mode === 'img2img' && img2imgInputMode === 'single' ? img2imgSubMode : 'standard',
+      img2imgSubMode:
+        !isPromptOnlyMode && mode === 'img2img' && img2imgInputMode === 'single'
+          ? img2imgSubMode
+          : 'standard',
       prompt: effectivePrompt,
       negativePrompt: effectiveNegative,
       width: resolvedDims.width,
@@ -1301,8 +1419,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       steps,
       cfgScale,
       sampler,
-      seed,
-      batchCount,
+      seed: isPromptOnlyMode ? -1 : seed,
+      batchCount: isPromptOnlyMode ? 1 : batchCount,
       denoisingStrength,
       initImageDataUrl: effectiveInitUrl,
       ...(effectiveMaskUrl ? { maskDataUrl: effectiveMaskUrl } : {}),
@@ -1771,13 +1889,25 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     ...(settings.comfyAutoBind || {}),
   };
 
+  const activeModelProfile = resolveRecommendedModelSettings({
+    backend: settings.backend,
+    model: settings.model,
+    comfyPipeline: settings.comfyPipeline,
+    availableSamplers,
+    comfyCapabilities,
+  });
+
+  const quickModelPresets = QUICK_LOCAL_MODEL_SUGGESTIONS.filter((preset) =>
+    preset.backends.includes(settings.backend)
+  );
+
   return (
     <section
       aria-label="AI Image Generation Studio"
-      className="space-y-5"
+      className="space-y-5 min-w-0 max-w-full"
     >
       {/* Top Endpoint Connector Card */}
-      <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl transition-colors">
+      <div className="fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl transition-colors min-w-0">
         <div className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -1793,10 +1923,6 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               </h1>
               {isOnlineBackend ? (
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                  <span className="font-mono text-slate-700 dark:text-slate-300">
-                    Online Cloud API
-                  </span>
-                  {' · '}
                   <span>{activeOnlineModelLabel}</span>
                   {settings.model === 'gemini-nano-banana-2.1' && (
                     <>
@@ -1813,21 +1939,23 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               ) : (
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                   <span className="font-mono text-slate-700 dark:text-slate-300">
-                    {settings.baseUrl}
+                    {settings.model || activeModelProfile.label}
                   </span>
                   {' · '}
-                  <span>{settings.model || 'Default loaded model'}</span>
+                  <span className="font-mono">
+                    {steps} steps · CFG {cfgScale.toFixed(1)}
+                  </span>
                   {' · '}
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1 align-middle">
                     {effectiveTransport === 'browser-direct' ? (
                       <>
-                        <WifiOff className="w-3 h-3 text-emerald-600 dark:text-emerald-400 inline" />
-                        <span>Offline Direct</span>
+                        <WifiOff className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>{settings.baseUrl}</span>
                       </>
                     ) : (
                       <>
-                        <Globe className="w-3 h-3 text-blue-600 dark:text-blue-400 inline" />
-                        <span>Server Proxy</span>
+                        <Globe className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+                        <span>{settings.baseUrl}</span>
                       </>
                     )}
                   </span>
@@ -1836,26 +1964,26 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
             {isOnlineBackend ? (
               onlineConfigured === true ? (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>Online Ready</span>
                 </span>
               ) : onlineConfigured === false ? (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap">
                   <AlertCircle className="w-3.5 h-3.5" />
                   <span>Missing GEMINI_API_KEY</span>
                 </span>
               ) : null
             ) : connectionState.status === 'ok' ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Connected</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap">
                 <AlertCircle className="w-3.5 h-3.5" />
                 <span>Not Connected</span>
               </span>
@@ -1881,39 +2009,38 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               data-testid="img-gen-ui-mode-toggle"
               className="inline-flex p-0.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]"
             >
-              {(['simple', 'pro'] as ImageGenUiMode[]).map((m) => (
+              {(
+                [
+                  { id: 'simple', label: 'Prompt Only' },
+                  { id: 'pro', label: 'Advanced' },
+                ] as Array<{ id: ImageGenUiMode; label: string }>
+              ).map((opt) => (
                 <button
-                  key={m}
+                  key={opt.id}
                   type="button"
                   role="radio"
-                  aria-checked={uiMode === m}
-                  onClick={() => handleToggleUiMode(m)}
-                  className={`px-2 py-1 rounded-md text-[11px] font-semibold capitalize transition-colors cursor-pointer ${
-                    uiMode === m
+                  aria-checked={uiMode === opt.id}
+                  data-testid={`img-gen-ui-mode-${opt.id}`}
+                  onClick={() => handleToggleUiMode(opt.id)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    uiMode === opt.id
                       ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                       : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
                   }`}
                 >
-                  {m}
+                  {opt.label}
                 </button>
               ))}
             </div>
 
             <button
               type="button"
+              data-testid="img-gen-connector-toggle"
               onClick={() => setIsConnectorOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:bg-[#E2E2DF] dark:hover:bg-white/[0.08] text-xs font-semibold text-[#111113] dark:text-zinc-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#18181D] hover:bg-[#E2E2DF] dark:hover:bg-white/[0.08] text-xs font-semibold text-[#111113] dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>
-                {isConnectorOpen
-                  ? isOnlineBackend
-                    ? 'Hide Provider'
-                    : 'Hide Endpoint'
-                  : isOnlineBackend
-                    ? 'Configure Online AI'
-                    : 'Configure API'}
-              </span>
+              <span>{isConnectorOpen ? 'Hide Engine' : 'Engine & Model'}</span>
               {isConnectorOpen ? (
                 <ChevronUp className="w-3.5 h-3.5" />
               ) : (
@@ -2054,7 +2181,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           ? settings.model
                           : DEFAULT_ONLINE_GEMINI_IMAGE_MODEL
                       }
-                      onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
+                      onChange={(e) => applyModelSelectionWithAutoTuning(e.target.value)}
                       className="w-full h-9 px-3 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-mono text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
                     >
                       {ONLINE_GEMINI_IMAGE_MODELS.map((m) => (
@@ -2201,7 +2328,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           }
                           onChange={(e) => {
                             if (e.target.value) {
-                              updateSettings({ ...settings, model: e.target.value });
+                              applyModelSelectionWithAutoTuning(e.target.value);
                             }
                           }}
                           className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-mono text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
@@ -2217,20 +2344,30 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                         </select>
                       </div>
                     ) : (
-                      <input
-                        id="img-gen-model-input"
-                        type="text"
-                        value={settings.model}
-                        onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
-                        placeholder={
-                          settings.backend === 'a1111'
-                            ? 'Current WebUI checkpoint (optional)'
-                            : settings.backend === 'comfyui'
-                              ? 'moss_image.safetensors or click Connect'
-                              : 'moss-image'
-                        }
-                        className="w-full h-9 px-3 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-mono text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
-                      />
+                      <>
+                        <input
+                          id="img-gen-model-input"
+                          type="text"
+                          list="fv-local-model-presets"
+                          value={settings.model}
+                          onChange={(e) => applyModelSelectionWithAutoTuning(e.target.value)}
+                          placeholder={
+                            settings.backend === 'a1111'
+                              ? 'Current WebUI checkpoint (optional)'
+                              : settings.backend === 'comfyui'
+                                ? 'qwen-image-2.1-turbo.safetensors or click Connect'
+                                : 'qwen-image-2.1-turbo'
+                          }
+                          className="w-full h-9 px-3 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs font-mono text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                        <datalist id="fv-local-model-presets">
+                          {quickModelPresets.map((preset) => (
+                            <option key={preset.id} value={preset.id}>
+                              {preset.label}
+                            </option>
+                          ))}
+                        </datalist>
+                      </>
                     )}
                   </div>
 
@@ -2283,12 +2420,48 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       id="img-gen-model-input"
                       type="text"
                       value={settings.model}
-                      onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
+                      onChange={(e) => applyModelSelectionWithAutoTuning(e.target.value)}
                       aria-label="Override active model ID"
                       className="h-7 px-2.5 rounded-md bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs text-[#111113] dark:text-[#F4F4F6] min-w-[220px] focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
                 )}
+
+                {/* Quick Model Presets + Auto-Tuned Profile Readout */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span
+                    data-testid="img-gen-connector-autotune-caption"
+                    className="text-zinc-600 dark:text-zinc-300"
+                  >
+                    <strong className="font-semibold text-[#111113] dark:text-[#F4F4F6]">
+                      Auto-tuned ({activeModelProfile.label}):
+                    </strong>{' '}
+                    {activeModelProfile.rationale}
+                  </span>
+                  {discoveredModels.length === 0 && quickModelPresets.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {quickModelPresets.map((preset) => {
+                        const isSelected =
+                          settings.model.trim().toLowerCase() === preset.id.toLowerCase();
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            data-testid={`quick-model-preset-${preset.id}`}
+                            onClick={() => applyModelSelectionWithAutoTuning(preset.id)}
+                            className={`px-2 py-0.5 rounded-md border text-[10px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300 font-semibold'
+                                : 'border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-600 dark:text-zinc-300 hover:border-blue-500/40'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
 
                 {/* ComfyUI Smart Zero-JSON Pipeline Bar + CLIP/VAE Auto-Picker */}
                 {settings.backend === 'comfyui' && (
@@ -2351,25 +2524,22 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                         settings.comfyVaeModel
                                       )
                                     : settings.comfyVaeModel;
-                                updateSettings({
+                                const nextSettings: ImageGenEndpointSettings = {
                                   ...settings,
                                   model: nextModel,
                                   comfyPipeline: opt.id,
                                   comfyClipModel: nextClip,
                                   comfyVaeModel: nextVae,
-                                });
+                                };
+                                updateSettings(nextSettings);
                                 if (opt.id === 'custom-json') {
                                   setShowComfyWorkflowEditor(true);
                                 }
-                                if (opt.id === 'qwen-image') {
-                                  setSteps(20);
-                                  setCfgScale(4);
-                                  setSampler('euler');
-                                } else if (opt.id === 'flux-unet') {
-                                  setSteps(20);
-                                  setCfgScale(3.5);
-                                  setSampler('euler');
-                                }
+                                applyRecommendedSettings(
+                                  nextSettings,
+                                  availableSamplers,
+                                  comfyCapabilities
+                                );
                               }}
                               className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                                 isSelected
@@ -2725,9 +2895,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       </div>
 
       {/* Main Two-Column Image Studio Workbench */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
         {/* Left Control Rail */}
-        <div className="lg:col-span-5 xl:col-span-4 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="lg:col-span-5 xl:col-span-4 fv-surface border border-[#E2E2DF] dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
           {/* Generation Mode Switch */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[#111113] dark:text-zinc-200 whitespace-nowrap">
@@ -2767,76 +2937,107 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             </div>
           </div>
 
-          {/* Image-to-Image Dropzone (Single or Batch Queue) + Paste + Quick Edit Presets + Denoise */}
+          {/* AI Edit Dropzone: Minimal Single Reference in Prompt-Only Mode, Full Workbench in Advanced Mode */}
           {mode === 'img2img' && (
             <div className="p-3 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                  role="tablist"
-                  aria-label="Reference Input Mode"
-                  className="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={img2imgInputMode === 'single'}
-                    onClick={() => setImg2imgInputMode('single')}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      img2imgInputMode === 'single'
-                        ? 'bg-[#111113] text-white dark:bg-blue-600'
-                        : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                    }`}
-                  >
-                    Single Image
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={img2imgInputMode === 'batch'}
-                    onClick={() => setImg2imgInputMode('batch')}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      img2imgInputMode === 'batch'
-                        ? 'bg-[#111113] text-white dark:bg-blue-600'
-                        : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                    }`}
-                  >
-                    Batch Queue{batchQueue.length > 0 ? ` (${batchQueue.length})` : ''}
-                  </button>
+              {uiMode === 'simple' ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#111113] dark:text-zinc-200">
+                    Reference Image
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handlePasteFromClipboardButton()}
+                      className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-medium whitespace-nowrap cursor-pointer"
+                      title="Paste image from clipboard (or press Ctrl+V anywhere)"
+                    >
+                      <ClipboardPaste className="w-3 h-3" />
+                      <span>Paste</span>
+                    </button>
+                    {initImageDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInitImageDataUrl('');
+                          setMatchedInputLabel('');
+                        }}
+                        className="text-[11px] text-slate-500 hover:text-red-500 font-medium whitespace-nowrap cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
                 </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    role="tablist"
+                    aria-label="Reference Input Mode"
+                    className="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={img2imgInputMode === 'single'}
+                      onClick={() => setImg2imgInputMode('single')}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        img2imgInputMode === 'single'
+                          ? 'bg-[#111113] text-white dark:bg-blue-600'
+                          : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                      }`}
+                    >
+                      Single Image
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={img2imgInputMode === 'batch'}
+                      onClick={() => setImg2imgInputMode('batch')}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        img2imgInputMode === 'batch'
+                          ? 'bg-[#111113] text-white dark:bg-blue-600'
+                          : 'text-zinc-500 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                      }`}
+                    >
+                      Batch Queue{batchQueue.length > 0 ? ` (${batchQueue.length})` : ''}
+                    </button>
+                  </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => void handlePasteFromClipboardButton()}
-                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-medium whitespace-nowrap cursor-pointer"
-                    title="Paste image from clipboard (or press Ctrl+V anywhere)"
-                  >
-                    <ClipboardPaste className="w-3 h-3" />
-                    <span>Paste</span>
-                  </button>
-                  {img2imgInputMode === 'single' && initImageDataUrl && (
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => {
-                        setInitImageDataUrl('');
-                        setMatchedInputLabel('');
-                      }}
-                      className="text-[11px] text-slate-500 hover:text-red-500 font-medium whitespace-nowrap cursor-pointer"
+                      onClick={() => void handlePasteFromClipboardButton()}
+                      className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-medium whitespace-nowrap cursor-pointer"
+                      title="Paste image from clipboard (or press Ctrl+V anywhere)"
                     >
-                      Remove
+                      <ClipboardPaste className="w-3 h-3" />
+                      <span>Paste</span>
                     </button>
-                  )}
-                  {img2imgInputMode === 'batch' && batchQueue.length > 0 && !isRunningBatch && (
-                    <button
-                      type="button"
-                      onClick={() => setBatchQueue([])}
-                      className="text-[11px] text-slate-500 hover:text-red-500 font-medium whitespace-nowrap cursor-pointer"
-                    >
-                      Clear Queue
-                    </button>
-                  )}
+                    {img2imgInputMode === 'single' && initImageDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInitImageDataUrl('');
+                          setMatchedInputLabel('');
+                        }}
+                        className="text-[11px] text-slate-500 hover:text-red-500 font-medium whitespace-nowrap cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                    {img2imgInputMode === 'batch' && batchQueue.length > 0 && !isRunningBatch && (
+                      <button
+                        type="button"
+                        onClick={() => setBatchQueue([])}
+                        className="text-[11px] text-slate-500 hover:text-red-500 font-medium whitespace-nowrap cursor-pointer"
+                      >
+                        Clear Queue
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <input
                 ref={fileInputRef}
@@ -2887,53 +3088,55 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 }}
               />
 
-              {img2imgInputMode === 'single' ? (
+              {uiMode === 'simple' || img2imgInputMode === 'single' ? (
                 <div className="space-y-3">
-                  {/* Single Img2Img Edit Operation Switch: Standard vs Inpaint vs Outpaint */}
-                  <div
-                    role="tablist"
-                    aria-label="AI Edit Operation"
-                    className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
-                  >
-                    {(
-                      [
-                        { id: 'standard', label: 'Standard' },
-                        { id: 'inpaint', label: 'Inpaint Mask', icon: Brush },
-                        { id: 'outpaint', label: 'Outpaint', icon: Expand },
-                      ] as Array<{
-                        id: Img2ImgEditSubMode;
-                        label: string;
-                        icon?: React.ComponentType<{ className?: string }>;
-                      }>
-                    ).map((tab) => {
-                      const active = img2imgSubMode === tab.id;
-                      const Icon = tab.icon;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          data-testid={`img2img-submode-${tab.id}`}
-                          aria-selected={active}
-                          onClick={() => {
-                            setImg2imgSubMode(tab.id);
-                            setGenError(null);
-                            if (tab.id !== 'standard') {
-                              setStageViewMode('editor');
-                            }
-                          }}
-                          className={`px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
-                            active
-                              ? 'bg-[#111113] text-white dark:bg-blue-600'
-                              : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                          }`}
-                        >
-                          {Icon && <Icon className="w-3 h-3 shrink-0" />}
-                          <span>{tab.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {/* Single Img2Img Edit Operation Switch: Standard vs Inpaint vs Outpaint (Advanced only) */}
+                  {uiMode === 'pro' && (
+                    <div
+                      role="tablist"
+                      aria-label="AI Edit Operation"
+                      className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08]"
+                    >
+                      {(
+                        [
+                          { id: 'standard', label: 'Standard' },
+                          { id: 'inpaint', label: 'Inpaint Mask', icon: Brush },
+                          { id: 'outpaint', label: 'Outpaint', icon: Expand },
+                        ] as Array<{
+                          id: Img2ImgEditSubMode;
+                          label: string;
+                          icon?: React.ComponentType<{ className?: string }>;
+                        }>
+                      ).map((tab) => {
+                        const active = img2imgSubMode === tab.id;
+                        const Icon = tab.icon;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            data-testid={`img2img-submode-${tab.id}`}
+                            aria-selected={active}
+                            onClick={() => {
+                              setImg2imgSubMode(tab.id);
+                              setGenError(null);
+                              if (tab.id !== 'standard') {
+                                setStageViewMode('editor');
+                              }
+                            }}
+                            className={`px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                              active
+                                ? 'bg-[#111113] text-white dark:bg-blue-600'
+                                : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                            }`}
+                          >
+                            {Icon && <Icon className="w-3 h-3 shrink-0" />}
+                            <span>{tab.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   {initImageDataUrl ? (
                     <div className="space-y-2.5">
@@ -2944,7 +3147,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                           alt="AI Edit reference"
                           className="w-16 h-16 rounded-lg object-cover border border-[#E2E2DF] dark:border-white/[0.1] bg-[#EEEEEC] dark:bg-[#09090B] shrink-0"
                         />
-                        {isOnlineBackend ||
+                        {uiMode === 'simple' ||
+                        isOnlineBackend ||
                         (settings.backend === 'comfyui' && resolvedComfyPipeline === 'qwen-image') ? (
                           <div className="flex-1 min-w-0 text-[11px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
                             {matchedInputLabel && (
@@ -2952,13 +3156,19 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                                 Matched {matchedInputLabel}
                               </div>
                             )}
-                            {img2imgSubMode === 'inpaint'
-                              ? 'Use the Inpaint Mask canvas on the right with Brush or Box / Rect, then describe the edit below.'
-                              : img2imgSubMode === 'outpaint'
-                                ? 'Set Top/Bottom/Left/Right padding below or drag the edge handles on the Outpaint stage.'
-                                : settings.backend === 'comfyui'
-                                  ? 'Reference attached. Qwen Edit auto-encodes the input image with your prompt below.'
-                                  : 'Reference image attached. Describe the edits, lighting, or style changes in your prompt below.'}
+                            {uiMode === 'simple' ? (
+                              <span>
+                                Ready ({sourceNaturalSize.width}×{sourceNaturalSize.height} px). Describe the change in your prompt below.
+                              </span>
+                            ) : img2imgSubMode === 'inpaint' ? (
+                              'Use the Inpaint Mask canvas on the right with Brush or Box / Rect, then describe the edit below.'
+                            ) : img2imgSubMode === 'outpaint' ? (
+                              'Set Top/Bottom/Left/Right padding below or drag the edge handles on the Outpaint stage.'
+                            ) : settings.backend === 'comfyui' ? (
+                              'Reference attached. Qwen Edit auto-encodes the input image with your prompt below.'
+                            ) : (
+                              'Reference image attached. Describe the edits, lighting, or style changes in your prompt below.'
+                            )}
                           </div>
                         ) : (
                           <div className="flex-1 min-w-0 space-y-1.5">
@@ -2976,7 +3186,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                               max={1}
                               step={0.05}
                               value={denoisingStrength}
-                              onChange={(e) => setDenoisingStrength(Number(e.target.value))}
+                              onChange={(e) => {
+                                setDenoisingStrength(Number(e.target.value));
+                                setIsAutoTuned(false);
+                              }}
                               aria-label="Denoising Strength"
                               className="w-full accent-blue-600 cursor-pointer"
                             />
@@ -2985,7 +3198,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       </div>
 
                       {/* Inpaint Tool & Diffusion Controls */}
-                      {img2imgSubMode === 'inpaint' && (
+                      {uiMode === 'pro' && img2imgSubMode === 'inpaint' && (
                         <div
                           data-testid="inpaint-left-controls"
                           className="p-2.5 rounded-xl bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5"
@@ -3138,7 +3351,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                       )}
 
                       {/* Outpaint Expansion Controls */}
-                      {img2imgSubMode === 'outpaint' && (
+                      {uiMode === 'pro' && img2imgSubMode === 'outpaint' && (
                         <div
                           data-testid="outpaint-left-controls"
                           className="p-2.5 rounded-xl bg-white dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5"
@@ -3567,6 +3780,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 </div>
               )}
 
+              {/* Additional Swap / Style References & Quick Edit Presets (Advanced mode only) */}
+              {uiMode === 'pro' && (
+                <>
               {/* Additional Swap / Style References (Image 2, Image 3, ... for Single & Batch Queue) */}
               <div
                 data-testid="extra-refs-panel"
@@ -3838,6 +4054,8 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </p>
                 )}
               </div>
+                </>
+              )}
             </div>
           )}
 
@@ -3851,40 +4069,44 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 Prompt
               </label>
               <div className="relative flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  data-testid="img-gen-history-btn"
-                  onClick={() => setIsHistoryOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
-                  title="Restore recent prompts & seeds"
-                >
-                  <History className="w-3 h-3" />
-                  <span>History{promptHistory.length > 0 ? ` (${promptHistory.length})` : ''}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSurpriseMix}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
-                  title="Load an unexpected scene prompt paired with curated artistic styles"
-                >
-                  <Dices className="w-3 h-3" />
-                  <span>Surprise Mix</span>
-                </button>
-                {onOpenChatForPrompt && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onOpenChatForPrompt(
-                        prompt.trim(),
-                        mode === 'img2img' ? initImageDataUrl : undefined
-                      )
-                    }
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
-                    title="Brainstorm and refine prompts inside the floating Chat drawer"
-                  >
-                    <MessageCircle className="w-3 h-3" />
-                    <span>Ask Chat</span>
-                  </button>
+                {uiMode === 'pro' && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="img-gen-history-btn"
+                      onClick={() => setIsHistoryOpen((prev) => !prev)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
+                      title="Restore recent prompts & seeds"
+                    >
+                      <History className="w-3 h-3" />
+                      <span>History{promptHistory.length > 0 ? ` (${promptHistory.length})` : ''}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSurpriseMix}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
+                      title="Load an unexpected scene prompt paired with curated artistic styles"
+                    >
+                      <Dices className="w-3 h-3" />
+                      <span>Surprise Mix</span>
+                    </button>
+                    {onOpenChatForPrompt && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenChatForPrompt(
+                            prompt.trim(),
+                            mode === 'img2img' ? initImageDataUrl : undefined
+                          )
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer"
+                        title="Brainstorm and refine prompts inside the floating Chat drawer"
+                      >
+                        <MessageCircle className="w-3 h-3" />
+                        <span>Ask Chat</span>
+                      </button>
+                    )}
+                  </>
                 )}
                 {prompt && (
                   <button
@@ -3896,7 +4118,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </button>
                 )}
 
-                {isHistoryOpen && (
+                {uiMode === 'pro' && isHistoryOpen && (
                   <div
                     data-testid="img-gen-history-popover"
                     className="absolute right-0 top-full mt-1.5 z-30 w-80 max-w-[90vw] bg-white dark:bg-[#141418] border border-[#E2E2DF] dark:border-white/[0.14] rounded-xl shadow-2xl p-2.5 space-y-2"
@@ -3945,7 +4167,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
             <textarea
               id="img-gen-prompt"
-              rows={3}
+              rows={uiMode === 'simple' ? 4 : 3}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={(e) => {
@@ -3954,155 +4176,166 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   void handleGenerate();
                 }
               }}
-              placeholder="Describe your subject or short idea, or let the Chat LLM write one... (Ctrl/Cmd + Enter)"
+              placeholder={
+                uiMode === 'simple'
+                  ? mode === 'img2img'
+                    ? 'Describe the edits AI should make to your image... (Ctrl/Cmd + Enter)'
+                    : 'Describe what you want to create... (Ctrl/Cmd + Enter)'
+                  : 'Describe your subject or short idea, or let the Chat LLM write one... (Ctrl/Cmd + Enter)'
+              }
               className="w-full p-3 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs sm:text-[13px] leading-relaxed text-[#111113] dark:text-[#F4F4F6] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
             />
 
-            {/* Chat LLM Prompt Director Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {isEnhancingPrompt ? (
-                  <button
-                    type="button"
-                    onClick={() => promptAbortRef.current?.abort()}
-                    className="h-7 px-2.5 rounded-lg border border-red-500/35 bg-red-500/10 text-[11px] font-semibold text-red-600 dark:text-red-300 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                  >
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    <span>Cancel</span>
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      data-testid="llm-enhance-prompt-btn"
-                      onClick={() => void handleRunPromptArchitect('expand')}
-                      disabled={isGenerating}
-                      title="Expand your idea (or AI Edit reference photo) into an art-directed prompt + matching styles via the linked Chat LLM"
-                      className="h-7 px-2.5 rounded-lg bg-[#111113] hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
-                    >
-                      <Wand2 className="w-3 h-3" />
-                      <span>
-                        {mode === 'img2img' && initImageDataUrl
-                          ? 'Describe Photo Prompt'
-                          : 'AI Enhance Prompt'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="llm-3-ideas-btn"
-                      onClick={() => void handleRunPromptArchitect('variations')}
-                      disabled={isGenerating}
-                      title="Generate 3 distinct prompt & style concepts using the linked Chat LLM"
-                      className="h-7 px-2.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] hover:border-blue-500/40 text-[11px] font-semibold text-[#111113] dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
-                    >
-                      <Sparkles className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-                      <span>3 Concepts</span>
-                    </button>
-                  </>
-                )}
-              </div>
-
-              <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 truncate max-w-full">
-                {promptEnhanceStatus || `LLM: ${activeChatLlmLabel}`}
-              </span>
-            </div>
-
-            {promptDirectorError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 px-3 py-2 rounded-lg bg-red-500/8 border border-red-500/25 text-[11px] text-red-700 dark:text-red-300"
-              >
-                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>{promptDirectorError}</span>
-              </div>
-            )}
-
-            {promptDirectorNotice && (
-              <div className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-blue-600/8 border border-blue-600/20 text-[11px] text-[#111113] dark:text-zinc-200">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="font-semibold text-blue-700 dark:text-blue-300 truncate">
-                    {promptDirectorNotice.sourceLabel}
-                  </div>
-                  <p className="text-slate-600 dark:text-slate-300 leading-snug">
-                    {promptDirectorNotice.rationale}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {promptUndoSnapshotRef.current && (
-                    <button
-                      type="button"
-                      onClick={handleUndoPromptEnhancement}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E2E2DF] dark:border-white/[0.12] bg-white dark:bg-[#18181D] text-[10px] font-semibold hover:border-blue-500/40 cursor-pointer"
-                    >
-                      <Undo2 className="w-2.5 h-2.5" />
-                      <span>Undo</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setPromptDirectorNotice(null)}
-                    aria-label="Dismiss prompt note"
-                    className="p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {promptVariations.length > 0 && (
-              <div className="p-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[#111113] dark:text-zinc-200">
-                    LLM Prompt Concepts (Click to load)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPromptVariations([])}
-                    className="text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
-                  >
-                    Close
-                  </button>
-                </div>
-                <div className="space-y-1.5">
-                  {promptVariations.map((variant, idx) => (
-                    <button
-                      key={`${variant.title}-${idx}`}
-                      type="button"
-                      data-testid={`llm-variation-card-${idx}`}
-                      onClick={() => {
-                        applyDirectorSuggestion({
-                          ...variant,
-                          rationale: `Loaded concept "${variant.title}".`,
-                          sourceLabel: activeChatLlmLabel,
-                        });
-                        setPromptVariations([]);
-                      }}
-                      className="w-full p-2 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] hover:border-blue-500/50 text-left transition-colors cursor-pointer space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
-                          {variant.title}
-                        </span>
-                        {variant.aspectRatio && (
-                          <span className="font-mono text-[10px] text-slate-400 shrink-0">
-                            {variant.aspectRatio}
+            {/* Chat LLM Prompt Director Strip (Advanced mode only) */}
+            {uiMode === 'pro' && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isEnhancingPrompt ? (
+                      <button
+                        type="button"
+                        onClick={() => promptAbortRef.current?.abort()}
+                        className="h-7 px-2.5 rounded-lg border border-red-500/35 bg-red-500/10 text-[11px] font-semibold text-red-600 dark:text-red-300 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        <span>Cancel</span>
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          data-testid="llm-enhance-prompt-btn"
+                          onClick={() => void handleRunPromptArchitect('expand')}
+                          disabled={isGenerating}
+                          title="Expand your idea (or AI Edit reference photo) into an art-directed prompt + matching styles via the linked Chat LLM"
+                          className="h-7 px-2.5 rounded-lg bg-[#111113] hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
+                        >
+                          <Wand2 className="w-3 h-3" />
+                          <span>
+                            {mode === 'img2img' && initImageDataUrl
+                              ? 'Describe Photo Prompt'
+                              : 'AI Enhance Prompt'}
                           </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400 line-clamp-2 leading-snug">
-                        {variant.prompt}
-                      </p>
-                    </button>
-                  ))}
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="llm-3-ideas-btn"
+                          onClick={() => void handleRunPromptArchitect('variations')}
+                          disabled={isGenerating}
+                          title="Generate 3 distinct prompt & style concepts using the linked Chat LLM"
+                          className="h-7 px-2.5 rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] hover:border-blue-500/40 text-[11px] font-semibold text-[#111113] dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer whitespace-nowrap transition-colors"
+                        >
+                          <Sparkles className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                          <span>3 Concepts</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 truncate max-w-full">
+                    {promptEnhanceStatus || `LLM: ${activeChatLlmLabel}`}
+                  </span>
                 </div>
-              </div>
+
+                {promptDirectorError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 px-3 py-2 rounded-lg bg-red-500/8 border border-red-500/25 text-[11px] text-red-700 dark:text-red-300"
+                  >
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>{promptDirectorError}</span>
+                  </div>
+                )}
+
+                {promptDirectorNotice && (
+                  <div className="flex items-start justify-between gap-2 px-3 py-2 rounded-lg bg-blue-600/8 border border-blue-600/20 text-[11px] text-[#111113] dark:text-zinc-200">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="font-semibold text-blue-700 dark:text-blue-300 truncate">
+                        {promptDirectorNotice.sourceLabel}
+                      </div>
+                      <p className="text-slate-600 dark:text-slate-300 leading-snug">
+                        {promptDirectorNotice.rationale}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {promptUndoSnapshotRef.current && (
+                        <button
+                          type="button"
+                          onClick={handleUndoPromptEnhancement}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E2E2DF] dark:border-white/[0.12] bg-white dark:bg-[#18181D] text-[10px] font-semibold hover:border-blue-500/40 cursor-pointer"
+                        >
+                          <Undo2 className="w-2.5 h-2.5" />
+                          <span>Undo</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setPromptDirectorNotice(null)}
+                        aria-label="Dismiss prompt note"
+                        className="p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {promptVariations.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#111113] dark:text-zinc-200">
+                        LLM Prompt Concepts (Click to load)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPromptVariations([])}
+                        className="text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {promptVariations.map((variant, idx) => (
+                        <button
+                          key={`${variant.title}-${idx}`}
+                          type="button"
+                          data-testid={`llm-variation-card-${idx}`}
+                          onClick={() => {
+                            applyDirectorSuggestion({
+                              ...variant,
+                              rationale: `Loaded concept "${variant.title}".`,
+                              sourceLabel: activeChatLlmLabel,
+                            });
+                            setPromptVariations([]);
+                          }}
+                          className="w-full p-2 rounded-lg border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#18181D] hover:border-blue-500/50 text-left transition-colors cursor-pointer space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
+                              {variant.title}
+                            </span>
+                            {variant.aspectRatio && (
+                              <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                                {variant.aspectRatio}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-zinc-600 dark:text-zinc-400 line-clamp-2 leading-snug">
+                            {variant.prompt}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
-          {/* Prompt Styles Workbench */}
-          <div className="p-3 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5">
+          {/* Prompt Styles Workbench (Advanced mode only) */}
+          {uiMode === 'pro' && (
+            <div className="p-3 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
                 <Palette className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
@@ -4306,406 +4539,477 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               </div>
             )}
           </div>
-
-          {/* Negative Prompt & Advanced Controls Disclosure in Simple Mode */}
-          {uiMode === 'simple' && (
-            <button
-              type="button"
-              data-testid="img-gen-advanced-toggle"
-              aria-expanded={isAdvancedOpen}
-              onClick={() => setIsAdvancedOpen((prev) => !prev)}
-              className="w-full px-3 py-2 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] flex items-center justify-between text-xs font-semibold text-[#111113] dark:text-zinc-200 hover:border-blue-500/40 cursor-pointer"
-            >
-              <span>Advanced Settings (Negative, Steps, CFG, Seed)</span>
-              {isAdvancedOpen ? (
-                <ChevronUp className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
-              )}
-            </button>
           )}
 
-          {(uiMode === 'pro' || isAdvancedOpen) && (
+          {/* Prompt-Only Mode: Single Clean Toggle to Unlock Advanced Features & Options */}
+          {uiMode === 'simple' && (
             <div className="space-y-1.5">
-              <label
-                htmlFor="img-gen-negative-prompt"
-                className="block text-xs font-semibold text-[#111113] dark:text-zinc-200"
+              <button
+                type="button"
+                data-testid="img-gen-advanced-toggle"
+                aria-expanded={false}
+                onClick={() => handleToggleUiMode('pro')}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] flex items-center justify-between gap-2 text-left hover:border-blue-500/45 transition-colors cursor-pointer"
               >
-                {isOnlineBackend ? 'Avoid Elements (Optional)' : 'Negative Prompt'}
-              </label>
-              <textarea
-                id="img-gen-negative-prompt"
-                rows={2}
-                value={negativePrompt}
-                onChange={(e) => setNegativePrompt(e.target.value)}
-                placeholder="Things to avoid (blurry, watermark, artifacts...)"
-                className="w-full p-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs leading-relaxed text-[#111113] dark:text-zinc-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
-              />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F6]">
+                    Advanced Features &amp; Options
+                  </div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                    Resolution, Styles, AI Director, Inpaint/Outpaint, Steps, CFG, Seed
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 shrink-0 whitespace-nowrap">
+                  <span>Open</span>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </span>
+              </button>
+              <p
+                data-testid="img-gen-auto-tune-summary"
+                className="px-1 text-[11px] text-zinc-500 dark:text-zinc-400 truncate"
+              >
+                {formatAutoTunedSummary(activeModelProfile, settings.backend)}
+              </p>
             </div>
           )}
 
-          {/* Output Resolution: Original vs Custom + Aspect Presets + Exact WxH */}
-          {(() => {
-            const isSingleImg2Img = mode === 'img2img' && img2imgInputMode === 'single';
-            const isOutpaintStage = isSingleImg2Img && img2imgSubMode === 'outpaint';
-            const showOriginalVsCustomToggle = isSingleImg2Img && !isOutpaintStage;
-            const usingOriginalResolution =
-              (showOriginalVsCustomToggle && img2imgResolutionMode === 'original') ||
-              (mode === 'img2img' &&
-                img2imgInputMode === 'batch' &&
-                batchResolutionMode === 'original');
-            const previewW = isOutpaintStage && outpaintGeo
-              ? outpaintGeo.targetWidth
-              : usingOriginalResolution
-                ? sourceNaturalSize.width
-                : width;
-            const previewH = isOutpaintStage && outpaintGeo
-              ? outpaintGeo.targetHeight
-              : usingOriginalResolution
-                ? sourceNaturalSize.height
-                : height;
-            const showCustomDimensions =
-              !isOutpaintStage &&
-              (!showOriginalVsCustomToggle || img2imgResolutionMode === 'custom');
-
-            return (
-              <div className="space-y-2" data-testid="img-gen-resolution-section">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#111113] dark:text-zinc-200">
-                    {isOutpaintStage ? 'Outpaint Resolution' : 'Output Resolution'}
-                  </span>
-                  <span
-                    data-testid="img-gen-resolution-readout"
-                    className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400"
-                  >
-                    {previewW} × {previewH} px
-                    {isOnlineBackend
-                      ? ` · ${mapDimensionsToGeminiAspectRatio(previewW, previewH)}`
-                      : ''}
-                  </span>
-                </div>
-
-                {showOriginalVsCustomToggle && (
-                  <div
-                    role="radiogroup"
-                    aria-label="Output Resolution Mode"
-                    className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]"
-                  >
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={img2imgResolutionMode === 'original'}
-                      data-testid="img-gen-res-original"
-                      onClick={() => setImg2imgResolutionMode('original')}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                        img2imgResolutionMode === 'original'
-                          ? 'bg-[#111113] text-white dark:bg-blue-600'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                      }`}
-                    >
-                      Original{initImageDataUrl ? ` (${sourceNaturalSize.width}×${sourceNaturalSize.height})` : ''}
-                    </button>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={img2imgResolutionMode === 'custom'}
-                      data-testid="img-gen-res-custom"
-                      onClick={() => {
-                        setImg2imgResolutionMode('custom');
-                        if (initImageDataUrl && width === 1024 && height === 1024) {
-                          setWidth(sourceNaturalSize.width);
-                          setHeight(sourceNaturalSize.height);
-                        }
-                      }}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                        img2imgResolutionMode === 'custom'
-                          ? 'bg-[#111113] text-white dark:bg-blue-600'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                      }`}
-                    >
-                      Custom W × H
-                    </button>
+          {uiMode === 'pro' && (
+            <>
+              {/* Auto-Tuned Profile Readout + Reset */}
+              <div
+                data-testid="img-gen-auto-tune-bar"
+                className="px-3 py-2 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-[#111113] dark:text-[#F4F4F6] truncate">
+                    {isAutoTuned
+                      ? `Auto-tuned for ${activeModelProfile.label}`
+                      : `Custom overrides (${activeModelProfile.label})`}
                   </div>
-                )}
-
-                {isOutpaintStage ? (
-                  <p className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
-                    Canvas output follows your expanded Outpaint edges ({previewW} × {previewH} px).
+                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
+                    {activeModelProfile.rationale}
                   </p>
-                ) : showOriginalVsCustomToggle && img2imgResolutionMode === 'original' ? (
-                  <div
-                    data-testid="img-gen-original-res-note"
-                    className="px-2.5 py-2 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-[11px] text-zinc-600 dark:text-zinc-300 leading-snug"
+                </div>
+                {!isAutoTuned && (
+                  <button
+                    type="button"
+                    data-testid="img-gen-reset-best-btn"
+                    onClick={() => applyRecommendedSettings(settings)}
+                    className="px-2 py-1 rounded-md border border-blue-600/30 bg-blue-600/10 hover:bg-blue-600/15 text-[10px] font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    {initImageDataUrl
-                      ? `Keeping exact source image pixels (${sourceNaturalSize.width} × ${sourceNaturalSize.height} px).`
-                      : 'Keeps the uploaded image’s exact pixel resolution once loaded.'}
-                  </div>
-                ) : null}
-
-                {showCustomDimensions && (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {IMAGE_GEN_ASPECT_PRESETS.filter(
-                        (preset) => !isOnlineBackend || preset.id !== '512'
-                      ).map((preset) => {
-                        const isSelected = width === preset.width && height === preset.height;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => handleSelectAspectPreset(preset.width, preset.height)}
-                            className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                              isSelected
-                                ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300 font-semibold'
-                                : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="grid grid-cols-11 gap-2 items-center">
-                      <div className="col-span-5">
-                        <label htmlFor="img-gen-width" className="sr-only">
-                          Width
-                        </label>
-                        <input
-                          id="img-gen-width"
-                          data-testid="img-gen-width-input"
-                          type="number"
-                          min={64}
-                          max={4096}
-                          step={8}
-                          value={width}
-                          onChange={(e) =>
-                            setWidth(Math.min(4096, Math.max(64, Number(e.target.value) || 1024)))
-                          }
-                          className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
-                      </div>
-                      <div className="col-span-1 flex justify-center">
-                        <button
-                          type="button"
-                          onClick={handleSwapDimensions}
-                          aria-label="Swap width and height"
-                          className="p-1 text-slate-400 hover:text-[#111113] dark:hover:text-white cursor-pointer"
-                        >
-                          <ArrowRightLeft className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="col-span-5">
-                        <label htmlFor="img-gen-height" className="sr-only">
-                          Height
-                        </label>
-                        <input
-                          id="img-gen-height"
-                          data-testid="img-gen-height-input"
-                          type="number"
-                          min={64}
-                          max={4096}
-                          step={8}
-                          value={height}
-                          onChange={(e) =>
-                            setHeight(Math.min(4096, Math.max(64, Number(e.target.value) || 1024)))
-                          }
-                          className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                      <label className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={enforceCustomExactPixels}
-                          onChange={(e) => setEnforceCustomExactPixels(e.target.checked)}
-                          className="rounded accent-blue-600 cursor-pointer"
-                        />
-                        <span>Deliver exact pixel size</span>
-                      </label>
-                      {mode === 'img2img' && initImageDataUrl && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setWidth(sourceNaturalSize.width);
-                            setHeight(sourceNaturalSize.height);
-                          }}
-                          className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                        >
-                          Use source ({sourceNaturalSize.width}×{sourceNaturalSize.height})
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                    Reset to Best
+                  </button>
                 )}
               </div>
-            );
-          })()}
 
-          {/* Sampling Parameters Grid */}
-          <div className="grid grid-cols-2 gap-3 pt-1">
-            {!isOnlineBackend && (uiMode === 'pro' || isAdvancedOpen) && (
-              <>
-                <div>
-                  <div className="flex items-center justify-between text-[11px] mb-1">
-                    <label
-                      htmlFor="img-gen-steps"
-                      className="font-semibold text-zinc-600 dark:text-zinc-400"
-                    >
-                      Steps
-                    </label>
-                    <span className="font-mono tabular-nums text-[#111113] dark:text-[#F4F4F6] font-semibold">
-                      {steps}
-                    </span>
-                  </div>
-                  <input
-                    id="img-gen-steps"
-                    type="range"
-                    min={1}
-                    max={80}
-                    step={1}
-                    value={steps}
-                    onChange={(e) => setSteps(Number(e.target.value))}
-                    className="w-full accent-blue-600 cursor-pointer"
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="img-gen-negative-prompt"
+                  className="block text-xs font-semibold text-[#111113] dark:text-zinc-200"
+                >
+                  {isOnlineBackend ? 'Avoid Elements (Optional)' : 'Negative Prompt'}
+                </label>
+                <textarea
+                  id="img-gen-negative-prompt"
+                  rows={2}
+                  value={negativePrompt}
+                  onChange={(e) => setNegativePrompt(e.target.value)}
+                  placeholder="Things to avoid (blurry, watermark, artifacts...)"
+                  className="w-full p-2.5 rounded-xl bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] text-xs leading-relaxed text-[#111113] dark:text-zinc-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
+                />
+              </div>
 
-                <div>
-                  <div className="flex items-center justify-between text-[11px] mb-1">
-                    <label
-                      htmlFor="img-gen-cfg"
-                      className="font-semibold text-zinc-600 dark:text-zinc-400"
-                    >
-                      CFG Scale
-                    </label>
-                    <span className="font-mono tabular-nums text-[#111113] dark:text-[#F4F4F6] font-semibold">
-                      {cfgScale.toFixed(1)}
-                    </span>
-                  </div>
-                  <input
-                    id="img-gen-cfg"
-                    type="range"
-                    min={1}
-                    max={20}
-                    step={0.5}
-                    value={cfgScale}
-                    onChange={(e) => setCfgScale(Number(e.target.value))}
-                    className="w-full accent-blue-600 cursor-pointer"
-                  />
-                </div>
+              {/* Output Resolution: Original vs Custom + Aspect Presets + Exact WxH */}
+              {(() => {
+                const isSingleImg2Img = mode === 'img2img' && img2imgInputMode === 'single';
+                const isOutpaintStage = isSingleImg2Img && img2imgSubMode === 'outpaint';
+                const showOriginalVsCustomToggle = isSingleImg2Img && !isOutpaintStage;
+                const usingOriginalResolution =
+                  (showOriginalVsCustomToggle && img2imgResolutionMode === 'original') ||
+                  (mode === 'img2img' &&
+                    img2imgInputMode === 'batch' &&
+                    batchResolutionMode === 'original');
+                const previewW =
+                  isOutpaintStage && outpaintGeo
+                    ? outpaintGeo.targetWidth
+                    : usingOriginalResolution
+                      ? sourceNaturalSize.width
+                      : width;
+                const previewH =
+                  isOutpaintStage && outpaintGeo
+                    ? outpaintGeo.targetHeight
+                    : usingOriginalResolution
+                      ? sourceNaturalSize.height
+                      : height;
+                const showCustomDimensions =
+                  !isOutpaintStage &&
+                  (!showOriginalVsCustomToggle || img2imgResolutionMode === 'custom');
 
-                <div>
-                  <label
-                    htmlFor="img-gen-seed"
-                    className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
-                  >
-                    Seed (-1 random)
-                  </label>
-                  <div className="flex items-center gap-1">
-                    <input
-                      id="img-gen-seed"
-                      type="number"
-                      value={seed}
-                      onChange={(e) => setSeed(Number(e.target.value))}
-                      className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setSeed(-1)}
-                      title="Randomize seed"
-                      aria-label="Randomize seed"
-                      className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-slate-600 dark:text-slate-300 hover:text-[#111113] dark:hover:text-white shrink-0 cursor-pointer"
-                    >
-                      <Dices className="w-3.5 h-3.5" />
-                    </button>
-                    {activeArtifact && (
-                      <button
-                        type="button"
-                        onClick={() => setSeed(activeArtifact.seed)}
-                        title={`Lock active seed (${activeArtifact.seed})`}
-                        aria-label="Lock active seed"
-                        className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 shrink-0 cursor-pointer"
+                return (
+                  <div className="space-y-2" data-testid="img-gen-resolution-section">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#111113] dark:text-zinc-200">
+                        {isOutpaintStage ? 'Outpaint Resolution' : 'Output Resolution'}
+                      </span>
+                      <span
+                        data-testid="img-gen-resolution-readout"
+                        className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400"
                       >
-                        <Lock className="w-3.5 h-3.5" />
-                      </button>
+                        {previewW} × {previewH} px
+                        {isOnlineBackend
+                          ? ` · ${mapDimensionsToGeminiAspectRatio(previewW, previewH)}`
+                          : ''}
+                      </span>
+                    </div>
+
+                    {showOriginalVsCustomToggle && (
+                      <div
+                        role="radiogroup"
+                        aria-label="Output Resolution Mode"
+                        className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08]"
+                      >
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={img2imgResolutionMode === 'original'}
+                          data-testid="img-gen-res-original"
+                          onClick={() => setImg2imgResolutionMode('original')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                            img2imgResolutionMode === 'original'
+                              ? 'bg-[#111113] text-white dark:bg-blue-600'
+                              : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                          }`}
+                        >
+                          Original
+                          {initImageDataUrl
+                            ? ` (${sourceNaturalSize.width}×${sourceNaturalSize.height})`
+                            : ''}
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={img2imgResolutionMode === 'custom'}
+                          data-testid="img-gen-res-custom"
+                          onClick={() => {
+                            setImg2imgResolutionMode('custom');
+                            if (initImageDataUrl && width === 1024 && height === 1024) {
+                              setWidth(sourceNaturalSize.width);
+                              setHeight(sourceNaturalSize.height);
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                            img2imgResolutionMode === 'custom'
+                              ? 'bg-[#111113] text-white dark:bg-blue-600'
+                              : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                          }`}
+                        >
+                          Custom W × H
+                        </button>
+                      </div>
+                    )}
+
+                    {isOutpaintStage ? (
+                      <p className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+                        Canvas output follows your expanded Outpaint edges ({previewW} × {previewH}{' '}
+                        px).
+                      </p>
+                    ) : showOriginalVsCustomToggle && img2imgResolutionMode === 'original' ? (
+                      <div
+                        data-testid="img-gen-original-res-note"
+                        className="px-2.5 py-2 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.08] text-[11px] text-zinc-600 dark:text-zinc-300 leading-snug"
+                      >
+                        {initImageDataUrl
+                          ? `Keeping exact source image pixels (${sourceNaturalSize.width} × ${sourceNaturalSize.height} px).`
+                          : 'Keeps the uploaded image’s exact pixel resolution once loaded.'}
+                      </div>
+                    ) : null}
+
+                    {showCustomDimensions && (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {IMAGE_GEN_ASPECT_PRESETS.filter(
+                            (preset) => !isOnlineBackend || preset.id !== '512'
+                          ).map((preset) => {
+                            const isSelected = width === preset.width && height === preset.height;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() =>
+                                  handleSelectAspectPreset(preset.width, preset.height)
+                                }
+                                className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                                  isSelected
+                                    ? 'border-blue-600 bg-blue-600/10 text-blue-700 dark:text-blue-300 font-semibold'
+                                    : 'border-[#E2E2DF] dark:border-white/[0.08] bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="grid grid-cols-11 gap-2 items-center">
+                          <div className="col-span-5">
+                            <label htmlFor="img-gen-width" className="sr-only">
+                              Width
+                            </label>
+                            <input
+                              id="img-gen-width"
+                              data-testid="img-gen-width-input"
+                              type="number"
+                              min={64}
+                              max={4096}
+                              step={8}
+                              value={width}
+                              onChange={(e) =>
+                                setWidth(
+                                  Math.min(4096, Math.max(64, Number(e.target.value) || 1024))
+                                )
+                              }
+                              className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          </div>
+                          <div className="col-span-1 flex justify-center">
+                            <button
+                              type="button"
+                              onClick={handleSwapDimensions}
+                              aria-label="Swap width and height"
+                              className="p-1 text-slate-400 hover:text-[#111113] dark:hover:text-white cursor-pointer"
+                            >
+                              <ArrowRightLeft className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <div className="col-span-5">
+                            <label htmlFor="img-gen-height" className="sr-only">
+                              Height
+                            </label>
+                            <input
+                              id="img-gen-height"
+                              data-testid="img-gen-height-input"
+                              type="number"
+                              min={64}
+                              max={4096}
+                              step={8}
+                              value={height}
+                              onChange={(e) =>
+                                setHeight(
+                                  Math.min(4096, Math.max(64, Number(e.target.value) || 1024))
+                                )
+                              }
+                              className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <label className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={enforceCustomExactPixels}
+                              onChange={(e) => setEnforceCustomExactPixels(e.target.checked)}
+                              className="rounded accent-blue-600 cursor-pointer"
+                            />
+                            <span>Deliver exact pixel size</span>
+                          </label>
+                          {mode === 'img2img' && initImageDataUrl && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setWidth(sourceNaturalSize.width);
+                                setHeight(sourceNaturalSize.height);
+                              }}
+                              className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                            >
+                              Use source ({sourceNaturalSize.width}×{sourceNaturalSize.height})
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     )}
                   </div>
-                </div>
-              </>
-            )}
+                );
+              })()}
 
-            <div className={isOnlineBackend || (uiMode === 'simple' && !isAdvancedOpen) ? 'col-span-2' : ''}>
-              <div className="flex items-center justify-between mb-1">
-                <label
-                  htmlFor="img-gen-batch"
-                  className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400"
-                >
-                  Batch Count
-                </label>
-                {mode === 'img2img' && img2imgInputMode === 'batch' && (
-                  <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
-                    1 output / queued file
-                  </span>
+              {/* Sampling Parameters Grid */}
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                {!isOnlineBackend && (
+                  <>
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] mb-1">
+                        <label
+                          htmlFor="img-gen-steps"
+                          className="font-semibold text-zinc-600 dark:text-zinc-400"
+                        >
+                          Steps
+                        </label>
+                        <span
+                          data-testid="img-gen-steps-value"
+                          className="font-mono tabular-nums text-[#111113] dark:text-[#F4F4F6] font-semibold"
+                        >
+                          {steps}
+                        </span>
+                      </div>
+                      <input
+                        id="img-gen-steps"
+                        type="range"
+                        min={1}
+                        max={80}
+                        step={1}
+                        value={steps}
+                        onChange={(e) => {
+                          setSteps(Number(e.target.value));
+                          setIsAutoTuned(false);
+                        }}
+                        className="w-full accent-blue-600 cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] mb-1">
+                        <label
+                          htmlFor="img-gen-cfg"
+                          className="font-semibold text-zinc-600 dark:text-zinc-400"
+                        >
+                          CFG Scale
+                        </label>
+                        <span
+                          data-testid="img-gen-cfg-value"
+                          className="font-mono tabular-nums text-[#111113] dark:text-[#F4F4F6] font-semibold"
+                        >
+                          {cfgScale.toFixed(1)}
+                        </span>
+                      </div>
+                      <input
+                        id="img-gen-cfg"
+                        type="range"
+                        min={1}
+                        max={20}
+                        step={0.5}
+                        value={cfgScale}
+                        onChange={(e) => {
+                          setCfgScale(Number(e.target.value));
+                          setIsAutoTuned(false);
+                        }}
+                        className="w-full accent-blue-600 cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="img-gen-seed"
+                        className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
+                      >
+                        Seed (-1 random)
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <input
+                          id="img-gen-seed"
+                          type="number"
+                          value={seed}
+                          onChange={(e) => setSeed(Number(e.target.value))}
+                          className="w-full h-8 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs tabular-nums text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setSeed(-1)}
+                          title="Randomize seed"
+                          aria-label="Randomize seed"
+                          className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-slate-600 dark:text-slate-300 hover:text-[#111113] dark:hover:text-white shrink-0 cursor-pointer"
+                        >
+                          <Dices className="w-3.5 h-3.5" />
+                        </button>
+                        {activeArtifact && (
+                          <button
+                            type="button"
+                            onClick={() => setSeed(activeArtifact.seed)}
+                            title={`Lock active seed (${activeArtifact.seed})`}
+                            aria-label="Lock active seed"
+                            className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 shrink-0 cursor-pointer"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </>
                 )}
-              </div>
-              <div
-                id="img-gen-batch"
-                role="radiogroup"
-                aria-label="Batch Count"
-                className="grid grid-cols-4 gap-1 h-8"
-              >
-                {[1, 2, 3, 4].map((count) => {
-                  const isBatchLocked = mode === 'img2img' && img2imgInputMode === 'batch';
-                  const activeCount = isBatchLocked ? 1 : batchCount;
-                  return (
-                    <button
-                      key={count}
-                      type="button"
-                      role="radio"
-                      aria-checked={activeCount === count}
-                      disabled={isBatchLocked && count !== 1}
-                      onClick={() => setBatchCount(count)}
-                      className={`rounded-lg border font-mono text-xs font-semibold transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
-                        activeCount === count
-                          ? 'border-blue-600 bg-blue-600 text-white'
-                          : 'border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-600 dark:text-zinc-400'
-                      }`}
-                    >
-                      {count}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
 
-          {/* Sampler Selector */}
-          {!isOnlineBackend && supportsSampler && (uiMode === 'pro' || isAdvancedOpen) && (
-            <div>
-              <label
-                htmlFor="img-gen-sampler"
-                className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
-              >
-                Sampler
-              </label>
-              <select
-                id="img-gen-sampler"
-                value={
-                  availableSamplers.includes(sampler) ? sampler : availableSamplers[0] || ''
-                }
-                onChange={(e) => setSampler(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
-              >
-                {availableSamplers.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <div className={isOnlineBackend ? 'col-span-2' : ''}>
+                  <div className="flex items-center justify-between mb-1">
+                    <label
+                      htmlFor="img-gen-batch"
+                      className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400"
+                    >
+                      Batch Count
+                    </label>
+                    {mode === 'img2img' && img2imgInputMode === 'batch' && (
+                      <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                        1 output / queued file
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    id="img-gen-batch"
+                    role="radiogroup"
+                    aria-label="Batch Count"
+                    className="grid grid-cols-4 gap-1 h-8"
+                  >
+                    {[1, 2, 3, 4].map((count) => {
+                      const isBatchLocked = mode === 'img2img' && img2imgInputMode === 'batch';
+                      const activeCount = isBatchLocked ? 1 : batchCount;
+                      return (
+                        <button
+                          key={count}
+                          type="button"
+                          role="radio"
+                          aria-checked={activeCount === count}
+                          disabled={isBatchLocked && count !== 1}
+                          onClick={() => setBatchCount(count)}
+                          className={`rounded-lg border font-mono text-xs font-semibold transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                            activeCount === count
+                              ? 'border-blue-600 bg-blue-600 text-white'
+                              : 'border-[#E2E2DF] dark:border-white/[0.1] bg-[#F6F6F4] dark:bg-[#09090B] text-zinc-600 dark:text-zinc-400'
+                          }`}
+                        >
+                          {count}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Sampler Selector */}
+              {!isOnlineBackend && supportsSampler && (
+                <div>
+                  <label
+                    htmlFor="img-gen-sampler"
+                    className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1"
+                  >
+                    Sampler
+                  </label>
+                  <select
+                    id="img-gen-sampler"
+                    value={
+                      availableSamplers.includes(sampler) ? sampler : availableSamplers[0] || ''
+                    }
+                    onChange={(e) => {
+                      setSampler(e.target.value);
+                      setIsAutoTuned(false);
+                    }}
+                    className="w-full h-9 px-2.5 rounded-lg bg-[#F6F6F4] dark:bg-[#09090B] border border-[#E2E2DF] dark:border-white/[0.1] font-mono text-xs text-[#111113] dark:text-[#F4F4F6] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    {availableSamplers.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </>
           )}
 
           {/* Error Banner */}
@@ -4785,7 +5089,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                   </div>
                 </div>
               </div>
-            ) : mode === 'img2img' && img2imgInputMode === 'batch' ? (
+            ) : uiMode === 'pro' && mode === 'img2img' && img2imgInputMode === 'batch' ? (
               <button
                 type="button"
                 onClick={() => void handleStartBatchProcess()}
@@ -4803,18 +5107,19 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
             ) : (
               <button
                 type="button"
+                data-testid="img-gen-submit-btn"
                 onClick={() => void handleGenerate()}
                 className="w-full h-10 px-4 rounded-xl bg-[#111113] hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>
                   {mode === 'img2img'
-                    ? img2imgSubMode === 'inpaint'
+                    ? uiMode === 'pro' && img2imgSubMode === 'inpaint'
                       ? 'Inpaint Masked Area'
-                      : img2imgSubMode === 'outpaint'
+                      : uiMode === 'pro' && img2imgSubMode === 'outpaint'
                         ? 'Outpaint Canvas'
-                        : 'Transform Image'
-                    : batchCount > 1
+                        : 'Apply AI Edit'
+                    : uiMode === 'pro' && batchCount > 1
                       ? `Generate ${batchCount} Images`
                       : 'Generate Image'}
                 </span>
@@ -4825,8 +5130,9 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
 
         {/* Right Canvas & Session History */}
         <div className="lg:col-span-7 xl:col-span-8 space-y-5 min-w-0">
-          {/* Interactive Inpaint / Outpaint Stage Switcher when editing Single Image */}
-          {mode === 'img2img' &&
+          {/* Interactive Inpaint / Outpaint Stage Switcher when editing Single Image (Advanced mode only) */}
+          {uiMode === 'pro' &&
+            mode === 'img2img' &&
             img2imgInputMode === 'single' &&
             initImageDataUrl &&
             img2imgSubMode !== 'standard' && (
@@ -4906,6 +5212,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
           <ImageGenOutputStage
             showStage={
               !(
+                uiMode === 'pro' &&
                 mode === 'img2img' &&
                 img2imgInputMode === 'single' &&
                 initImageDataUrl &&
@@ -4913,6 +5220,7 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
                 (stageViewMode === 'editor' || !activeArtifact)
               )
             }
+            isAdvancedMode={uiMode === 'pro'}
             activeArtifact={activeArtifact}
             history={history}
             compareMode={compareMode}

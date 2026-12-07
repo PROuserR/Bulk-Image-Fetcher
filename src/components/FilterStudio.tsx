@@ -58,6 +58,7 @@ import {
   BatchExportPresetsEventDetail,
   getActiveExportPreset,
 } from '../utils/batchExportPresets';
+import { ARTISTIC_SAMPLE_COLLECTION } from '../utils/artisticGalleryAssets';
 
 interface FilterStudioItem {
   id: string;
@@ -112,14 +113,10 @@ const SLIDER_DEFINITIONS: SliderDef[] = [
   { key: 'grain', label: 'Film Grain', min: 0, max: 100, step: 1, unit: '%', group: 'optics' },
 ];
 
-const SAMPLE_PORTRAITS = [
-  { url: '/samples/humans/random_001.jpg', filename: 'portrait_studio_01.jpg' },
-  { url: '/samples/humans/random_002.jpg', filename: 'portrait_studio_02.jpg' },
-  { url: '/samples/humans/random_003.jpg', filename: 'portrait_studio_03.jpg' },
-  { url: '/samples/humans/random_004.jpg', filename: 'portrait_studio_04.jpg' },
-  { url: '/samples/humans/random_005.jpg', filename: 'portrait_studio_05.jpg' },
-  { url: '/samples/humans/random_006.jpg', filename: 'portrait_studio_06.jpg' },
-];
+const SAMPLE_PORTRAITS = ARTISTIC_SAMPLE_COLLECTION.map((art) => ({
+  url: art.previewUrl,
+  filename: art.filename,
+}));
 
 export const FilterStudio: React.FC<FilterStudioProps> = ({
   seededScrapedImages = [],

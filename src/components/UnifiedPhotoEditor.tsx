@@ -29,6 +29,7 @@ import {
 } from '../utils/unifiedEditorLogic';
 import type { EditorToolMode } from '../utils/imageEditorLogic';
 import { ScrapedImage, classifyResolution } from '../utils/scraperLogic';
+import { ARTISTIC_SAMPLE_COLLECTION } from '../utils/artisticGalleryAssets';
 
 const StudioChunkPlaceholder: React.FC = () => (
   <div className="fv-surface rounded-2xl p-6 min-h-[320px] flex items-center justify-center">
@@ -69,18 +70,18 @@ const TOOL_ICONS: Record<UnifiedEditorTool, React.FC<{ className?: string }>> = 
   convert: RefreshCw,
 };
 
-const UNIFIED_SAMPLE_PORTRAITS: ScrapedImage[] = [1, 2, 3, 4, 5, 6].map((num) => ({
-  id: `unified_sample_${num}`,
-  thumbnailUrl: `/samples/humans/random_00${num}.jpg`,
-  fullUrl: `/samples/humans/random_00${num}.jpg`,
-  filename: `studio_sample_00${num}.jpg`,
+const UNIFIED_SAMPLE_PORTRAITS: ScrapedImage[] = ARTISTIC_SAMPLE_COLLECTION.map((art, idx) => ({
+  id: `unified_sample_${idx + 1}`,
+  thumbnailUrl: art.previewUrl,
+  fullUrl: art.previewUrl,
+  filename: art.filename,
   format: 'jpg',
-  width: 1000,
-  height: 1200,
+  width: art.width,
+  height: art.height,
   isUnshrunk: false,
   unshrinkMethod: 'Studio Sample',
   resolutionTier: 'hd',
-  altText: `Studio Portrait 00${num}`,
+  altText: art.alt,
 }));
 
 function probeImageSize(url: string): Promise<{ width: number; height: number }> {

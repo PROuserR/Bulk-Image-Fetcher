@@ -18,7 +18,12 @@ import {
   Images,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import prismShowcaseImg from '../assets/images/bento_prism_grading_1795633735516.jpg';
+import {
+  BENTO_SILK_LIGHT,
+  EDITORIAL_CERAMICIST_PORTRAIT,
+  EDITORIAL_PAINTER_PORTRAIT,
+  HERO_ARTISTIC_ATRIUM,
+} from '../utils/artisticGalleryAssets';
 import { WorkspaceTabId } from './Header';
 
 interface BentoShowcaseProps {
@@ -102,8 +107,8 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
           <div className="sm:col-span-5 relative min-h-[210px] bg-[#09090B] overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={prismShowcaseImg.src}
-              alt="Optical calibration glass prism refracting light across filter rings and color calibration swatches"
+              src={BENTO_SILK_LIGHT}
+              alt="Translucent indigo and warm ochre silk installation suspended in a sunlit minimalist gallery"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
             />
@@ -155,26 +160,26 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
               </h3>
             </div>
 
-            {/* Tactile 3-frame portrait fan */}
+            {/* Tactile 3-frame editorial fan */}
             <div className="flex items-center -space-x-3 shrink-0 pt-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/samples/humans/random_001.jpg"
-                alt="Portrait sample 1"
+                src={EDITORIAL_PAINTER_PORTRAIT}
+                alt="Editorial painter portrait in warm sunlight"
                 referrerPolicy="no-referrer"
                 className="w-10 h-12 rounded-lg object-cover border-2 border-white dark:border-[#111114] -rotate-6 group-hover:-rotate-12 group-hover:-translate-x-1 transition-transform duration-300 ease-out shadow-xs bg-[#09090B]"
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/samples/humans/random_002.jpg"
-                alt="Portrait sample 2"
+                src={EDITORIAL_CERAMICIST_PORTRAIT}
+                alt="Editorial artisan portrait in golden window light"
                 referrerPolicy="no-referrer"
                 className="w-10 h-12 rounded-lg object-cover border-2 border-white dark:border-[#111114] z-10 group-hover:-translate-y-0.5 transition-transform duration-300 ease-out shadow-xs bg-[#09090B]"
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/samples/humans/random_003.jpg"
-                alt="Portrait sample 3"
+                src={HERO_ARTISTIC_ATRIUM}
+                alt="Iridescent architectural glass atrium"
                 referrerPolicy="no-referrer"
                 className="w-10 h-12 rounded-lg object-cover border-2 border-white dark:border-[#111114] rotate-6 group-hover:rotate-12 group-hover:translate-x-1 transition-transform duration-300 ease-out shadow-xs bg-[#09090B]"
               />

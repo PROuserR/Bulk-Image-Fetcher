@@ -96,9 +96,9 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
   },
   {
     id: 'docs',
-    label: 'Setup & Runtime',
-    compactLabel: 'Setup',
-    subtitle: 'REST API, OpenAPI & deploy',
+    label: 'User Manual & Docs',
+    compactLabel: 'Manual',
+    subtitle: 'User manual, REST API & setup',
     group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.docs,
     shortcut: '7',
     icon: BookOpen,

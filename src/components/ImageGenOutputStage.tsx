@@ -37,6 +37,7 @@ import type { ScrapedImage } from '../utils/scraperLogic';
 
 interface ImageGenOutputStageProps {
   showStage: boolean;
+  isAdvancedMode?: boolean;
   activeArtifact: GeneratedImageArtifact | null;
   history: GeneratedImageArtifact[];
   compareMode: boolean;
@@ -64,6 +65,7 @@ interface ImageGenOutputStageProps {
 export const ImageGenOutputStage: React.FC<ImageGenOutputStageProps> = React.memo(
   ({
     showStage,
+    isAdvancedMode = true,
     activeArtifact,
     history,
     compareMode,
@@ -338,7 +340,7 @@ export const ImageGenOutputStage: React.FC<ImageGenOutputStageProps> = React.mem
                   </p>
                 </div>
 
-                {onApplyRecipe && (
+                {isAdvancedMode && onApplyRecipe && (
                   <div className="w-full max-w-2xl space-y-2 text-left">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 px-1">
                       Quick Workflow Recipes
@@ -520,5 +522,3 @@ export const ImageGenOutputStage: React.FC<ImageGenOutputStageProps> = React.mem
     );
   }
 );
-
-ImageGenOutputStage.displayName = 'ImageGenOutputStage';

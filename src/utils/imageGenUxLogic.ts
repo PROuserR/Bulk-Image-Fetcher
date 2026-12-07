@@ -8,7 +8,7 @@ import type { ImageGenBackendType, ImageGenGenerationMode, ImageGenRequestParams
 
 export type ImageGenUiMode = 'simple' | 'pro';
 
-export const IMAGE_GEN_UI_MODE_STORAGE_KEY = 'fv_image_gen_ui_mode_v1';
+export const IMAGE_GEN_UI_MODE_STORAGE_KEY = 'fv_image_gen_ui_mode_v2';
 export const IMAGE_GEN_PROMPT_HISTORY_STORAGE_KEY = 'fv_image_gen_prompt_history_v1';
 export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'fv_sidebar_collapsed_v1';
 export const MAX_PROMPT_HISTORY_ENTRIES = 20;
@@ -130,13 +130,13 @@ export const GIF_MAKER_RECIPES: StudioWorkflowRecipe[] = [
   } as StudioWorkflowRecipe,
 ];
 
-/** Reads Simple vs. Pro UI rail preference cleanly (defaults to 'pro' so existing tools remain discoverable or toggleable). */
+/** Reads Prompt-Only ('simple', default) vs. Advanced ('pro') UI rail preference cleanly. */
 export function readImageGenUiMode(storage?: StorageLike | null): ImageGenUiMode {
   try {
     const val = storage?.getItem(IMAGE_GEN_UI_MODE_STORAGE_KEY);
-    return val === 'simple' ? 'simple' : 'pro';
+    return val === 'pro' ? 'pro' : 'simple';
   } catch {
-    return 'pro';
+    return 'simple';
   }
 }
 

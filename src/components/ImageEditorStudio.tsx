@@ -80,6 +80,7 @@ import { triggerBlobDownload } from '../utils/downloader';
 import { ScrapedImage, classifyResolution } from '../utils/scraperLogic';
 import { resolveSeededPreviewUrl } from '../utils/folderGalleryLogic';
 import { PHOTO_EDITOR_RECIPES } from '../utils/imageGenUxLogic';
+import { ARTISTIC_SAMPLE_COLLECTION } from '../utils/artisticGalleryAssets';
 
 interface EditorQueueItem {
   id: string;
@@ -510,19 +511,19 @@ export const ImageEditorStudio: React.FC<ImageEditorStudioProps> = ({
 
   const handleLoadSamplePhotos = () => {
     const stamp = Date.now();
-    const sampleItems: EditorQueueItem[] = [1, 2, 3, 4, 5, 6].map((num) => ({
-      id: `ed_sample_${stamp}_${num}`,
-      filename: `studio_sample_00${num}.jpg`,
-      previewUrl: `/samples/humans/random_00${num}.jpg`,
-      width: 1000,
-      height: 1200,
-      sizeBytes: 0,
+    const sampleItems: EditorQueueItem[] = ARTISTIC_SAMPLE_COLLECTION.map((art, idx) => ({
+      id: `ed_sample_${stamp}_${idx + 1}`,
+      filename: art.filename,
+      previewUrl: art.previewUrl,
+      width: art.width,
+      height: art.height,
+      sizeBytes: art.sizeBytes,
     }));
     setErrorMsg(null);
     setItems(sampleItems);
     setActiveId(sampleItems[0].id);
     setSelectedElementId(null);
-    setStatusMsg('Loaded 6 sample studio portraits for editing.');
+    setStatusMsg('Loaded 6 artistic studio works for editing.');
     onItemsReadyRef.current?.(
       sampleItems.map((it) => ({
         id: it.id,

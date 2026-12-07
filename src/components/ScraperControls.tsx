@@ -26,7 +26,7 @@ import {
   ArrowUpRight,
   FolderTree,
 } from 'lucide-react';
-import ultimateHeroImg from '../assets/images/hero_optical_bench_1795633734818.jpg';
+import { HERO_ARTISTIC_ATRIUM } from '../utils/artisticGalleryAssets';
 import { SAMPLE_PRESETS, NESTED_HUB_PRESET } from '../utils/samplePages';
 import {
   OPEN_TAB_HARVESTER_SCRIPT,
@@ -879,8 +879,8 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
           <aside className="lg:col-span-5 xl:col-span-4 relative rounded-2xl overflow-hidden border border-[#E2E2DF] dark:border-white/[0.08] bg-[#09090B] min-h-[300px] flex flex-col justify-end group">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={ultimateHeroImg.src}
-              alt="Anodized black cinema prime lens, optical loupe, and portrait contact strip on dark slate"
+              src={HERO_ARTISTIC_ATRIUM}
+              alt="Contemporary glass atrium flooded with golden-hour sunbeams and iridescent suspended glass sculptures"
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
             />
@@ -891,7 +891,7 @@ export const ScraperControls: React.FC<ScraperControlsProps> = ({
 
             <div className="relative z-10 p-5 sm:p-6 text-white space-y-3">
               <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[#93B4FF]">
-                <span>Optical Pipeline</span>
+                <span>Visual Atelier</span>
                 <span aria-hidden="true" className="text-white/35">·</span>
                 <span className="text-white/80">AI Vision Ready</span>
               </div>

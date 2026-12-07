@@ -57,6 +57,7 @@ import { resolveSeededPreviewUrl } from '../utils/folderGalleryLogic';
 import { triggerBlobDownload } from '../utils/downloader';
 import { ScrapedImage } from '../utils/scraperLogic';
 import { GIF_MAKER_RECIPES } from '../utils/imageGenUxLogic';
+import { ARTISTIC_SAMPLE_COLLECTION } from '../utils/artisticGalleryAssets';
 
 interface GifStudioFrameItem {
   id: string;
@@ -76,14 +77,10 @@ interface GifMakerStudioProps {
   onNotify?: (message: string) => void;
 }
 
-const SAMPLE_SEQUENCE = [
-  { url: '/samples/humans/random_001.jpg', filename: 'frame_01_portrait.jpg' },
-  { url: '/samples/humans/random_002.jpg', filename: 'frame_02_portrait.jpg' },
-  { url: '/samples/humans/random_003.jpg', filename: 'frame_03_portrait.jpg' },
-  { url: '/samples/humans/random_004.jpg', filename: 'frame_04_portrait.jpg' },
-  { url: '/samples/humans/random_005.jpg', filename: 'frame_05_portrait.jpg' },
-  { url: '/samples/humans/random_006.jpg', filename: 'frame_06_portrait.jpg' },
-];
+const SAMPLE_SEQUENCE = ARTISTIC_SAMPLE_COLLECTION.map((art) => ({
+  url: art.previewUrl,
+  filename: art.filename,
+}));
 
 const ASPECT_OPTIONS: { id: GifAspectPreset; label: string }[] = [
   { id: 'original', label: 'Original' },

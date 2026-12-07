@@ -22,8 +22,10 @@ function createMemoryStorage() {
   };
 }
 
-test('Simple/Pro UI mode and sidebar collapse preferences persist safely', () => {
+test('Simple/Pro UI mode defaults to simple (prompt-only) and persists pro preference safely', () => {
   const storage = createMemoryStorage();
+  assert.equal(readImageGenUiMode(storage), 'simple');
+  writeImageGenUiMode(storage, 'pro');
   assert.equal(readImageGenUiMode(storage), 'pro');
   writeImageGenUiMode(storage, 'simple');
   assert.equal(readImageGenUiMode(storage), 'simple');
