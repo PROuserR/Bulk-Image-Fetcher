@@ -161,7 +161,21 @@ import {
 } from '../utils/batchImageGenLogic';
 import type { InpaintOutpaintCanvasHandle } from './InpaintOutpaintCanvas';
 import { ImageGenOutputStage } from './ImageGenOutputStage';
+import { AiWorkflowPanel } from './AiWorkflowPanel';
+import { AiWorkflowOutputStage } from './AiWorkflowOutputStage';
 import {
+  type AiGalleryWorkflowPlan,
+  type AiWorkflowConsistencyMode,
+  type AiWorkflowStage,
+  type AiWorkflowStepItem,
+  type AiWorkflowTemplate,
+  buildWorkflowStepRequestParams,
+  expandWorkflowPlanToItems,
+  planGalleryWorkflowWithLlm,
+  summarizeWorkflowItems,
+} from '../utils/aiWorkflowPlanner';
+import {
+  IMAGE_GEN_UI_MODE_EVENT,
   type ImageGenQuickRecipe,
   type ImageGenUiMode,
   type PromptHistoryEntry,
@@ -334,7 +348,25 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
   }>({ status: 'idle', message: '' });
 
   // Generation parameters (seeded from active model's optimal defaults)
+  const [studioWorkMode, setStudioWorkMode] = useState<'single' | 'workflow'>('single');
   const [mode, setMode] = useState<ImageGenGenerationMode>('txt2img');
+
+  // Automated Multi-Stage Gallery Workflow state
+  const [wfBriefPrompt, setWfBriefPrompt] = useState<string>('');
+  const [wfConsistencyMode, setWfConsistencyMode] =
+    useState<AiWorkflowConsistencyMode>('chain-first-output');
+  const [wfReferenceDataUrl, setWfReferenceDataUrl] = useState<string>('');
+  const [wfAnchorOutputDataUrl, setWfAnchorOutputDataUrl] = useState<string>('');
+  const [wfPlan, setWfPlan] = useState<AiGalleryWorkflowPlan | null>(null);
+  const [wfItems, setWfItems] = useState<AiWorkflowStepItem[]>([]);
+  const [wfIsPlanning, setWfIsPlanning] = useState<boolean>(false);
+  const [wfPlanningStatus, setWfPlanningStatus] = useState<string>('');
+  const [wfIsRunning, setWfIsRunning] = useState<boolean>(false);
+  const [wfProgressText, setWfProgressText] = useState<string>('');
+  const [wfError, setWfError] = useState<string | null>(null);
+  const [wfIsExportingZip, setWfIsExportingZip] = useState<boolean>(false);
+  const workflowAbortRef = useRef<AbortController | null>(null);
+
   const [prompt, setPrompt] = useState<string>('');
   const [negativePrompt, setNegativePrompt] = useState<string>(
     'blurry, low quality, distorted anatomy, artifacts, watermark'
@@ -533,9 +565,17 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
       const detail = (ev as CustomEvent<CustomLlmSettings>).detail;
       if (detail) setLlmSettings(detail);
     };
+    const onUiModeChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<ImageGenUiMode>).detail;
+      if (detail === 'simple' || detail === 'pro') {
+        setUiMode(detail);
+      }
+    };
     window.addEventListener(CUSTOM_LLM_SETTINGS_EVENT, onLlmChanged);
+    window.addEventListener(IMAGE_GEN_UI_MODE_EVENT, onUiModeChanged);
     return () => {
       window.removeEventListener(CUSTOM_LLM_SETTINGS_EVENT, onLlmChanged);
+      window.removeEventListener(IMAGE_GEN_UI_MODE_EVENT, onUiModeChanged);
     };
   }, []);
 
@@ -1750,7 +1790,356 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
     }
   };
 
-  const handleDownloadSingle = async (artifact: GeneratedImageArtifact) => {
+  const workflowSummary = summarizeWorkflowItems(wfItems);
+
+  const compileWorkflowBrief = async (
+    briefText: string,
+    modeOverride?: AiWorkflowConsistencyMode
+  ) => {
+    const cleanText = briefText.trim();
+    if (!cleanText || wfIsPlanning || wfIsRunning) return;
+    setWfIsPlanning(true);
+    setWfError(null);
+    setWfPlanningStatus('Compiling workflow stages...');
+    try {
+      const effectiveConsistency = modeOverride ?? wfConsistencyMode;
+      const nextPlan = await planGalleryWorkflowWithLlm(llmSettings, cleanText, {
+        consistencyMode: effectiveConsistency,
+        hasReferenceImage: Boolean(wfReferenceDataUrl),
+        onStatus: setWfPlanningStatus,
+      });
+      setWfConsistencyMode(nextPlan.consistencyMode);
+      setWfPlan(nextPlan);
+      setWfAnchorOutputDataUrl('');
+      setWfItems(expandWorkflowPlanToItems(nextPlan));
+      onNotify?.(
+        `Compiled ${nextPlan.totalTargetImages}-image workflow across ${nextPlan.stages.length} stages`
+      );
+    } catch (err: any) {
+      setWfError(err?.message || 'Failed to compile workflow brief.');
+    } finally {
+      setWfIsPlanning(false);
+      setWfPlanningStatus('');
+    }
+  };
+
+  const handleApplyWorkflowTemplate = (tpl: AiWorkflowTemplate) => {
+    setWfBriefPrompt(tpl.prompt);
+    setWfConsistencyMode(tpl.consistencyMode);
+    void compileWorkflowBrief(tpl.prompt, tpl.consistencyMode);
+  };
+
+  const handleUpdateWorkflowStage = (stageId: string, patch: Partial<AiWorkflowStage>) => {
+    setWfPlan((prev) => {
+      if (!prev) return prev;
+      const nextStages = prev.stages.map((st) => (st.id === stageId ? { ...st, ...patch } : st));
+      const nextTotal = nextStages.reduce((sum, st) => sum + st.count, 0);
+      const nextPlan: AiGalleryWorkflowPlan = {
+        ...prev,
+        stages: nextStages,
+        totalTargetImages: nextTotal,
+      };
+      setWfItems((prevItems) => expandWorkflowPlanToItems(nextPlan, prevItems));
+      return nextPlan;
+    });
+  };
+
+  const handleAddWorkflowStage = () => {
+    setWfPlan((prev) => {
+      if (!prev) return prev;
+      const idx = prev.stages.length + 1;
+      const newStage: AiWorkflowStage = {
+        id: `wf-stage-custom-${Date.now().toString(36)}`,
+        title: `Custom Stage ${idx}`,
+        folderSlug: `${String(idx).padStart(2, '0')}-custom-stage-${idx}`,
+        count: 5,
+        operation: wfConsistencyMode === 'reference-edit' ? 'edit' : 'generate',
+        promptTemplate: `${prev.subjectAnchor}, additional curated angle and moody studio lighting`,
+        negativePrompt: 'lowres, deformed, blurry, watermark, text',
+        aspectRatio: prev.stages[0]?.aspectRatio || '3:4',
+        variationHints: [
+          'clean three-quarter camera angle',
+          'dramatic soft rim illumination',
+          'editorial candid pose',
+          'close detail portrait study',
+          'balanced daylight backdrop',
+        ],
+      };
+      const nextStages = [...prev.stages, newStage];
+      const nextPlan: AiGalleryWorkflowPlan = {
+        ...prev,
+        stages: nextStages,
+        totalTargetImages: nextStages.reduce((sum, st) => sum + st.count, 0),
+      };
+      setWfItems((prevItems) => expandWorkflowPlanToItems(nextPlan, prevItems));
+      return nextPlan;
+    });
+  };
+
+  const handleRemoveWorkflowStage = (stageId: string) => {
+    setWfPlan((prev) => {
+      if (!prev || prev.stages.length <= 1) return prev;
+      const nextStages = prev.stages.filter((st) => st.id !== stageId);
+      const nextPlan: AiGalleryWorkflowPlan = {
+        ...prev,
+        stages: nextStages,
+        totalTargetImages: nextStages.reduce((sum, st) => sum + st.count, 0),
+      };
+      setWfItems((prevItems) => expandWorkflowPlanToItems(nextPlan, prevItems));
+      return nextPlan;
+    });
+  };
+
+  const handlePasteWorkflowRefFromClipboard = async () => {
+    try {
+      if (navigator.clipboard && 'read' in navigator.clipboard) {
+        const items = await navigator.clipboard.read();
+        for (const clipItem of items) {
+          const imgType = clipItem.types.find((t) => t.startsWith('image/'));
+          if (imgType) {
+            const blob = await clipItem.getType(imgType);
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (typeof reader.result === 'string') {
+                setWfReferenceDataUrl(reader.result);
+                onNotify?.('Pasted reference photo into AI Workflow');
+              }
+            };
+            reader.readAsDataURL(blob);
+            return;
+          }
+        }
+      }
+      setWfError('No image found in clipboard. Copy an image or drag a file.');
+    } catch {
+      setWfError('Clipboard image read blocked by browser permissions. Use Upload instead.');
+    }
+  };
+
+  const executeWorkflowQueue = async (targetList?: AiWorkflowStepItem[]) => {
+    if (wfIsRunning || isGenerating || isRunningBatch || !wfPlan) return;
+    if (wfConsistencyMode === 'reference-edit' && !wfReferenceDataUrl) {
+      setWfError('Upload or paste a Reference Photo for AI Edit workflow mode.');
+      return;
+    }
+
+    const baseList = targetList
+      ? targetList
+      : wfItems.some((it) => it.status === 'pending' || it.status === 'error')
+        ? wfItems
+        : wfItems.map((it) => ({
+            ...it,
+            status: 'pending' as const,
+            error: undefined,
+            outputArtifact: undefined,
+          }));
+
+    if (!targetList && baseList !== wfItems) {
+      setWfItems(baseList);
+      setWfAnchorOutputDataUrl('');
+    }
+
+    const queue = baseList.filter((it) => it.status === 'pending' || it.status === 'error');
+    if (queue.length === 0) return;
+
+    setWfError(null);
+    setWfIsRunning(true);
+    setWfProgressText(`Starting automated workflow (${queue.length} shots)...`);
+
+    const controller = new AbortController();
+    workflowAbortRef.current = controller;
+
+    let liveAnchorUrl =
+      wfAnchorOutputDataUrl ||
+      baseList.find((it) => it.index === 0 && it.status === 'done' && it.outputArtifact)
+        ?.outputArtifact?.dataUrl ||
+      '';
+
+    let okCount = 0;
+    let errCount = 0;
+
+    try {
+      for (let qIdx = 0; qIdx < queue.length; qIdx++) {
+        if (controller.signal.aborted) break;
+        const slot = queue[qIdx];
+        setWfProgressText(
+          `Rendering #${slot.globalNumber} of ${wfPlan.totalTargetImages}: ${slot.stageTitle}`
+        );
+
+        setWfItems((prev) =>
+          prev.map((entry) =>
+            entry.id === slot.id
+              ? { ...entry, status: 'processing', error: undefined, startedAt: Date.now() }
+              : entry
+          )
+        );
+
+        try {
+          const reqParams = buildWorkflowStepRequestParams({
+            item: slot,
+            consistencyMode: wfConsistencyMode,
+            referenceImageDataUrl: wfReferenceDataUrl || undefined,
+            anchorOutputDataUrl: liveAnchorUrl || undefined,
+            extraReferences: extraReferences.length > 0 ? extraReferences : undefined,
+            settings,
+            steps,
+            cfgScale,
+            sampler,
+            denoisingStrength,
+            baseSeed: seed,
+          });
+
+          const results = await generateImagesWithLocalBackend(settings, reqParams, {
+            signal: controller.signal,
+            comfyCapabilities,
+          });
+          if (!results[0]) {
+            throw new Error(`No output returned for #${slot.globalNumber}`);
+          }
+
+          const artifact: GeneratedImageArtifact = {
+            ...results[0],
+            rawPrompt: slot.prompt,
+          };
+
+          if (slot.index === 0 && !liveAnchorUrl) {
+            liveAnchorUrl = artifact.dataUrl;
+            setWfAnchorOutputDataUrl(artifact.dataUrl);
+          }
+
+          okCount += 1;
+          setWfItems((prev) =>
+            prev.map((entry) =>
+              entry.id === slot.id
+                ? {
+                    ...entry,
+                    status: 'done',
+                    error: undefined,
+                    outputArtifact: artifact,
+                    finishedAt: Date.now(),
+                  }
+                : entry
+            )
+          );
+          setHistory((prev) => [artifact, ...prev]);
+          setSelectedArtifactId(artifact.id);
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || controller.signal.aborted) {
+            setWfItems((prev) =>
+              prev.map((entry) =>
+                entry.id === slot.id
+                  ? { ...entry, status: 'pending', error: undefined, startedAt: undefined }
+                  : entry
+              )
+            );
+            break;
+          }
+          errCount += 1;
+          setWfItems((prev) =>
+            prev.map((entry) =>
+              entry.id === slot.id
+                ? {
+                    ...entry,
+                    status: 'error',
+                    error: err?.message || 'Generation failed',
+                    finishedAt: Date.now(),
+                  }
+                : entry
+            )
+          );
+        }
+      }
+
+      if (controller.signal.aborted) {
+        onNotify?.(`Workflow paused (${okCount} generated this run)`);
+      } else if (errCount > 0) {
+        onNotify?.(`Workflow complete: ${okCount} done, ${errCount} failed`);
+      } else {
+        onNotify?.(`Workflow gallery complete: ${okCount} images generated`);
+      }
+    } finally {
+      workflowAbortRef.current = null;
+      setWfIsRunning(false);
+      setWfProgressText('');
+    }
+  };
+
+  const handleRunSingleWorkflowItem = (slot: AiWorkflowStepItem) => {
+    void executeWorkflowQueue([{ ...slot, status: 'pending', error: undefined }]);
+  };
+
+  const handleStopWorkflow = () => {
+    workflowAbortRef.current?.abort();
+  };
+
+  const handleResetWorkflowQueue = () => {
+    setWfAnchorOutputDataUrl('');
+    setWfError(null);
+    setWfItems((prev) =>
+      prev.map((it) => ({
+        ...it,
+        status: 'pending',
+        error: undefined,
+        outputArtifact: undefined,
+        startedAt: undefined,
+        finishedAt: undefined,
+      }))
+    );
+  };
+
+  const handleRetryFailedWorkflow = () => {
+    setWfError(null);
+    setWfItems((prev) =>
+      prev.map((it) => (it.status === 'error' ? { ...it, status: 'pending', error: undefined } : it))
+    );
+  };
+
+  const handleExportWorkflowZip = async () => {
+    const doneItems = wfItems.filter((it) => it.status === 'done' && it.outputArtifact);
+    if (doneItems.length === 0 || wfIsExportingZip || !wfPlan) return;
+    setWfIsExportingZip(true);
+    try {
+      const zip = new JSZip();
+      for (const entry of doneItems) {
+        const resp = await fetch(entry.outputArtifact!.dataUrl);
+        const blob = await resp.blob();
+        zip.file(entry.zipPath, blob);
+      }
+      zip.file(
+        'workflow-manifest.json',
+        JSON.stringify(
+          {
+            galleryTitle: wfPlan.galleryTitle,
+            briefPrompt: wfPlan.briefPrompt,
+            subjectAnchor: wfPlan.subjectAnchor,
+            consistencyMode: wfConsistencyMode,
+            exportedCount: doneItems.length,
+            stages: wfPlan.stages.map((st) => ({
+              title: st.title,
+              count: st.count,
+              operation: st.operation,
+              aspectRatio: st.aspectRatio,
+              promptTemplate: st.promptTemplate,
+            })),
+          },
+          null,
+          2
+        )
+      );
+      const archiveBlob = await zip.generateAsync({ type: 'blob' });
+      triggerBlobDownload(archiveBlob, `workflow-gallery-${doneItems.length}.zip`);
+      onNotify?.(`Exported ${doneItems.length} workflow images into stage folders (.ZIP)`);
+    } catch {
+      setWfError('Failed to export workflow gallery ZIP.');
+    } finally {
+      setWfIsExportingZip(false);
+    }
+  };
+
+  const handleDownloadSingle = async (
+    artifact: GeneratedImageArtifact,
+    overrideFilename?: string
+  ) => {
     try {
       const resp = await fetch(artifact.dataUrl);
       const blob = await resp.blob();
@@ -1759,7 +2148,10 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
         .slice(0, 32);
-      triggerBlobDownload(blob, `${slug || 'generated'}-${artifact.seed}.png`);
+      triggerBlobDownload(
+        blob,
+        overrideFilename || `${slug || 'generated'}-${artifact.seed}.png`
+      );
     } catch {
       setGenError('Could not prepare PNG file for download.');
     }
@@ -2911,10 +3303,14 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               <button
                 type="button"
                 role="radio"
-                aria-checked={mode === 'txt2img'}
-                onClick={() => setMode('txt2img')}
+                data-testid="img-gen-mode-txt2img"
+                aria-checked={studioWorkMode === 'single' && mode === 'txt2img'}
+                onClick={() => {
+                  setStudioWorkMode('single');
+                  setMode('txt2img');
+                }}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  mode === 'txt2img'
+                  studioWorkMode === 'single' && mode === 'txt2img'
                     ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                     : 'text-zinc-500 dark:text-zinc-400'
                 }`}
@@ -2924,18 +3320,71 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               <button
                 type="button"
                 role="radio"
-                aria-checked={mode === 'img2img'}
-                onClick={() => setMode('img2img')}
+                data-testid="img-gen-mode-img2img"
+                aria-checked={studioWorkMode === 'single' && mode === 'img2img'}
+                onClick={() => {
+                  setStudioWorkMode('single');
+                  setMode('img2img');
+                }}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  mode === 'img2img'
+                  studioWorkMode === 'single' && mode === 'img2img'
                     ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
                     : 'text-zinc-500 dark:text-zinc-400'
                 }`}
               >
                 AI Edit
               </button>
+              <button
+                type="button"
+                role="radio"
+                data-testid="img-gen-mode-workflow"
+                aria-checked={studioWorkMode === 'workflow'}
+                onClick={() => setStudioWorkMode('workflow')}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  studioWorkMode === 'workflow'
+                    ? 'bg-white dark:bg-[#27272F] text-[#111113] dark:text-[#F4F4F6] shadow-xs'
+                    : 'text-zinc-500 dark:text-zinc-400'
+                }`}
+              >
+                AI Workflow
+              </button>
             </div>
           </div>
+
+          {studioWorkMode === 'workflow' ? (
+            <AiWorkflowPanel
+              briefPrompt={wfBriefPrompt}
+              onBriefPromptChange={setWfBriefPrompt}
+              consistencyMode={wfConsistencyMode}
+              onConsistencyModeChange={setWfConsistencyMode}
+              referenceImageDataUrl={wfReferenceDataUrl}
+              onReferenceImageChange={setWfReferenceDataUrl}
+              onPasteReferenceFromClipboard={() => void handlePasteWorkflowRefFromClipboard()}
+              plan={wfPlan}
+              summary={workflowSummary}
+              isPlanning={wfIsPlanning}
+              planningStatus={wfPlanningStatus}
+              isRunningWorkflow={wfIsRunning}
+              workflowProgressText={wfProgressText}
+              workflowError={wfError}
+              activeEngineLabel={
+                isOnlineBackend
+                  ? activeOnlineModelLabel
+                  : settings.model || activeModelProfile.label
+              }
+              anchorOutputDataUrl={wfAnchorOutputDataUrl}
+              onCompileWorkflow={() => void compileWorkflowBrief(wfBriefPrompt)}
+              onApplyTemplate={handleApplyWorkflowTemplate}
+              onUpdateStage={handleUpdateWorkflowStage}
+              onAddStage={handleAddWorkflowStage}
+              onRemoveStage={handleRemoveWorkflowStage}
+              onRunWorkflow={() => void executeWorkflowQueue()}
+              onStopWorkflow={handleStopWorkflow}
+              onResetWorkflowQueue={handleResetWorkflowQueue}
+              onRetryFailedWorkflow={handleRetryFailedWorkflow}
+            />
+          ) : (
+            <>
 
           {/* AI Edit Dropzone: Minimal Single Reference in Prompt-Only Mode, Full Workbench in Advanced Mode */}
           {mode === 'img2img' && (
@@ -5126,124 +5575,149 @@ export const ImageGenStudio: React.FC<ImageGenStudioProps> = ({
               </button>
             )}
           </div>
+            </>
+          )}
         </div>
 
-        {/* Right Canvas & Session History */}
+        {/* Right Canvas & Session History OR Automated Workflow Contact Sheet */}
         <div className="lg:col-span-7 xl:col-span-8 space-y-5 min-w-0">
-          {/* Interactive Inpaint / Outpaint Stage Switcher when editing Single Image (Advanced mode only) */}
-          {uiMode === 'pro' &&
-            mode === 'img2img' &&
-            img2imgInputMode === 'single' &&
-            initImageDataUrl &&
-            img2imgSubMode !== 'standard' && (
-              <>
-                {history.length > 0 && (
-                  <div className="flex items-center justify-between gap-2">
-                    <div
-                      role="tablist"
-                      aria-label="Studio Stage View"
-                      className="inline-flex p-1 rounded-xl fv-surface border border-[#E2E2DF] dark:border-white/[0.08] gap-1"
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={stageViewMode === 'editor'}
-                        onClick={() => setStageViewMode('editor')}
-                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                          stageViewMode === 'editor'
-                            ? 'bg-[#111113] text-white dark:bg-blue-600'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                        }`}
-                      >
-                        {img2imgSubMode === 'inpaint'
-                          ? 'Inpaint Mask Editor'
-                          : 'Outpaint Frame Editor'}
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={stageViewMode === 'output'}
-                        onClick={() => setStageViewMode('output')}
-                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                          stageViewMode === 'output'
-                            ? 'bg-[#111113] text-white dark:bg-blue-600'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
-                        }`}
-                      >
-                        Generated Result ({history.length})
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {(stageViewMode === 'editor' || !activeArtifact) && (
-                  <InpaintOutpaintCanvas
-                    ref={inpaintCanvasRef}
-                    sourceDataUrl={initImageDataUrl}
-                    subMode={img2imgSubMode}
-                    tool={inpaintTool}
-                    onToolChange={setInpaintTool}
-                    brushSize={inpaintBrushSize}
-                    onBrushSizeChange={setInpaintBrushSize}
-                    invertMask={inpaintSettings.invertMask}
-                    onInvertMaskChange={(invert) =>
-                      setInpaintSettings((prev) => ({ ...prev, invertMask: invert }))
-                    }
-                    outpaintSettings={outpaintSettings}
-                    onOutpaintPaddingChange={(nextPad) =>
-                      setOutpaintSettings((prev) => ({ ...prev, padding: nextPad }))
-                    }
-                    onNaturalSizeDetected={(sz) => setSourceNaturalSize(sz)}
-                    onInpaintMaskChange={(maskUrl, stats) => {
-                      setInpaintMaskDataUrl(maskUrl);
-                      setInpaintMaskStats(stats);
-                    }}
-                    onOutpaintCompositeChange={(compositeUrl, maskUrl, geo) => {
-                      setOutpaintCompositeDataUrl(compositeUrl);
-                      setOutpaintMaskDataUrl(maskUrl);
-                      setOutpaintGeo(geo);
-                    }}
-                  />
-                )}
-              </>
-            )}
-
-          {/* Active Canvas Output Stage, Session Filmstrip & Fullscreen Lightbox */}
-          <ImageGenOutputStage
-            showStage={
-              !(
-                uiMode === 'pro' &&
+          {studioWorkMode === 'workflow' ? (
+            <AiWorkflowOutputStage
+              plan={wfPlan}
+              items={wfItems}
+              summary={workflowSummary}
+              isRunningWorkflow={wfIsRunning}
+              isExportingZip={wfIsExportingZip}
+              anchorOutputDataUrl={wfAnchorOutputDataUrl}
+              onRunSingleItem={handleRunSingleWorkflowItem}
+              onExportWorkflowZip={() => void handleExportWorkflowZip()}
+              onDownloadSingle={(art, filename) => void handleDownloadSingle(art, filename)}
+              onUseAsImg2Img={(art) => {
+                setStudioWorkMode('single');
+                handleUseAsImg2Img(art);
+              }}
+              onStageInTray={onStageInTray}
+              onSendToImageEditor={onSendToImageEditor}
+              onSendToGifMaker={onSendToGifMaker}
+            />
+          ) : (
+            <>
+              {/* Interactive Inpaint / Outpaint Stage Switcher when editing Single Image (Advanced mode only) */}
+              {uiMode === 'pro' &&
                 mode === 'img2img' &&
                 img2imgInputMode === 'single' &&
                 initImageDataUrl &&
-                img2imgSubMode !== 'standard' &&
-                (stageViewMode === 'editor' || !activeArtifact)
-              )
-            }
-            isAdvancedMode={uiMode === 'pro'}
-            activeArtifact={activeArtifact}
-            history={history}
-            compareMode={compareMode}
-            onCompareModeChange={setCompareMode}
-            onSelectArtifactId={setSelectedArtifactId}
-            onApplyStarterPrompt={handleApplyStarterPrompt}
-            onApplyRecipe={handleApplyQuickRecipe}
-            queuedJobs={queuedJobs}
-            onCancelQueuedJob={handleCancelQueuedJob}
-            onDownloadSingle={(art) => void handleDownloadSingle(art)}
-            onUseAsImg2Img={handleUseAsImg2Img}
-            onReuseParameters={handleReuseParameters}
-            onStageInTray={onStageInTray}
-            onSendToImageEditor={onSendToImageEditor}
-            onSendToGifMaker={onSendToGifMaker}
-            onSendToGemmaCaptioner={onSendToGemmaCaptioner}
-            batchDoneCount={batchSummary.done}
-            isExportingBatchZip={isExportingBatchZip}
-            isExportingZip={isExportingZip}
-            onExportBatchZip={() => void handleExportBatchZip()}
-            onExportSessionZip={() => void handleExportSessionZip()}
-            onClearHistory={handleClearHistory}
-          />
+                img2imgSubMode !== 'standard' && (
+                  <>
+                    {history.length > 0 && (
+                      <div className="flex items-center justify-between gap-2">
+                        <div
+                          role="tablist"
+                          aria-label="Studio Stage View"
+                          className="inline-flex p-1 rounded-xl fv-surface border border-[#E2E2DF] dark:border-white/[0.08] gap-1"
+                        >
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={stageViewMode === 'editor'}
+                            onClick={() => setStageViewMode('editor')}
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                              stageViewMode === 'editor'
+                                ? 'bg-[#111113] text-white dark:bg-blue-600'
+                                : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                            }`}
+                          >
+                            {img2imgSubMode === 'inpaint'
+                              ? 'Inpaint Mask Editor'
+                              : 'Outpaint Frame Editor'}
+                          </button>
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={stageViewMode === 'output'}
+                            onClick={() => setStageViewMode('output')}
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                              stageViewMode === 'output'
+                                ? 'bg-[#111113] text-white dark:bg-blue-600'
+                                : 'text-zinc-600 dark:text-zinc-400 hover:text-[#111113] dark:hover:text-white'
+                            }`}
+                          >
+                            Generated Result ({history.length})
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {(stageViewMode === 'editor' || !activeArtifact) && (
+                      <InpaintOutpaintCanvas
+                        ref={inpaintCanvasRef}
+                        sourceDataUrl={initImageDataUrl}
+                        subMode={img2imgSubMode}
+                        tool={inpaintTool}
+                        onToolChange={setInpaintTool}
+                        brushSize={inpaintBrushSize}
+                        onBrushSizeChange={setInpaintBrushSize}
+                        invertMask={inpaintSettings.invertMask}
+                        onInvertMaskChange={(invert) =>
+                          setInpaintSettings((prev) => ({ ...prev, invertMask: invert }))
+                        }
+                        outpaintSettings={outpaintSettings}
+                        onOutpaintPaddingChange={(nextPad) =>
+                          setOutpaintSettings((prev) => ({ ...prev, padding: nextPad }))
+                        }
+                        onNaturalSizeDetected={(sz) => setSourceNaturalSize(sz)}
+                        onInpaintMaskChange={(maskUrl, stats) => {
+                          setInpaintMaskDataUrl(maskUrl);
+                          setInpaintMaskStats(stats);
+                        }}
+                        onOutpaintCompositeChange={(compositeUrl, maskUrl, geo) => {
+                          setOutpaintCompositeDataUrl(compositeUrl);
+                          setOutpaintMaskDataUrl(maskUrl);
+                          setOutpaintGeo(geo);
+                        }}
+                      />
+                    )}
+                  </>
+                )}
+
+              {/* Active Canvas Output Stage, Session Filmstrip & Fullscreen Lightbox */}
+              <ImageGenOutputStage
+                showStage={
+                  !(
+                    uiMode === 'pro' &&
+                    mode === 'img2img' &&
+                    img2imgInputMode === 'single' &&
+                    initImageDataUrl &&
+                    img2imgSubMode !== 'standard' &&
+                    (stageViewMode === 'editor' || !activeArtifact)
+                  )
+                }
+                isAdvancedMode={uiMode === 'pro'}
+                activeArtifact={activeArtifact}
+                history={history}
+                compareMode={compareMode}
+                onCompareModeChange={setCompareMode}
+                onSelectArtifactId={setSelectedArtifactId}
+                onApplyStarterPrompt={handleApplyStarterPrompt}
+                onApplyRecipe={handleApplyQuickRecipe}
+                queuedJobs={queuedJobs}
+                onCancelQueuedJob={handleCancelQueuedJob}
+                onDownloadSingle={(art) => void handleDownloadSingle(art)}
+                onUseAsImg2Img={handleUseAsImg2Img}
+                onReuseParameters={handleReuseParameters}
+                onStageInTray={onStageInTray}
+                onSendToImageEditor={onSendToImageEditor}
+                onSendToGifMaker={onSendToGifMaker}
+                onSendToGemmaCaptioner={onSendToGemmaCaptioner}
+                batchDoneCount={batchSummary.done}
+                isExportingBatchZip={isExportingBatchZip}
+                isExportingZip={isExportingZip}
+                onExportBatchZip={() => void handleExportBatchZip()}
+                onExportSessionZip={() => void handleExportSessionZip()}
+                onClearHistory={handleClearHistory}
+              />
+            </>
+          )}
         </div>
       </div>
     </section>

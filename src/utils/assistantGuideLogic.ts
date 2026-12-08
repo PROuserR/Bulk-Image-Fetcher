@@ -52,6 +52,16 @@ export const STUDIO_DIRECTORY_META: Record<
       'Send selected photos to Photo Editor, Face Sort, GIF89a, AI Edit, or AI Assistant',
     ],
   },
+  smb: {
+    name: 'Online SMB Gallery',
+    summary:
+      'Discover SMB2/SMB3 devices on your local network (port 445 & mDNS), browse shared folders on a NAS, Mac, or Windows PC, and stream remote photos into every FrameVault studio.',
+    keyActions: [
+      'Click Scan LAN Devices to probe your local network for SMB2/SMB3 shares',
+      'Enter host, share name, or UNC/smb:// address and authenticate with volatile session isolation',
+      'Browse remote subfolders, inspect in fullscreen Lightbox, export .ZIP, or send photos to Photo Editor and AI Edit',
+    ],
+  },
   editor: {
     name: 'Photo Editor',
     summary:
@@ -90,12 +100,22 @@ export const STUDIO_DIRECTORY_META: Record<
     ],
   },
   docs: {
-    name: 'Setup & Runtime',
+    name: 'User Manual & Docs',
     summary:
-      'API endpoints, OpenAPI reference, environment setup, and local connection guides for Online Gemini and local inference engines.',
+      'Interactive User Manual, API endpoints, OpenAPI reference, and local connection guides for Online Gemini and local inference engines.',
     keyActions: [
+      'Browse the interactive User Manual and studio playbooks',
       'Review REST endpoints and OpenAPI specification',
-      'Check environment keys and local engine CORS setup flags',
+    ],
+  },
+  settings: {
+    name: 'Settings',
+    summary:
+      'Unified configuration hub for Look & Feel themes, AI Assistant & Image Gen engines, Batch Export Presets, Capture defaults, and local storage resets.',
+    keyActions: [
+      'Customize themes, accent hue, typography, corners, and spacing density',
+      'Configure Online Gemini, Ollama, OpenAI-compatible, ComfyUI, and SD WebUI backends',
+      'Manage Batch Export Presets, Data Saver capture defaults, and local storage resets',
     ],
   },
 };
@@ -135,6 +155,20 @@ export function getAssistantQuickPrompts(
           id: 'gallery-edit',
           label: 'Where are edit & filter tools?',
           prompt: 'Where can I rotate, paint, add text/stickers, crop, or filter photos from my folder?',
+        },
+        baseTour,
+      ];
+    case 'smb':
+      return [
+        {
+          id: 'smb-discover',
+          label: 'How to discover SMB devices?',
+          prompt: 'How does Online SMB Gallery discover NAS, Mac, or Windows shares on my local network?',
+        },
+        {
+          id: 'smb-connect',
+          label: 'Connect with UNC path & credentials',
+          prompt: 'How do smb:// or \\\\server\\share addresses work and how are credentials protected?',
         },
         baseTour,
       ];
@@ -195,18 +229,32 @@ export function getAssistantQuickPrompts(
         },
       ];
     case 'docs':
-    default:
       return [
         baseTour,
         {
           id: 'docs-engines',
-          label: 'Configure Gemini & local AI',
+          label: 'Where do I configure AI engines?',
           prompt: 'How do I configure Online Gemini or connect local Ollama / ComfyUI / SD WebUI?',
         },
         {
           id: 'docs-shortcuts',
           label: 'Keyboard shortcuts & Working Tray',
           prompt: 'What keyboard shortcuts exist and how does the Working Tray pass photos between studios?',
+        },
+      ];
+    case 'settings':
+    default:
+      return [
+        baseTour,
+        {
+          id: 'settings-engines',
+          label: 'Connect Gemini or local AI',
+          prompt: 'How do I configure Online Gemini or connect local Ollama / ComfyUI / SD WebUI?',
+        },
+        {
+          id: 'settings-presets',
+          label: 'Configure export presets & themes',
+          prompt: 'How do themes, batch export presets, and capture data-saver mode work?',
         },
       ];
   }
@@ -244,14 +292,25 @@ const APP_GUIDE_RULES: GuideRule[] = [
     id: 'tour',
     keywords: /\b(tour|overview|all studios|what can this app|how does.*app work|walkthrough|help me start|get started)\b/i,
     reply: [
-      '**Welcome to FrameVault** — here is how the 7 studios fit together:',
+      '**Welcome to FrameVault** — here is how the 8 studios fit together:',
       '1. **Capture Studio**: Extract full-resolution images from webpages, nested multi-gallery hubs, or Instagram profiles, then save them cleanly with lossless SHA-256 verification.',
       '2. **Folder Gallery**: Open any folder on your computer to browse, zoom, inspect full-screen, and send photos straight into any processing tool.',
-      '3. **Photo Editor**: One unified canvas for **Rotate & Flip**, **Paint & Erase**, **Text**, **Stickers & Images**, **Crop & Resize**, and **Filters & AR Lenses**.',
-      '4. **GIF89a Motion**: Turn video clips or photo sequences into crisp looping animated GIFs.',
-      '5. **Face & ID Sort**: Filter out landscapes to keep only human portraits and cluster recurring faces.',
-      '6. **AI Image Gen**: Create images from text or restyle photos (**AI Edit**) with **Prompt Styles**, **Surprise Mix**, Online Gemini AI, ComfyUI, or SD WebUI.',
-      '7. **Setup & Runtime**: API docs and connection details. Use **⌘K** (or **Ctrl+K**) anytime to jump studios!',
+      '3. **Online SMB Gallery**: Discover SMB2/SMB3 devices across your local network and stream remote NAS, Mac, or Windows photo shares.',
+      '4. **Photo Editor**: One unified canvas for **Rotate & Flip**, **Paint & Erase**, **Text**, **Stickers & Images**, **Crop & Resize**, and **Filters & AR Lenses**.',
+      '5. **GIF89a Motion**: Turn video clips or photo sequences into crisp looping animated GIFs.',
+      '6. **Face & ID Sort**: Filter out landscapes to keep only human portraits and cluster recurring faces.',
+      '7. **AI Image Gen**: Create images from text or restyle photos (**AI Edit**) with **Prompt Styles**, **Surprise Mix**, Online Gemini AI, ComfyUI, or SD WebUI.',
+      '8. **User Manual & Docs**: User guide, API docs, and connection details. Use **⌘K** (or **Ctrl+K**) anytime to jump studios!',
+    ].join('\n'),
+  },
+  {
+    id: 'smb-gallery',
+    keywords: /\b(smb|smb2|smb3|nas|samba|cifs|network share|unc|discover device|online gallery|port 445)\b/i,
+    reply: [
+      'Use **Online SMB Gallery** (under **Gallery** in the sidebar) to discover and browse network shares:',
+      '- Click **Scan LAN** to probe your subnet on TCP **port 445** (SMB2/SMB3 Negotiate) and mDNS (`_smb._tcp.local`).',
+      '- Select a discovered device or paste an address like `smb://192.168.1.50/Photos` or `\\\\Studio-NAS.local\\Pictures`, enter credentials if required, and click **Connect & Open Online Gallery**.',
+      '- Credentials stay only in volatile server session memory and are never saved in URLs or browser storage.',
     ].join('\n'),
   },
   {
@@ -312,11 +371,12 @@ const APP_GUIDE_RULES: GuideRule[] = [
   },
   {
     id: 'engines-setup',
-    keywords: /\b(engine|engines|gemini|ollama|openai|api|cors|setup|shortcut|keyboard|theme|dark|light)\b/i,
+    keywords: /\b(setting|settings|config|configure|engine|engines|gemini|ollama|openai|api|cors|setup|shortcut|keyboard|theme|dark|light|preset|presets)\b/i,
     reply: [
-      'How to configure AI engines and workspace shortcuts:',
-      '- Click **AI Engines** in the top header bar to switch the AI Assistant between **Online Gemini**, **Ollama**, or any **OpenAI-compatible** URL, and configure **AI Image Gen** backends.',
-      '- Visit **Setup & Runtime** for REST API / OpenAPI docs, or press **⌘K** (`Ctrl+K`) / number keys **1–7** to switch studios quickly.',
+      'All preferences live in one place under **Settings** (bottom of the sidebar, gear button in the header, or press **9**):',
+      '- **Appearance & Themes**: Switch presets, accent color, typography, corner radius, and workspace spacing.',
+      '- **AI Engines**: Connect **Built-in Gemma**, **Online Gemini**, **Ollama**, **OpenAI API**, **ComfyUI**, or **A1111 / Forge**.',
+      '- **Export Presets & Capture**: Create WebP/JPEG/PNG batch presets, toggle Capture **Data Saver** previews, set proxy/Instagram defaults, or reset stored preferences.',
     ].join('\n'),
   },
 ];
@@ -390,6 +450,14 @@ export function suggestAssistantActions(
       description: 'Browse local image folders',
     });
   }
+  if (/\b(online smb|smb gallery|smb|nas|network share)\b/.test(hay) && activeTab !== 'smb') {
+    add({
+      id: 'go-smb',
+      label: 'Open Online SMB Gallery',
+      tab: 'smb',
+      description: 'Discover LAN devices & SMB shares',
+    });
+  }
   if (/\b(sticker|stickers)\b/.test(hay)) {
     add({
       id: 'go-editor-stickers',
@@ -446,12 +514,20 @@ export function suggestAssistantActions(
       description: 'Generate & style AI images',
     });
   }
-  if (/\b(setup & runtime|openapi|rest api|cors)\b/.test(hay) && activeTab !== 'docs') {
+  if (/\b(setup & runtime|openapi|rest api|cors|user manual)\b/.test(hay) && activeTab !== 'docs') {
     add({
       id: 'go-docs',
-      label: 'Open Setup & Runtime',
+      label: 'Open User Manual & Docs',
       tab: 'docs',
-      description: 'View API & runtime docs',
+      description: 'View user manual, API & runtime docs',
+    });
+  }
+  if (/\b(settings|theme|themes|export preset|ai engine|data saver|ollama|comfyui)\b/.test(hay) && activeTab !== 'settings') {
+    add({
+      id: 'go-settings',
+      label: 'Open Settings',
+      tab: 'settings',
+      description: 'Configure themes, AI engines & presets',
     });
   }
 

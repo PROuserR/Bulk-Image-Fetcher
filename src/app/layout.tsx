@@ -3,6 +3,8 @@ import {
   Plus_Jakarta_Sans,
   Bricolage_Grotesque,
   JetBrains_Mono,
+  Fraunces,
+  Manrope,
 } from 'next/font/google';
 import './globals.css';
 
@@ -24,6 +26,20 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   weight: ['400', '500', '600'],
   variable: '--font-jetbrains',
+  display: 'swap',
+});
+
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-fraunces',
+  display: 'swap',
+});
+
+const manrope = Manrope({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-manrope',
   display: 'swap',
 });
 
@@ -49,10 +65,26 @@ export const metadata: Metadata = {
 const THEME_INIT_SCRIPT = `
 (function() {
   try {
-    var theme = localStorage.getItem('theme');
-    if (theme === 'light') {
+    var raw = localStorage.getItem('fv_studio_theme_v1');
+    var lightThemes = { 'archival-paper': true, 'gallery-monograph': true };
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.themeId) {
+        document.documentElement.setAttribute('data-fv-theme', parsed.themeId);
+        if (lightThemes[parsed.themeId]) {
+          document.documentElement.classList.remove('dark');
+        } else {
+          document.documentElement.classList.add('dark');
+        }
+        return;
+      }
+    }
+    var legacy = localStorage.getItem('theme');
+    if (legacy === 'light') {
+      document.documentElement.setAttribute('data-fv-theme', 'archival-paper');
       document.documentElement.classList.remove('dark');
     } else {
+      document.documentElement.setAttribute('data-fv-theme', 'obsidian-atelier');
       document.documentElement.classList.add('dark');
     }
   } catch (e) {}
@@ -68,14 +100,14 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${plusJakartaSans.variable} ${bricolageGrotesque.variable} ${jetbrainsMono.variable}`}
+      className={`${plusJakartaSans.variable} ${bricolageGrotesque.variable} ${jetbrainsMono.variable} ${fraunces.variable} ${manrope.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body
         suppressHydrationWarning
-        className="studio-canvas-bg text-[#111113] dark:text-[#F4F4F6] font-sans antialiased min-h-screen selection:bg-[#2F6BFF]/20 selection:text-[#2F6BFF] dark:selection:text-blue-300"
+        className="studio-canvas-bg text-[var(--fv-ink)] font-sans antialiased min-h-screen selection:bg-blue-600/20 selection:text-blue-600 dark:selection:text-blue-400"
       >
         {children}
       </body>

@@ -82,11 +82,17 @@ const STUDIO_PARTITION_DOCS = [
     highlights:
       'Complete User Manual & best-practice workflows paired with interactive REST API sandbox (/api/health, /api/process, /api/convert, /api/ai/gemini/image-gen), OpenAPI 3.1 schema, codebase export, and keyboard shortcut reference.',
   },
+  {
+    partition: 'Settings',
+    studio: '9 · Unified Settings & Configuration',
+    highlights:
+      'Single consolidated configuration hub for Appearance & Studio Themes, AI Assistant/Image Gen engines, Batch Export Presets, Workspace & Capture defaults, and local preference maintenance.',
+  },
 ];
 
 const WORKSPACE_SHORTCUTS = [
   { keys: '⌘K / Ctrl+K', action: 'Open Command Palette' },
-  { keys: '1 – 7', action: 'Switch Studios (Capture → Documentation)' },
+  { keys: '1 – 9', action: 'Switch Studios (Capture → Online SMB → Settings)' },
   { keys: 'Drag Box', action: 'Marquee select anywhere around gallery grids' },
   { keys: 'Shift + Click', action: 'Select contiguous range in gallery' },
   { keys: 'Ctrl/⌘ + Click', action: 'Toggle individual image selection' },
@@ -462,7 +468,7 @@ open("framevault_archive.zip", "wb").write(archive.content)`;
                     User Manual
                   </h2>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Step-by-step explanations and recommended settings for all 7 studios
+                    Step-by-step explanations and recommended settings for all 8 studios
                   </p>
                 </div>
 

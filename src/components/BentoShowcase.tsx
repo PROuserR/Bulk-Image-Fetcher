@@ -67,18 +67,18 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('generate')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111113] dark:text-[#E4E4E7] hover:text-[#2F6BFF] dark:hover:text-[#3B6CFF] whitespace-nowrap cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111113] dark:text-[#E4E4E7] hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#2F6BFF] dark:text-[#3B6CFF]" />
+            <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>AI Image Gen</span>
           </button>
 
           <button
             type="button"
             onClick={() => onSelectTab('gallery')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111113] dark:text-[#E4E4E7] hover:text-[#2F6BFF] dark:hover:text-[#3B6CFF] whitespace-nowrap cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111113] dark:text-[#E4E4E7] hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap cursor-pointer transition-colors"
           >
-            <Images className="w-3.5 h-3.5 text-[#2F6BFF] dark:text-[#3B6CFF]" />
+            <Images className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>Open Folder Gallery</span>
           </button>
         </div>
@@ -194,7 +194,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
             <button
               type="button"
               onClick={() => onOpenAssistant?.()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2F6BFF] hover:bg-[#2558E0] dark:bg-[#3B6CFF] dark:hover:bg-[#2F6BFF] text-white rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>Open Chat</span>
@@ -202,9 +202,9 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('classifier')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-[#2F6BFF]/40 text-[#111113] dark:text-[#E4E4E7] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#EEEEEC] dark:bg-[#18181D] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500/40 text-[#111113] dark:text-[#E4E4E7] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Users className="w-3.5 h-3.5 text-[#2F6BFF] dark:text-[#3B6CFF]" />
+              <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>Face &amp; ID Sort</span>
             </button>
           </div>
@@ -235,7 +235,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('generate')}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#2F6BFF] dark:text-[#3B6CFF] hover:underline self-start cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline self-start cursor-pointer"
           >
             <span>Open AI Image Gen</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -267,7 +267,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('gif')}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#2F6BFF] dark:text-[#3B6CFF] hover:underline self-start cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline self-start cursor-pointer"
           >
             <span>Launch GIF89a Motion</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -303,7 +303,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
             <button
               type="button"
               onClick={onOpenInstagramMode}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#2F6BFF] dark:text-[#3B6CFF] hover:underline cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
             >
               <span>Open Instagram Mode</span>
               <ArrowUpRight className="w-3.5 h-3.5" />

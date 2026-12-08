@@ -9,6 +9,7 @@ import type { ImageGenBackendType, ImageGenGenerationMode, ImageGenRequestParams
 export type ImageGenUiMode = 'simple' | 'pro';
 
 export const IMAGE_GEN_UI_MODE_STORAGE_KEY = 'fv_image_gen_ui_mode_v2';
+export const IMAGE_GEN_UI_MODE_EVENT = 'fv:image-gen-ui-mode-changed';
 export const IMAGE_GEN_PROMPT_HISTORY_STORAGE_KEY = 'fv_image_gen_prompt_history_v1';
 export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'fv_sidebar_collapsed_v1';
 export const MAX_PROMPT_HISTORY_ENTRIES = 20;
@@ -146,6 +147,9 @@ export function writeImageGenUiMode(
 ): void {
   try {
     storage?.setItem(IMAGE_GEN_UI_MODE_STORAGE_KEY, mode);
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent<ImageGenUiMode>(IMAGE_GEN_UI_MODE_EVENT, { detail: mode }));
+    }
   } catch {
     // ignore storage errors
   }

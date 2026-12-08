@@ -754,11 +754,11 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
           whileHover={{ y: -2, scale: 1.04 }}
           whileTap={{ scale: 0.95 }}
           transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[46] w-12 h-12 rounded-full bg-[#111113] hover:bg-[#27272B] dark:bg-[#3B6CFF] dark:hover:bg-[#2F5EF0] text-white border border-black/15 dark:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_14px_30px_-8px_rgba(17,17,19,0.42)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_16px_36px_-8px_rgba(59,108,255,0.5)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6CFF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F6F4] dark:focus-visible:ring-offset-[#09090B]"
+          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[46] w-12 h-12 rounded-full bg-[#111113] hover:bg-[#27272B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white border border-black/15 dark:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_14px_30px_-8px_rgba(17,17,19,0.42)] dark:shadow-[0_14px_32px_-8px_rgba(0,0,0,0.65)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F6F4] dark:focus-visible:ring-offset-[#09090B]"
         >
           <ChatLogoIcon className="w-[22px] h-[22px]" />
           {attachments.length > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-[#111113] dark:bg-[#111114] dark:text-white border border-[#3B6CFF] text-[10px] font-mono tabular-nums font-bold flex items-center justify-center shadow-sm">
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-[#111113] dark:bg-[#111114] dark:text-white border border-blue-500 text-[10px] font-mono tabular-nums font-bold flex items-center justify-center shadow-sm">
               {attachments.length}
             </span>
           )}
@@ -796,7 +796,7 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
               {/* Header */}
               <div className="px-4 py-3 border-b border-[#E2E2DF] dark:border-white/[0.08] flex items-center justify-between gap-2 bg-[#F6F6F4]/85 dark:bg-[#18181D]/85">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-8 h-8 rounded-full bg-[#2F6BFF]/12 text-[#2F6BFF] dark:text-[#668FFF] flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-full bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                   <ChatLogoIcon className="w-[18px] h-[18px]" />
                 </span>
                 <div className="min-w-0">
@@ -817,7 +817,7 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                   title="Browse all FrameVault studios"
                   className={`h-7 px-2 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                     showDirectory
-                      ? 'bg-[#2F6BFF] text-white'
+                      ? 'bg-blue-600 text-white'
                       : 'text-[#52525B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/[0.08]'
                   }`}
                 >
@@ -881,7 +881,7 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                         onClick={() => handleStudioJump(tabId)}
                         className={`p-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                           isHere
-                            ? 'border-[#3B6CFF] bg-[#3B6CFF]/10 text-[#111113] dark:text-white'
+                            ? 'border-blue-500 bg-blue-500/10 text-[#111113] dark:text-white'
                             : 'border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#17171C] hover:border-[#C8C8C4] dark:hover:border-white/20 text-[#111113] dark:text-slate-200'
                         }`}
                       >
@@ -922,10 +922,10 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                           key={qp.id}
                           type="button"
                           onClick={() => void handleSend(qp.prompt)}
-                          className="w-full px-3 py-2 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#17171C] hover:border-[#3B6CFF]/45 text-left text-xs font-medium text-[#111113] dark:text-slate-200 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                          className="w-full px-3 py-2 rounded-xl border border-[#E2E2DF] dark:border-white/[0.08] bg-white dark:bg-[#17171C] hover:border-blue-500/45 text-left text-xs font-medium text-[#111113] dark:text-slate-200 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                         >
                           <span className="truncate">{qp.label}</span>
-                          <ArrowUpRight className="w-3.5 h-3.5 text-[#2F6BFF] dark:text-[#5B85FF] shrink-0" />
+                          <ArrowUpRight className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                         </button>
                       ))}
                     </div>
@@ -952,7 +952,7 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                       <div
                         className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 ${
                           isUser
-                            ? 'bg-[#111113] dark:bg-[#3B6CFF] text-white'
+                            ? 'bg-[#111113] dark:bg-blue-600 text-white'
                             : 'bg-[#F6F6F4] dark:bg-[#17171C] border border-[#E2E2DF] dark:border-white/[0.08] text-[#111113] dark:text-slate-100'
                         }`}
                       >
@@ -1001,7 +1001,7 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                                   onOpenChange(false);
                                 }
                               }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2F6BFF] hover:bg-[#2558DB] text-[11px] font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-[11px] font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <Wand2 className="w-3 h-3 shrink-0" />
                               <span>Use in AI Image Gen</span>
@@ -1012,7 +1012,7 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                               key={act.id}
                               type="button"
                               onClick={() => handleStudioJump(act.tab, act.editorTool)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#3B6CFF]/25 bg-[#3B6CFF]/8 hover:bg-[#3B6CFF]/15 text-[11px] font-semibold text-[#2F6BFF] dark:text-blue-300 transition-colors cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-blue-500/25 bg-blue-500/8 hover:bg-blue-500/15 text-[11px] font-semibold text-blue-600 dark:text-blue-400 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <span>{act.label}</span>
                               <ArrowUpRight className="w-3 h-3" />
@@ -1032,7 +1032,7 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                       <FormattedMessageText text={streamingText} />
                     ) : (
                       <div className="flex items-center gap-2 text-xs text-[#64646D] dark:text-[#8E909C]">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#3B6CFF]" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-500" />
                         <span>{statusLine || 'Thinking...'}</span>
                       </div>
                     )}
@@ -1093,7 +1093,7 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                 }}
               />
 
-              <div className="rounded-2xl border border-[#E2E2DF] dark:border-white/[0.11] bg-[#F6F6F4] dark:bg-[#0D0D10] p-1.5 flex items-end gap-1 focus-within:ring-2 focus-within:ring-[#3B6CFF]/30 focus-within:border-[#3B6CFF]/60 transition-shadow">
+              <div className="rounded-2xl border border-[#E2E2DF] dark:border-white/[0.11] bg-[#F6F6F4] dark:bg-[#0D0D10] p-1.5 flex items-end gap-1 focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-500/60 transition-shadow">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -1160,7 +1160,7 @@ export const FloatingAssistant: React.FC<FloatingAssistantProps> = ({
                     onClick={() => void handleSend()}
                     disabled={!input.trim() && attachments.length === 0}
                     aria-label="Send message to AI Assistant"
-                    className="h-8 w-8 rounded-xl bg-[#111113] hover:bg-[#27272B] dark:bg-[#3B6CFF] dark:hover:bg-[#2F5EF0] text-white disabled:opacity-35 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    className="h-8 w-8 rounded-xl bg-[#111113] hover:bg-[#27272B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white disabled:opacity-35 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                   </button>

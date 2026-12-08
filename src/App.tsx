@@ -5,9 +5,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { MotionConfig } from 'motion/react';
+import {
+  DEFAULT_STUDIO_THEME_CONFIG,
+  STUDIO_THEME_PRESETS,
+  StudioThemeConfig,
+  readStudioThemeConfig,
+  resolveEffectiveStudioTheme,
+  toggleLightDarkThemeConfig,
+  writeStudioThemeConfig,
+} from './utils/studioThemes';
 import { Header, WorkspaceTabId } from './components/Header';
 import { StudioSidebar } from './components/StudioSidebar';
 import { BentoShowcase } from './components/BentoShowcase';
@@ -104,6 +113,10 @@ import {
   readSidebarCollapsedPreference,
   writeSidebarCollapsedPreference,
 } from './utils/imageGenUxLogic';
+import {
+  readCaptureRelayUrlPreference,
+  writeCaptureRelayUrlPreference,
+} from './utils/settingsConfigLogic';
 import type { RatingMap, TriageFlag, TriageMap } from './utils/galleryTriageLogic';
 
 const StudioChunkLoadingFallback = () => (
@@ -117,11 +130,13 @@ const StudioChunkLoadingFallback = () => (
 
 const studioLoaders = {
   gallery: () => import('./components/FolderGalleryStudio'),
+  smb: () => import('./components/SmbGalleryStudio'),
   editor: () => import('./components/UnifiedPhotoEditor'),
   gif: () => import('./components/GifMakerStudio'),
   classifier: () => import('./components/HumanClassifierStudio'),
   generate: () => import('./components/ImageGenStudio'),
   docs: () => import('./components/DeploymentDocs'),
+  settings: () => import('./components/SettingsStudio'),
 } as const;
 
 const prefetchedStudioChunks = new Set<WorkspaceTabId>();
@@ -137,6 +152,10 @@ function prefetchStudioChunk(tab: WorkspaceTabId): void {
 
 const FolderGalleryStudio = dynamic(
   () => studioLoaders.gallery().then((m) => m.FolderGalleryStudio),
+  { ssr: false, loading: StudioChunkLoadingFallback }
+);
+const SmbGalleryStudio = dynamic(
+  () => studioLoaders.smb().then((m) => m.SmbGalleryStudio),
   { ssr: false, loading: StudioChunkLoadingFallback }
 );
 const UnifiedPhotoEditor = dynamic(
@@ -159,6 +178,10 @@ const DeploymentDocs = dynamic(
   () => studioLoaders.docs().then((m) => m.DeploymentDocs),
   { ssr: false, loading: StudioChunkLoadingFallback }
 );
+const SettingsStudio = dynamic(
+  () => studioLoaders.settings().then((m) => m.SettingsStudio),
+  { ssr: false, loading: StudioChunkLoadingFallback }
+);
 const LightboxModal = dynamic(
   () => import('./components/LightboxModal').then((m) => m.LightboxModal),
   { ssr: false }
@@ -177,8 +200,15 @@ const FloatingAssistant = dynamic(
 );
 
 export default function App() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [themeConfig, setThemeConfig] = useState<StudioThemeConfig>(() => ({
+    ...DEFAULT_STUDIO_THEME_CONFIG,
+  }));
   const [themeHydrated, setThemeHydrated] = useState<boolean>(false);
+  const effectiveTheme = useMemo(
+    () => resolveEffectiveStudioTheme(themeConfig),
+    [themeConfig]
+  );
+  const theme = effectiveTheme.mode;
 
   const [activeTab, setActiveTab] = useState<WorkspaceTabId>('scraper');
   const [visitedTabs, setVisitedTabs] = useState<Set<WorkspaceTabId>>(() => new Set(['scraper']));
@@ -487,19 +517,11 @@ export default function App() {
     };
     window.addEventListener('popstate', onPopState);
 
-    try {
-      const stored = localStorage.getItem('theme');
-      if (stored === 'light' || stored === 'dark') {
-        setTheme(stored);
-      } else {
-        setTheme('dark');
-      }
-    } catch {
-      // ignore storage restrictions
-    }
+    setThemeConfig(readStudioThemeConfig(window.localStorage));
 
     setShowCapturePreviews(readCaptureShowPreviewsPreference(window.localStorage));
     setIsSidebarCollapsed(readSidebarCollapsedPreference(window.localStorage));
+    setRelayUrl(readCaptureRelayUrlPreference(window.localStorage));
 
     const initialPreset = getActiveExportPreset();
     if (initialPreset) {
@@ -549,20 +571,23 @@ export default function App() {
     };
   }, []);
 
-  // Sync theme with document element after initial client hydration
+  // Sync full theme tokens, typography, radius, density & dark class after initial hydration
   useEffect(() => {
     if (!themeHydrated) return;
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
+    const root = document.documentElement;
+    if (effectiveTheme.mode === 'dark') {
+      root.classList.add('dark');
     } else {
-      document.documentElement.classList.remove('dark');
+      root.classList.remove('dark');
     }
-    try {
-      localStorage.setItem('theme', theme);
-    } catch {
-      // ignore storage restrictions
+    root.setAttribute('data-fv-theme', themeConfig.themeId);
+    root.setAttribute('data-fv-radius', themeConfig.radius);
+    root.setAttribute('data-fv-density', themeConfig.density);
+    for (const [prop, val] of Object.entries(effectiveTheme.cssVars)) {
+      root.style.setProperty(prop, val);
     }
-  }, [theme, themeHydrated]);
+    writeStudioThemeConfig(window.localStorage, themeConfig);
+  }, [themeConfig, effectiveTheme, themeHydrated]);
 
   // Global Cmd/Ctrl+K command palette + 1-7 studio switcher shortcuts
   useEffect(() => {
@@ -574,6 +599,8 @@ export default function App() {
       '5': 'classifier',
       '6': 'generate',
       '7': 'docs',
+      '8': 'smb',
+      '9': 'settings',
     };
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -1062,9 +1089,9 @@ export default function App() {
     });
   }, []);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
+  const handleChangeThemeConfig = useCallback((next: StudioThemeConfig) => {
+    setThemeConfig(next);
+  }, []);
 
   const handleFetchInstagramProfile = async (
     profileUrl: string,
@@ -2035,8 +2062,18 @@ export default function App() {
   }, []);
 
   const handleToggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setThemeConfig((prev) => toggleLightDarkThemeConfig(prev));
   }, []);
+
+  const handleCycleTheme = useCallback(() => {
+    setThemeConfig((prev) => {
+      const idx = STUDIO_THEME_PRESETS.findIndex((p) => p.id === prev.themeId);
+      const nextPreset =
+        STUDIO_THEME_PRESETS[(idx + 1) % STUDIO_THEME_PRESETS.length];
+      showToast(`Applied "${nextPreset.name}" studio theme.`);
+      return { ...prev, themeId: nextPreset.id };
+    });
+  }, [showToast]);
 
   const handleToggleCapturePreviews = useCallback((nextValue?: boolean) => {
     setShowCapturePreviews((prev) => {
@@ -2058,6 +2095,14 @@ export default function App() {
       );
       return next;
     });
+  }, []);
+
+  const handleRelayUrlChange = useCallback((nextRelay: string) => {
+    setRelayUrl(nextRelay);
+    writeCaptureRelayUrlPreference(
+      typeof window !== 'undefined' ? window.localStorage : null,
+      nextRelay
+    );
   }, []);
 
   const handleSetTriage = useCallback((ids: string[], flag: TriageFlag) => {
@@ -2226,7 +2271,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex text-[#111113] dark:text-[#F4F4F6] font-sans transition-colors duration-200">
+      <div className="min-h-screen flex text-[var(--fv-ink)] font-sans transition-colors duration-200">
         {/* Left Studio Navigation Rail (Desktop/Tablet) */}
         <StudioSidebar
           activeTab={activeTab}
@@ -2236,6 +2281,7 @@ export default function App() {
           extractedCount={images.length}
           collapsed={isSidebarCollapsed}
           onToggleCollapse={handleToggleSidebarCollapse}
+          themeName={effectiveTheme.preset.name}
         />
 
         {/* Right Fluid Workspace Column */}
@@ -2247,13 +2293,11 @@ export default function App() {
             onSelectTab={handleSelectTab}
             onPrefetchTab={prefetchStudioChunk}
             onOpenCommandPalette={handleOpenCommandPalette}
-            onOpenAssistant={handleOpenAssistant}
             onExportProjectZip={handleExportProjectZip}
             isExportingZip={isExportingZip}
-            onNotify={showToast}
           />
 
-          <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+          <main className="fv-main-workspace flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
             <WorkingTrayBar
               items={trayImages}
               onRemoveItem={handleRemoveTrayItem}
@@ -2282,7 +2326,7 @@ export default function App() {
                   isCrawlingNested={nestedCrawlProgress.isCrawling}
                   currentUrl={sourceUrl}
                   relayUrl={relayUrl}
-                  onRelayUrlChange={setRelayUrl}
+                  onRelayUrlChange={handleRelayUrlChange}
                   geoBlocked={isGeoBlocked}
                   instagramSession={instagramSession}
                   onInstagramSessionChange={setInstagramSession}
@@ -2403,6 +2447,28 @@ export default function App() {
                 {visitedTabs.has('gallery') && (
                   <FolderGalleryStudio
                     onNotify={showToast}
+                    onOpenSmbGallery={() => handleSelectTab('smb')}
+                    onSendToImageEditor={handleSendToEditor}
+                    onSendToGifMaker={handleSendToGif}
+                    onSendToHumanClassifier={handleSendToClassifier}
+                    onSendToGemmaCaptioner={handleSendToVision}
+                    onSendToImageGen={handleSendToImageGen}
+                    onStageInTray={handleStageInTray}
+                  />
+                )}
+              </div>
+
+              {/* Tab 2b: Online SMB Network Gallery Viewer */}
+              <div
+                id="tabpanel-smb"
+                role="tabpanel"
+                hidden={activeTab !== 'smb'}
+                className={activeTab === 'smb' ? 'block animate-panel-enter' : 'hidden'}
+              >
+                {visitedTabs.has('smb') && (
+                  <SmbGalleryStudio
+                    onNotify={showToast}
+                    onOpenLocalGallery={() => handleSelectTab('gallery')}
                     onSendToImageEditor={handleSendToEditor}
                     onSendToGifMaker={handleSendToGif}
                     onSendToHumanClassifier={handleSendToClassifier}
@@ -2502,6 +2568,36 @@ export default function App() {
               >
                 {visitedTabs.has('docs') && <DeploymentDocs />}
               </div>
+
+              {/* Tab 9: Unified Settings & Configuration */}
+              <div
+                id="tabpanel-settings"
+                role="tabpanel"
+                hidden={activeTab !== 'settings'}
+                className={activeTab === 'settings' ? 'block animate-panel-enter' : 'hidden'}
+              >
+                {visitedTabs.has('settings') && (
+                  <SettingsStudio
+                    themeConfig={themeConfig}
+                    onChangeThemeConfig={handleChangeThemeConfig}
+                    onToggleLightDark={handleToggleTheme}
+                    isSidebarCollapsed={isSidebarCollapsed}
+                    onToggleSidebarCollapsed={handleToggleSidebarCollapse}
+                    showCapturePreviews={showCapturePreviews}
+                    onToggleCapturePreviews={handleToggleCapturePreviews}
+                    relayUrl={relayUrl}
+                    onRelayUrlChange={handleRelayUrlChange}
+                    instagramSession={instagramSession}
+                    onInstagramSessionChange={setInstagramSession}
+                    instagramMaxPosts={instagramMaxPosts}
+                    onInstagramMaxPostsChange={setInstagramMaxPosts}
+                    onExportProjectZip={handleExportProjectZip}
+                    isExportingZip={isExportingZip}
+                    onSelectTab={handleSelectTab}
+                    onNotify={showToast}
+                  />
+                )}
+              </div>
             </div>
           </main>
 
@@ -2541,7 +2637,9 @@ export default function App() {
               isOpen={isCommandPaletteOpen}
               onClose={handleCloseCommandPalette}
               theme={theme}
+              themeName={effectiveTheme.preset.name}
               onToggleTheme={handleToggleTheme}
+              onCycleTheme={handleCycleTheme}
               onSelectTab={handleSelectTab}
               onOpenFormatConverter={handleOpenFormatConverter}
               onOpenAssistant={handleOpenAssistant}

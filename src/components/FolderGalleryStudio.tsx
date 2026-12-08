@@ -35,6 +35,7 @@ import {
   FolderX,
   ArrowUp,
   ArrowDown,
+  Network,
 } from 'lucide-react';
 import {
   FolderGalleryItem,
@@ -97,6 +98,7 @@ import {
 
 interface FolderGalleryStudioProps {
   onNotify?: (msg: string) => void;
+  onOpenSmbGallery?: () => void;
   onSendToImageEditor?: (images: ScrapedImage[]) => void;
   onSendToGifMaker?: (images: ScrapedImage[]) => void;
   onSendToHumanClassifier?: (images: ScrapedImage[]) => void;
@@ -171,6 +173,7 @@ function toScrapedImages(items: FolderGalleryItem[]): ScrapedImage[] {
 
 export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
   onNotify,
+  onOpenSmbGallery,
   onSendToImageEditor,
   onSendToGifMaker,
   onSendToHumanClassifier,
@@ -967,6 +970,17 @@ export const FolderGalleryStudio: React.FC<FolderGalleryStudioProps> = ({
                   <ImagePlus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <span>Pick Files</span>
                 </button>
+
+                {onOpenSmbGallery && (
+                  <button
+                    type="button"
+                    onClick={onOpenSmbGallery}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white dark:bg-[#141418] border border-[#E2E2DF] dark:border-white/[0.08] hover:border-blue-500/60 text-[#111113] dark:text-[#F4F4F6] rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Network className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span>Online SMB Gallery</span>
+                  </button>
+                )}
               </div>
             </div>
 

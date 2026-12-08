@@ -18,6 +18,8 @@ import {
   FolderTree,
   FolderOpen,
   RefreshCw,
+  Palette,
+  Settings,
   X,
 } from 'lucide-react';
 import { WorkspaceTabId } from './Header';
@@ -37,7 +39,9 @@ interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
   theme: 'light' | 'dark';
+  themeName?: string;
   onToggleTheme: () => void;
+  onCycleTheme?: () => void;
   onSelectTab: (tab: WorkspaceTabId) => void;
   onOpenFormatConverter?: () => void;
   onOpenAssistant?: () => void;
@@ -48,14 +52,16 @@ interface CommandPaletteProps {
 }
 
 /**
- * Keyboard-accessible command palette (`Cmd/Ctrl+K`) for switching between the 7 studios
+ * Keyboard-accessible command palette (`Cmd/Ctrl+K`) for switching between the studios
  * and triggering the AI Assistant, sample extraction, folder gallery, format converter, Instagram, nested hub, theme, and export actions.
  */
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
   onClose,
   theme,
+  themeName,
   onToggleTheme,
+  onCycleTheme,
   onSelectTab,
   onOpenFormatConverter,
   onOpenAssistant,
@@ -165,9 +171,36 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           ]
         : []),
       {
+        id: 'action-open-settings',
+        label: 'Open Settings (Themes, AI Engines & Export Presets)',
+        detail: 'Customize look & feel, local/cloud AI endpoints, presets & capture defaults',
+        category: 'Quick Actions' as const,
+        shortcut: '9',
+        icon: Settings,
+        run: () => {
+          onSelectTab('settings');
+          onClose();
+        },
+      },
+      ...(onCycleTheme
+        ? [
+            {
+              id: 'action-cycle-studio-theme',
+              label: 'Cycle Look & Feel Studio Theme',
+              detail: `Current theme: ${themeName || 'Obsidian Atelier'}`,
+              category: 'Quick Actions' as const,
+              icon: Palette,
+              run: () => {
+                onCycleTheme();
+                onClose();
+              },
+            },
+          ]
+        : []),
+      {
         id: 'action-theme',
-        label: `Switch to ${theme === 'dark' ? 'Archival Light' : 'Calibrated Darkroom'} Theme`,
-        detail: 'Toggle FrameVault workspace theme',
+        label: `Switch to ${theme === 'dark' ? 'Archival Light' : 'Darkroom'} Mode`,
+        detail: 'Flip between calibrated dark & light workspace modes',
         category: 'Quick Actions',
         icon: theme === 'dark' ? Sun : Moon,
         run: () => {
@@ -191,7 +224,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return [...studioItems, ...quickItems];
   }, [
     theme,
+    themeName,
     onToggleTheme,
+    onCycleTheme,
     onSelectTab,
     onOpenFormatConverter,
     onOpenAssistant,
@@ -317,7 +352,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         <motion.span
                           layoutId="cmd-palette-active-row"
                           transition={{ type: 'spring', stiffness: 520, damping: 38 }}
-                          className="absolute inset-0 rounded-xl bg-[#2F6BFF] dark:bg-[#3B6CFF] pointer-events-none"
+                          className="absolute inset-0 rounded-xl bg-blue-600 pointer-events-none"
                         />
                       )}
                       <div className="relative z-10 flex items-center gap-3 min-w-0">

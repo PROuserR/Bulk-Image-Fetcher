@@ -126,6 +126,30 @@ export const USER_MANUAL_CHAPTERS: ReadonlyArray<UserManualChapter> = [
     ],
   },
   {
+    id: 'smb-online-gallery',
+    order: '03b',
+    category: 'studios',
+    title: 'Online SMB Gallery: Discover LAN & NAS Photo Shares',
+    subtitle: 'SMB2/SMB3 discovery · Port 445 · Remote folder streaming',
+    summary:
+      'Discover Synology NAS, Windows, Samba, and macOS devices over your local network using SMB2/SMB3 and mDNS, authenticate safely, and stream photo libraries live.',
+    whenToUse:
+      'Use Online SMB Gallery whenever high-res photo archives live on another computer or studio NAS on your network.',
+    bestResultsTips: [
+      {
+        title: 'Probe shares automatically with Find Shares',
+        detail:
+          'Select any discovered device and click Find Shares to inspect readable media shares before mounting.',
+      },
+      {
+        title: 'Stream lightweight previews while exporting masters',
+        detail:
+          'Grid cards stream fast server-resized thumbnails while Lightbox, Photo Editor, AI Edit, and Export .ZIP fetch full-resolution originals.',
+      },
+    ],
+    recommendedSettings: 'Port 445 (SMB2/SMB3) · Include subfolders enabled',
+  },
+  {
     id: 'photo-editor',
     order: '04',
     category: 'studios',
@@ -220,6 +244,11 @@ export const USER_MANUAL_CHAPTERS: ReadonlyArray<UserManualChapter> = [
         title: 'Keep AI Edit instructions direct and specific',
         detail:
           'State exactly what should change and what should stay fixed (e.g., "Change the wool coat to tailored emerald linen while keeping the face, pose, and window light identical").',
+      },
+      {
+        title: 'Automate full 10–100 image galleries with AI Workflow',
+        detail:
+          'Switch Mode to AI Workflow to describe an entire multi-stage shoot in one prompt (for example: 50 images of one character spanning illustrations, front turnarounds, profiles, and scenes). FrameVault compiles editable stages, optionally locks Image #1 as a consistency anchor, and exports organized stage folders as a .ZIP.',
       },
       {
         title: 'Open Advanced Features & Options for Inpaint & Outpaint',

@@ -18,6 +18,8 @@ import {
   Command,
   PanelLeftClose,
   PanelLeftOpen,
+  Network,
+  Settings,
 } from 'lucide-react';
 import { WorkspaceTabId } from './Header';
 import { FrameVaultLogo } from './FrameVaultLogo';
@@ -57,6 +59,15 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.gallery,
     shortcut: '2',
     icon: Images,
+  },
+  {
+    id: 'smb',
+    label: 'Online SMB Gallery',
+    compactLabel: 'Online SMB',
+    subtitle: 'Discover LAN devices & SMB shares',
+    group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.smb,
+    shortcut: '8',
+    icon: Network,
   },
   {
     id: 'editor',
@@ -103,6 +114,15 @@ export const STUDIO_NAV_ITEMS: StudioNavEntry[] = [
     shortcut: '7',
     icon: BookOpen,
   },
+  {
+    id: 'settings',
+    label: 'Settings',
+    compactLabel: 'Settings',
+    subtitle: 'Themes, AI engines, presets & studio',
+    group: WORKSPACE_SIDEBAR_GROUP_BY_TAB.settings,
+    shortcut: '9',
+    icon: Settings,
+  },
 ];
 
 interface StudioSidebarProps {
@@ -113,6 +133,7 @@ interface StudioSidebarProps {
   extractedCount: number;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
+  themeName?: string;
 }
 
 export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
@@ -123,12 +144,13 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
   extractedCount,
   collapsed = false,
   onToggleCollapse,
+  themeName = 'Obsidian Atelier',
 }) => {
   return (
     <aside
       aria-label="FrameVault Studios"
       data-collapsed={collapsed ? 'true' : 'false'}
-      className={`hidden md:flex shrink-0 flex-col bg-[#F6F6F4]/95 dark:bg-[#0B0B0E]/95 backdrop-blur-xl border-r border-[#E2E2DF] dark:border-white/[0.07] sticky top-0 h-screen select-none transition-[width,background-color,border-color] duration-200 ${
+      className={`hidden md:flex shrink-0 flex-col bg-[var(--fv-sidebar-bg)] backdrop-blur-xl border-r border-[var(--fv-border)] sticky top-0 h-screen select-none transition-[width,background-color,border-color] duration-200 ${
         collapsed ? 'md:w-[68px]' : 'md:w-[232px] lg:w-[248px]'
       }`}
     >
@@ -288,7 +310,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
                       <Icon
                         className={`w-4 h-4 shrink-0 transition-colors duration-150 ${
                           isActive
-                            ? 'text-[#2F6BFF] dark:text-[#5B85FF]'
+                            ? 'text-blue-600 dark:text-blue-400'
                             : 'text-[#71717A] dark:text-[#7E808D] group-hover:text-[#111113] dark:group-hover:text-slate-200'
                         }`}
                       />
@@ -303,7 +325,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
                       <span
                         className={`relative z-10 text-[10px] font-mono tabular-nums shrink-0 hidden lg:inline transition-opacity ${
                           isActive
-                            ? 'text-[#2F6BFF] dark:text-[#668FFF] opacity-90'
+                            ? 'text-blue-600 dark:text-blue-400 opacity-90'
                             : 'text-[#8E909C] dark:text-[#565863] opacity-60 group-hover:opacity-100'
                         }`}
                       >
@@ -320,18 +342,18 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = React.memo(({
 
       {/* Minimal Footer Summary */}
       <div
-        className={`py-3 border-t border-[#E2E2DF] dark:border-white/[0.07] text-[11px] text-[#64646D] dark:text-[#7A7C88] flex items-center ${
+        className={`py-3 border-t border-[var(--fv-border)] text-[11px] text-[#64646D] dark:text-[#7A7C88] flex items-center ${
           collapsed ? 'justify-center px-2' : 'justify-between px-4'
         }`}
       >
         {collapsed ? (
-          <span className="font-mono tabular-nums" title="7 FrameVault studios">
+          <span className="font-mono tabular-nums" title={`${STUDIO_NAV_ITEMS.length} FrameVault studios`}>
             {extractedCount > 0 ? extractedCount : `${STUDIO_NAV_ITEMS.length}`}
           </span>
         ) : (
           <>
-            <span>Obsidian Atelier</span>
-            <span className="font-mono tabular-nums">{STUDIO_NAV_ITEMS.length} studios</span>
+            <span className="truncate">{themeName}</span>
+            <span className="font-mono tabular-nums shrink-0">{STUDIO_NAV_ITEMS.length} studios</span>
           </>
         )}
       </div>

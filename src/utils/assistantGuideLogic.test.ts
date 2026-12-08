@@ -63,7 +63,12 @@ test('answerAppGuideOffline resolves common FrameVault workflows cleanly', () =>
   const tourAns = answerAppGuideOffline('Give me a tour of the app', ctx);
   assert.ok(tourAns);
   assert.equal(tourAns.matchedTopic, 'tour');
-  assert.match(tourAns.reply, /7 studios/);
+  assert.match(tourAns.reply, /8 studios/);
+
+  const smbAns = answerAppGuideOffline('How do I discover an SMB NAS device on my LAN?', ctx);
+  assert.ok(smbAns);
+  assert.equal(smbAns.matchedTopic, 'smb-gallery');
+  assert.match(smbAns.reply, /Online SMB Gallery/);
 });
 
 test('suggestAssistantActions proposes actionable studio jumps without redundant current-tab clutter', () => {

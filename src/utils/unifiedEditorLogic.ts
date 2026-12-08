@@ -9,11 +9,13 @@ import type { ScrapedImage } from './scraperLogic';
 export const WORKSPACE_TABS = [
   'scraper',
   'gallery',
+  'smb',
   'editor',
   'gif',
   'classifier',
   'generate',
   'docs',
+  'settings',
 ] as const;
 
 export type WorkspaceTabId = (typeof WORKSPACE_TABS)[number];
@@ -23,6 +25,7 @@ export const SIDEBAR_PARTITION_GROUPS = [
   'Gallery',
   'Tools',
   'Documentation',
+  'Settings',
 ] as const;
 
 export type SidebarPartitionGroup = (typeof SIDEBAR_PARTITION_GROUPS)[number];
@@ -30,11 +33,13 @@ export type SidebarPartitionGroup = (typeof SIDEBAR_PARTITION_GROUPS)[number];
 export const WORKSPACE_SIDEBAR_GROUP_BY_TAB: Record<WorkspaceTabId, SidebarPartitionGroup> = {
   scraper: 'Web Scrapper',
   gallery: 'Gallery',
+  smb: 'Gallery',
   editor: 'Tools',
   gif: 'Tools',
   classifier: 'Tools',
   generate: 'Tools',
   docs: 'Documentation',
+  settings: 'Settings',
 };
 
 export type UnifiedEditorTool =

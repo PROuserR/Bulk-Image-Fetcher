@@ -7,9 +7,7 @@
 
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Download, Sun, Moon, Command, ChevronRight } from 'lucide-react';
-import { LocalEnginesPopover } from './LocalEnginesPopover';
-import { ExportPresetsPopover } from './ExportPresetsPopover';
+import { Download, Sun, Moon, Command, ChevronRight, Settings } from 'lucide-react';
 import { FrameVaultLogo } from './FrameVaultLogo';
 
 import type { WorkspaceTabId } from '../utils/unifiedEditorLogic';
@@ -23,30 +21,32 @@ interface HeaderProps {
   onSelectTab: (tab: WorkspaceTabId) => void;
   onPrefetchTab?: (tab: WorkspaceTabId) => void;
   onOpenCommandPalette: () => void;
-  onOpenAssistant?: () => void;
   onExportProjectZip: () => void;
   isExportingZip: boolean;
-  onNotify?: (message: string) => void;
 }
 
 const TAB_LABELS: Record<WorkspaceTabId, string> = {
   scraper: 'Capture Studio',
   gallery: 'Folder Gallery',
+  smb: 'Online SMB Gallery',
   editor: 'Photo Editor',
   gif: 'GIF89a Motion',
   classifier: 'Face & ID Sort',
   generate: 'AI Image Gen',
   docs: 'User Manual & Docs',
+  settings: 'Settings',
 };
 
 const MOBILE_TABS: { id: WorkspaceTabId; label: string }[] = [
   { id: 'scraper', label: 'Capture' },
   { id: 'gallery', label: 'Gallery' },
+  { id: 'smb', label: 'Online SMB' },
   { id: 'editor', label: 'Edit' },
   { id: 'gif', label: 'GIF89a' },
   { id: 'classifier', label: 'Face Sort' },
   { id: 'generate', label: 'Image Gen' },
   { id: 'docs', label: 'Manual' },
+  { id: 'settings', label: 'Settings' },
 ];
 
 export const Header: React.FC<HeaderProps> = React.memo(({
@@ -56,10 +56,8 @@ export const Header: React.FC<HeaderProps> = React.memo(({
   onSelectTab,
   onPrefetchTab,
   onOpenCommandPalette,
-  onOpenAssistant,
   onExportProjectZip,
   isExportingZip,
-  onNotify,
 }) => {
   useEffect(() => {
     const el = document.getElementById(`tab-mobile-${activeTab}`);
@@ -69,18 +67,18 @@ export const Header: React.FC<HeaderProps> = React.memo(({
   }, [activeTab]);
 
   return (
-    <header className="sticky top-0 z-40 bg-[#F6F6F4]/85 dark:bg-[#09090B]/85 backdrop-blur-xl border-b border-[#E2E2DF] dark:border-white/[0.07] transition-colors">
-      <div className="px-3 sm:px-6 lg:px-8 h-13 md:h-14 flex items-center justify-between gap-2 sm:gap-4">
+    <header className="sticky top-0 z-40 bg-[var(--fv-header-bg)] backdrop-blur-xl border-b border-[var(--fv-border)] transition-colors">
+      <div className="px-2.5 sm:px-6 lg:px-8 h-13 md:h-14 flex items-center justify-between gap-1.5 sm:gap-4">
         {/* Left: Mobile Brand OR Desktop Contextual Studio Breadcrumb */}
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => onSelectTab('scraper')}
-            className="md:hidden flex items-center gap-2 text-[#111113] dark:text-[#F4F4F6] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6CFF] rounded-md"
+            className="md:hidden flex items-center gap-1.5 text-[#111113] dark:text-[#F4F4F6] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md"
             aria-label="FrameVault Home"
           >
-            <FrameVaultLogo className="w-7 h-7" />
-            <span className="font-display font-bold text-[14px] tracking-tight">
+            <FrameVaultLogo className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" />
+            <span className="font-display font-bold text-[13px] sm:text-[14px] tracking-tight">
               FrameVault
             </span>
           </button>
@@ -92,7 +90,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
             <button
               type="button"
               onClick={() => onSelectTab('scraper')}
-              className="font-display font-semibold text-[#111113] dark:text-[#F4F4F6] hover:text-[#2F6BFF] dark:hover:text-[#668FFF] transition-colors whitespace-nowrap cursor-pointer"
+              className="font-display font-semibold text-[#111113] dark:text-[#F4F4F6] hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap cursor-pointer"
             >
               FrameVault
             </button>
@@ -112,15 +110,27 @@ export const Header: React.FC<HeaderProps> = React.memo(({
           </nav>
         </div>
 
-        {/* Right Controls: Export Presets + Local Engines + Theme Switch + Primary Export */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <ExportPresetsPopover onNotify={onNotify} />
-
-          <LocalEnginesPopover
-            onNotify={onNotify}
-            onOpenImageStudio={() => onSelectTab('generate')}
-            onOpenVisionStudio={onOpenAssistant}
-          />
+        {/* Right Controls: Unified Settings + Mobile Menu + Theme Switch + Primary Export */}
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            id="header-settings-btn"
+            data-testid="header-settings-btn"
+            onClick={() => onSelectTab('settings')}
+            onMouseEnter={() => onPrefetchTab?.('settings')}
+            onFocus={() => onPrefetchTab?.('settings')}
+            aria-label="Open Settings"
+            aria-current={activeTab === 'settings' ? 'page' : undefined}
+            title="All Themes, AI Engines, Export Presets & Capture Settings (9)"
+            className={`flex items-center justify-center gap-1.5 w-8 sm:w-auto sm:px-3 h-8 sm:h-9 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              activeTab === 'settings'
+                ? 'border-blue-600/70 bg-blue-600/10 text-blue-700 dark:text-blue-300 font-semibold'
+                : 'border-[#E2E2DF] dark:border-white/[0.09] bg-white dark:bg-[#17171C] text-[#111113] dark:text-slate-200 hover:bg-[#EEEEEC] dark:hover:bg-white/[0.06]'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Settings</span>
+          </button>
 
           <button
             type="button"
@@ -136,7 +146,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
             type="button"
             onClick={onToggleTheme}
             whileTap={{ scale: 0.92 }}
-            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-[#52525B] hover:text-[#111113] dark:text-[#989AA6] dark:hover:text-white rounded-lg border border-[#E2E2DF] dark:border-white/[0.09] bg-white dark:bg-[#17171C] hover:bg-[#EEEEEC] dark:hover:bg-white/[0.08] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6CFF] cursor-pointer shrink-0 overflow-hidden"
+            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-[#52525B] hover:text-[#111113] dark:text-[#989AA6] dark:hover:text-white rounded-lg border border-[#E2E2DF] dark:border-white/[0.09] bg-white dark:bg-[#17171C] hover:bg-[#EEEEEC] dark:hover:bg-white/[0.08] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer shrink-0 overflow-hidden"
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
           >
             <AnimatePresence mode="wait" initial={false}>
@@ -157,7 +167,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
             type="button"
             onClick={onExportProjectZip}
             disabled={isExportingZip}
-            className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 h-8 sm:h-9 text-xs font-semibold text-white bg-[#111113] hover:bg-[#27272B] dark:bg-[#3B6CFF] dark:hover:bg-[#2F5EF0] disabled:opacity-50 rounded-lg shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6CFF] cursor-pointer"
+            className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 h-8 sm:h-9 text-xs font-semibold text-white bg-[#111113] hover:bg-[#27272B] dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-50 rounded-lg shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 shrink-0" />
             <span>
@@ -204,7 +214,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
                 <motion.span
                   layoutId="mobile-tab-underline"
                   transition={{ type: 'spring', stiffness: 500, damping: 38 }}
-                  className="absolute inset-x-0 bottom-0 h-0.5 bg-[#2F6BFF] dark:bg-[#4F7BFF]"
+                  className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-600 dark:bg-blue-400"
                 />
               )}
             </button>
